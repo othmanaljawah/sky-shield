@@ -1,5 +1,7 @@
 node_modules/
 dist/
+builds/
+gradle-build*.log
 playtest-summary.json
 playtest-stages.csv
 # Native build outputs (the android/ and ios/ projects themselves are kept)

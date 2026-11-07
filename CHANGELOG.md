@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.6.0 (Android build) — 2026-11-07
+- **First Android APK built:** `builds/sky-shield-0.6.0-debug.apk`.
+  - Debug-signed, 4.8 MB, Android 7.0+ (SDK 24), targets SDK 36.
+  - Sensor-landscape only; the app version is 0.6.0.
+  - Verified with `aapt2` and `apksigner`.
+  - **Not yet run on a device.**
+- The build toolchain is installed per user, with no administrator rights:
+  - Microsoft OpenJDK 21 (portable)
+  - Android command-line tools (the new `android` CLI)
+  - platform-tools, the Android 36 platform and build-tools 36.0.0
+  - `JAVA_HOME` and `ANDROID_HOME` set for the user account
+- `npm run android:apk` now calls Gradle through `tools/gradle.mjs`, which works on any OS and shell.
+- The Android `versionName` now matches `package.json`.
+
 ## 0.6.0 — 2026-11-07 — Milestone 7: analytics export, assist mode, performance, phone builds
 
 ### Added

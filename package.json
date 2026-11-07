@@ -13,7 +13,7 @@
     "summarize": "node tools/summarize.ts",
     "cap:sync": "npm run build && npx cap sync",
     "android:open": "npm run cap:sync && npx cap open android",
-    "android:apk": "npm run cap:sync && cd android && gradlew assembleDebug",
+    "android:apk": "npm run cap:sync && node tools/gradle.mjs assembleDebug",
     "ios:open": "npm run cap:sync && npx cap open ios"
   },
   "dependencies": {

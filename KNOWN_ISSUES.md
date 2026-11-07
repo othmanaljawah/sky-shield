@@ -2,7 +2,8 @@
 
 | # | Area | Issue | Plan |
 | --- | --- | --- | --- |
-| 1 | **Builds** | **No APK or iOS build has been produced yet.** The Android and iOS projects are generated and configured, but this PC has no Java/Android SDK, and iOS needs a Mac. | Install Android Studio and run `npm run android:open` (see README). For iOS, use a Mac with Xcode or a cloud Mac service, plus an Apple Developer account. |
+| 1 | **Builds** | **Android:** a debug APK builds and passes inspection (4.8 MB, Android 7.0+, landscape, all game files, debug-signed) but **has not been installed on a phone or emulator yet**. **iOS:** no build; needs a Mac or a cloud Mac. | Install the APK on a real phone (README). For iOS, use a Mac with Xcode or a cloud Mac service, plus an Apple Developer account. |
+| 17 | Android permissions | The APK requests `INTERNET` (a Capacitor default). The game itself makes no network calls. | Keep for now (harmless); review before store submission with the Legal Advisor (data-safety form). |
 | 2 | **Performance** | Measured only on the development PC: 2.1 ms average, 5.3 ms 99th percentile per frame on the boss stage. A low-end Android phone may be 5–8× slower, which is still likely under the 16.7 ms budget but unproven. GPU cost at the internal 1600×900 resolution is also unmeasured. | First thing to check on the cheapest test phone: play `w1_s5` with `?debug` in the dev build (FPS counter), or watch for stutter in the release build. If too slow: lower the internal resolution or the spark count. |
 | 3 | Audio | Synthesised placeholder audio; **nobody has listened to it yet** (the test browser runs hidden). | Listen on a real phone; adjust levels in `AudioService.ts`. Produced audio later via the same `IAudioService`. |
 | 4 | App id / name | `appId` is the placeholder `com.example.skyshield` and the name "Sky Shield" has no trademark search (NTR-17). | Choose the final id **before the first store upload**: it can't change afterwards. |
