@@ -1,0 +1,116 @@
+# Sky Shield — 30-Player Test Guide
+
+**Goal of the test** (build prompt §1): find out whether the World 1 prototype is **fun, understandable and stable** on Android and iOS, before any larger budget is committed.
+
+The game logs play data on the device itself; nothing is sent over the internet. After each session you export that data as a file and combine everyone's files into one report.
+
+---
+
+## 1. Before the sessions
+
+| Item | Notes |
+| --- | --- |
+| Devices | Aim for a mix: at least 2 low-end Android phones (2–3 GB RAM), 1 mid-range iPhone, 1 tablet. Note each model. |
+| Build | Install the same build on every device (Android APK / TestFlight, see README). Check the version in the exported file (`appVersion`). |
+| Players | ~30 people. Include several children (with a parent present and consent), some who rarely play games, Arabic and English speakers, and at least one colour-blind player. |
+| Consent | Parents/guardians consent for children. Play data has no names, only a random id; keep your notes anonymous too (use the player number). |
+| Fresh start | Before each new player: **Settings → Playtest → Reset everything** (export the previous player's data first!). |
+| Sound | Ask players to play with sound on unless they refuse. |
+
+## 2. Running a session (about 20 minutes per player)
+
+1. Hand over the device on the main menu. **Do not explain the game.** Say only: "Please play this game and think aloud."
+2. Let them choose the language themselves.
+3. Watch quietly and take notes (sheet below). Help **only** if they are stuck for more than about 60 seconds, and write down that you helped.
+4. Stop after 15 minutes of play or when they finish stage 5.
+5. Ask the short interview questions (§4).
+6. **Export the data:** Settings ⚙️ → Playtest → **Export play data**.
+   - On a phone this opens the share sheet. Send the file to the team inbox or save it to the shared drive.
+   - Name it with the player number, e.g. `P07.json`.
+7. **Reset everything** (tap twice) before the next player.
+
+## 3. What to observe (note sheet)
+
+For each player, record player number, age group, language, device and the following:
+
+| Question | What to write down |
+| --- | --- |
+| Did they understand *tap to fire* without help? | Time until first deliberate shot; any confusion |
+| Did they lead moving targets (aim ahead)? | Yes / after a few tries / never |
+| Did they discover **switching launchers** (stage 2)? | Tapped buttons? Tapped launchers? Dragged a launcher? |
+| Did they use **Slow** and **Shield** on purpose? | When, and was it at a useful moment? |
+| Was there any time they were **just watching**? | Stage and moment. The design goal is that this never happens. |
+| Moments of fun / frustration | Smiles, "again!", sighs, giving up, rage-taps |
+| Did they read the hint panels? | Read / skipped / asked what it says |
+| Did they find and use the **Workshop**? | Bought or upgraded what? |
+| Did adaptive help appear ("Need a hand?") and did it help? | Stage, outcome |
+| Text, Arabic and layout issues | Anything unclear, cut off, mirrored wrongly, or too small |
+| Sound | Too loud, annoying, or pleasant? Did they turn it down? |
+| Stability | Crashes, freezes, slowdowns (note the stage and what was on screen) |
+| Content concerns | Anything that felt scary, violent or inappropriate for children |
+
+## 4. Interview (2–3 minutes)
+
+1. In one sentence, what did you have to do in this game?
+2. What was the most fun moment? The most annoying?
+3. Was anything confusing?
+4. Would you play it again tomorrow? (yes / maybe / no)
+5. *(Parents)* Would you let your child play this? Why or why not?
+
+## 5. Combining the results
+
+Put all exported files in one folder, then on the development computer run:
+
+```bash
+npm run summarize -- path/to/folder
+```
+
+This prints a table and writes two files:
+
+- **`playtest-stages.csv`**: one row per stage, for spreadsheets.
+
+  | Column | Meaning |
+  | --- | --- |
+  | `players` | Players who started the stage |
+  | `starts` | Attempts |
+  | `wins`, `fails` | Results |
+  | `quits` | Left mid-stage, through the menu or by leaving the app |
+  | `winRate` | wins ÷ (wins + fails) |
+  | `avgWinSeconds` | Average time per win |
+  | `avgShieldOnWin` | Average shield left on a win |
+  | `stuckPlayers` | Players who started the stage but never won it |
+  | `assistedStarts` | Tries that received adaptive help |
+
+- **`playtest-summary.json`**: the same table, plus:
+  - **early drop-off:** how many players never won stages 1, 2 and 3
+  - **defence and ability use**
+  - **purchases**
+  - **tutorial steps completed**
+
+Exporting the same player twice is safe: duplicate events are ignored.
+
+### Reading the numbers
+
+These are suggested starting points; the Data Analyst and Game Designer should set the real targets (NTR-02).
+
+| Signal | Healthy | Investigate |
+| --- | --- | --- |
+| Stage 1 win rate | above 80% | below 60% → aiming is too hard or unclear |
+| Never won stage 1 / 2 / 3 | below 10% / 15% / 20% | higher → early churn; check notes for why |
+| Average win time | close to the stage's design length (40–80 s) | far longer → stage drags |
+| Assisted starts | a few | many → stage too hard for its position |
+| Short-range or shield use | used by most players | almost unused → not understood, or not needed |
+| `quits` with `reason: app_hidden` | rare | frequent → boredom, or interruptions (check notes) |
+
+## 6. Acceptance checklist (build prompt §11)
+
+Tick these from the session notes and the data:
+
+- [ ] A new player finishes the 5 tutorial stages without outside help (count players who needed help).
+- [ ] Controls feel direct and continuous; nobody was reduced to watching.
+- [ ] The 3 threats and 3 defences feel different (interview + usage data).
+- [ ] Coins earned, spent and upgraded (purchases in the summary).
+- [ ] Progress survived closing and reopening the app (test once per device).
+- [ ] Arabic and English both displayed correctly.
+- [ ] Stable frame rate on the low-end Android and mid-range iPhone.
+- [ ] No content concerns from parents.

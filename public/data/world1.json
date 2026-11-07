@@ -1,0 +1,14 @@
+{
+  "world": 1,
+  "width": 1600,
+  "height": 900,
+  "groundY": 820,
+  "base": { "x": 800, "width": 360 },
+  "lanes": {
+    "north": { "xMin": 300, "xMax": 1300, "spawnY": -260 },
+    "east": { "xMin": 1250, "xMax": 1700, "spawnY": -260 },
+    "west": { "xMin": -100, "xMax": 350, "spawnY": -260 }
+  },
+  "stages": ["w1_s1", "w1_s2", "w1_s3", "w1_s4", "w1_s5"],
+  "devStages": ["dev_all"]
+}

@@ -1,0 +1,247 @@
+# Changelog
+
+## 0.6.0 — 2026-11-07 — Milestone 7: analytics export, assist mode, performance, phone builds
+
+### Added
+- **Play-data export:** Settings → Playtest → *Export play data*.
+  - On the web it downloads a JSON file; on Android/iOS it opens the share sheet (Capacitor Filesystem + Share).
+  - The file includes the app version and a random **anonymous player id**, so many testers' files can be merged.
+- **`npm run summarize -- <folder>`** combines the testers' exports into a report.
+  - It gives, per stage: win rate, average win time, shield left, quits, stuck players and assisted tries.
+  - It also reports early drop-off in stages 1–3, defence/ability use, purchases and tutorial steps.
+  - It writes `playtest-stages.csv` and `playtest-summary.json`. Duplicate and non-game files are handled.
+- **Reset everything** (two taps) wipes progress, coins, settings and play data, and gives the device a new anonymous player id, ready for the next tester.
+- **Leaving the app mid-stage** now logs `quit_during_stage` with `reason: app_hidden` and pauses the game. Menu quits are logged with `reason: menu`.
+- **Easy assist** setting:
+  - interceptor blasts ×1.35
+  - threats ×0.8 speed
+  - tap radius for launchers ×1.6 (the nearest launcher wins when two are in reach)
+  - larger HUD buttons
+  - Configured in `public/data/assist.json` and validated to only help. Logged as `easyAssist` on `stage_start`.
+- **Capacitor 8 Android and iOS projects** (`android/`, `ios/`): landscape only, status bar hidden, plugins installed. Added npm scripts `cap:sync`, `android:open`, `android:apk` and `ios:open`.
+- **`docs/TEST_GUIDE.md`:** how to prepare devices and players, run a session, what to observe, the interview, exporting and combining data, how to read the numbers, and the acceptance checklist.
+
+### Performance
+- Threat and interceptor sprites are pooled and reused instead of created and destroyed per threat: the whole boss stage now uses 23 threat sprites in total.
+- The HUD writes to the DOM only when a value changes; reload bars move in 2% steps.
+- The radar redraws at 30 fps.
+- Spark particles are capped at 400.
+- **Measured on the development PC** (boss stage, 3,542 frames, scripted player): 2.1 ms average CPU per frame, 3.3 ms at the 95th percentile, 5.3 ms at the 99th (budget 16.7 ms at 60 fps). **Not yet measured on a phone** (see Known Issues).
+
+### Tests
+- 67 tests. New:
+  - playtest summary maths (win rate, drop-off, usage, CSV)
+  - export format and anonymous id reset
+  - an end-to-end run of the real `npm run summarize` command on sample files
+  - assist validation and effects
+  - assist measurably helping a beginner on the boss stage
+
+## 0.5.0 — 2026-11-07 — Milestone 6: settings, audio, colour-blind mode, Arabic polish
+
+### Added
+- **Settings screen**, from the main menu and the in-stage pause menu. Everything is saved with the profile and applies immediately.
+  - language (English / العربية)
+  - music volume and sound-effects volume (sliders)
+  - text size: Small / Medium / Large (90% / 100% / 120%)
+  - colour-blind friendly colours
+- **Audio service** (`IAudioService`, `src/services/AudioService.ts`).
+  - All placeholder sound is synthesised with the Web Audio API: no audio files, no licences, almost no download size.
+  - Sound effects are soft and friendly — launches, pops, sparkles, a soft thud on base hits, shield chime, slow-time sweep, wave chime, win/lose jingles, coin and button clicks — with no explosion sounds.
+  - Repeated sounds are rate-limited, so a whole swarm doesn't turn into noise.
+  - **Music:** a calm generative loop in the menu. In stages it builds with the number of threats on screen (faster tempo, busier melody, light percussion).
+  - Sound starts on the first tap (browser rule), pauses when the app goes to the background, and stops completely at 0 volume.
+  - `NullAudioService` is used in tests and on devices without Web Audio.
+- **Colour-blind mode:**
+  - Every threat, defence and ability has a `colorBlindColor` from the Okabe-Ito palette, and no two threats share a colour.
+  - Threats get dark outlines.
+  - Sprites, radar marks, entry arrows, range rings and HUD swatches all switch, even mid-stage.
+  - Threats already had a different shape each on the radar, so colour is never the only cue.
+- **Localisation:**
+  - The browser/app title and the "rotate your device" message now come from the translation files.
+  - The settings sliders follow the reading direction (they fill from the right in Arabic, as on native RTL phones).
+
+### Changed
+- **The launcher and ability buttons now stack in a column in the bottom corner** on the reading-start side (left in English, right in Arabic). In a row along the bottom they covered the launchers on the ground, especially with Large text, which made those launchers impossible to tap or drag.
+- Phaser's own audio is disabled; our audio service handles all sound.
+
+### Tests
+- 58 tests. New checks:
+  - every translation key written anywhere in the code exists in English and Arabic
+  - `{placeholders}` match between the two languages
+  - every Arabic string actually contains Arabic text
+  - settings defaults, saving, volume clamping, and filling missing settings in older saves
+  - colour-blind palette completeness and uniqueness
+  - the audio service contract
+
+### Fixed
+- Settings opened from the pause menu had no backdrop, so the HUD showed through; it now has a dimmed background.
+
+## 0.4.0 — 2026-11-07 — Milestone 5: economy, Workshop, upgrades
+
+### Added
+- **Workshop (store)**, reachable from the main menu, stage select and the result screen.
+  - Buy a defence, or upgrade it level by level up to level 5, with coins.
+  - Each card shows the owned level (5 pips), current → next stats, the price, and how many coins are still missing.
+  - Cards for defences not yet owned say which stage hands them out for free.
+  - The first visit shows a short intro saying upgrades are permanent and never required. It is logged as `tutorial_step_completed: workshop_intro`.
+- **`Shop` module** (`src/core/Shop.ts`) holds the purchase rules.
+  - Every purchase is a wallet debit with a clear source, e.g. `defense_upgraded:long_range_aa:2`.
+  - A refused purchase (not enough coins, max level) changes nothing.
+- **Economy data** in `public/data/economy.json`:
+  - starting coins
+  - starter defences (long-range level 1)
+  - replay reward share (50%)
+  - max level
+  - Validation covers prices, starter defences and the replay share.
+- **Defences are "earned in stages":** a stage that uses a defence you don't own gives it to you at level 1 (stage 2: short-range, stage 4: shield). Logged as `defense_bought` with `source: earned`.
+- **Owned defences join every stage.** Any owned defence that a stage doesn't list stands at a free spot. Buying the shield early, for example, helps in stages 2–3, so buying has a real purpose.
+- **Replays pay less:** winning an already-won stage pays 50% of the coins, and the result screen says so. Replaying easy stages is no longer the best way to earn.
+- **Upgrade nudge:** after a win, an "Upgrade defences" button appears whenever something is affordable. This is how the game teaches upgrades (the build prompt's stage-4 topic).
+- **Level badge** on HUD launcher buttons from level 2.
+- **Drag to reposition** (from the build prompt's controls, missed in milestones 2–3).
+  - Press a launcher and slide it left or right along the ground; arrows show while pressing.
+  - A launcher can't fire for 0.25 s after moving, keeps a minimum gap from others, and never slides through them.
+  - A stage can turn this off with `"allowReposition": false`.
+  - The Energy Shield now switches on when you release a tap, so dragging it doesn't trigger it.
+- **Analytics:** `defense_bought` and `defense_upgraded` with defence, level, price, source and balance after.
+
+### Prices (placeholder)
+| Defence | Buy | Lv2 | Lv3 | Lv4 | Lv5 |
+| --- | --- | --- | --- | --- | --- |
+| Short-range AA | 150 | 120 | 200 | 320 | 480 |
+| Long-range AA | starter | 150 | 250 | 380 | 550 |
+| Energy Shield | 200 | 220 | 300 | 420 | 580 |
+
+### Tests
+- 50 tests. New checks:
+  - starter kit
+  - buying, upgrading to max, refusing unaffordable purchases with no side effects
+  - the wallet log staying valid across a save and reload
+  - earning a defence for free
+  - replay rewards
+  - loadout building
+  - repositioning (margins, gaps, no passing through, stage opt-out)
+  - upgrades measurably helping a beginner on stage 4
+  - workshop card contents
+- Milestone 4 tests still require every stage to be winnable with **no upgrades** (no pay-to-win).
+
+### Fixed
+- A fast drag could slide a launcher straight through another one; it now stops at the first launcher in the way.
+
+## 0.3.0 — 2026-11-07 — Milestone 4: five tutorial stages, stage select, results, stars
+
+### Added
+- **Five World 1 tutorial stages**, each teaching one idea:
+  1. **First Watch:** aim and fire (long-range, rockets).
+  2. **Two Launchers:** drone swarms and the short-range launcher; switching launchers.
+  3. **Slow Time:** busy skies and the slow-time ability.
+  4. **Heavy Shells:** armoured shells and the Energy Shield.
+  5. **The Big Carrier:** first boss wave. A large, armoured carrier drops groups of 4 drones every 3.5 s while it flies. Defeating it gives a big spark burst and a screen flash.
+- New optional threat field `launches` (`{threat, everySeconds, count}`) for bosses that release smaller threats. Validation rejects unknown threats and launch loops.
+- **Stage select:**
+  - Shows stage number, name and best stars, plus a total-star counter.
+  - Stage N unlocks when stage N−1 is won; locked stages show a lock.
+- **Result screen:**
+  - **Next stage** after a win; Play again and Stages.
+  - New **quick-finish bonus** coins when a stage is won within `parTimeSeconds`. Its size comes from `rewardCoins.speedBonus`.
+- **Tutorial hints show only the first time.** Seen hints are saved with the profile.
+- **Adaptive help:**
+  - After 2 losses in a row on a stage, the next try opens with a stage-specific tip (`tip_key`) and **+20 shield**.
+  - Help ends after a win. It is never an automatic win: tests check that an idle player still loses every stage with the bonus.
+  - `stage_start`, `stage_win` and `stage_fail` record `assisted: true/false`.
+- Leaving a stage or pressing Stages returns to stage select instead of the main menu.
+
+### Balance (placeholder values, tuned against scripted players)
+- Added a "beginner" test player (slow taps, poor aim, barely leads targets) next to the "good" one.
+- Tests require:
+  - Good players win every stage.
+  - Beginners win at least 5 of 6 tries on every stage.
+  - Stages 4 and 5 cost more shield than stages 1 and 2.
+  - A good player who focuses the boss destroys it.
+- Boss: 190 hp, armour 5. At first nobody could destroy it, so it always crashed into the city; now focused fire brings it down.
+
+### Tests
+- 35 tests, adding checks for:
+  - one new idea per stage, and every threat, defence and ability taught by stage 5
+  - idle players lose
+  - winnability by both skill levels and a rising difficulty curve
+  - the boss drops drones and can be destroyed
+  - stage unlocking, best stars and total stars
+  - adaptive help triggering and resetting
+  - hints, progress, coins and language surviving save and reload
+
+### Fixed
+- After winning the last stage, the main button said "Try again"; it now says "Play again".
+
+## 0.2.0 — 2026-11-07 — Milestone 3: all threats and defences, slow time, radar
+
+### Added
+- **Drone Swarm and Heavy Shell in play.**
+  - Swarms arrive as a wobbling cluster.
+  - Heavy Shells are slow and have **armour**: every hit loses 4 damage, minimum 1. A new optional `armor` field on threats controls this.
+  - Tough threats show a damage bar and flash white when hit.
+- **Short-range Anti-Air and Energy Shield in play.**
+  - Switch launchers with the HUD buttons or by tapping a launcher; the selected launcher's range circle is shown.
+  - Tap the Shield button to switch on the energy dome. It absorbs damage for a few seconds, then recharges.
+- **Hold to fire:** keep a finger on the sky and the selected launcher keeps firing there each time it reloads.
+- **Slow Time ability:** `public/data/abilities.json`, enabled per stage with `"abilities": ["slow_time"]`.
+  - Threats move and arrive at 40% speed for 5 seconds; your launchers reload at full speed.
+  - 25-second cooldown, a violet screen tint while active, and a pulsing button when ready.
+- **Radar:** a minimap in the HUD showing the whole sky, including the area above the screen, where threats now appear first.
+  - Each threat type has its own shape (triangle, dot, square), so colour is never the only cue.
+  - Arrows below the HUD bar mark where threats will enter and grow as they get closer.
+- **Short HUD labels** (`short_key`) so four buttons fit on a small phone in Arabic and English.
+- **Test stage `dev_all`** with every threat, defence and the ability. Open it in dev with `?stage=dev_all`, and add `&debug` to show an FPS counter.
+- **Analytics:** `ability_used` events, plus per-defence shot counts on `stage_win` and `stage_fail` (e.g. `used_short_range_aa: 30`) to see which defences players use.
+
+### Changed (balance — placeholder values)
+- Short-range AA: damage 6 → 3 and range 420 → 360. It kills drones in one hit but is weak against rockets and shells.
+- Long-range AA: blast radius 42 → 34. Precise, but poor against groups.
+- Drone: hp 4 → 3, damage 3 → 4.
+- Spawn lanes start 260 units above the screen, so the radar shows threats before they arrive.
+
+### Tests
+- Added checks for:
+  - shield absorb and recharge
+  - slow time (slows threats, not reloads; cooldown)
+  - swarm clustering
+  - armour
+- Balance matchups with a human-like player bot (imperfect aim, at most 4 taps a second):
+  - short-range beats long-range against swarms
+  - long-range beats short-range against rockets and shells
+  - using every tool beats relying on one launcher
+- A human-like player still wins stage 1.
+
+### Fixed
+- The coin and star symbols displayed as garbage text after a file-encoding slip.
+- The result screen no longer shows "+0 coins".
+
+## 0.1.0 — 2026-11-07 — Milestones 1 and 2
+
+### Milestone 1: project setup
+- Set up Vite + TypeScript + Phaser 3 with a strict type check and Vitest.
+- Added the service interfaces `IAdsService`, `IPurchaseService`, `ICloudSaveService`, `ISaveService`, `IAnalyticsService` and `ILocalizationService`.
+  - Save, analytics and localisation work locally.
+  - Ads, purchases and cloud save are stubs.
+- Added an append-only coin `Wallet`. Each event records id, type, amount, balance after, source and time. The log is checked when it loads, and a tampered log is rejected.
+- Added a versioned player `Profile` that stores stars, wins/losses, owned defences, settings and the wallet log.
+- Added a data-driven content loader with validation (unknown threats, defences, lanes or star rules are reported).
+- Added English and Arabic translation files with full RTL layout. The Noto Sans and Noto Sans Arabic fonts are bundled (Latin and Arabic subsets only).
+- Wrote data for all 3 threats and 3 defences (5 levels each) and for stage `w1_s1`.
+
+### Milestone 2: first playable stage
+- Stage 1 is playable:
+  - Tap the sky to fire the long-range interceptor at that point. Blasts linger briefly, so timing is forgiving.
+  - Fast Rockets arrive in 3 waves.
+  - Each hit lowers the base shield; the stage ends in a win or a loss.
+- Feedback:
+  - interceptor trail and target marker
+  - colourful spark bursts on interception
+  - shield dome flash and screen shake on hits
+  - "Out of range" and "Reloading" messages
+  - warning markers for threats about to enter the screen
+- HUD shows the shield bar, wave counter, pause button, and a defence button with its reload progress.
+- Added the tutorial hint, pause menu (resume or leave), and result screen with stars, coins, retry and main menu.
+- Coins from a win are credited through the wallet and saved.
+- Analytics logged: `stage_start`, `stage_win`, `stage_fail`, `quit_during_stage`, `tutorial_step_completed`.
+- On a phone held upright, the game asks the player to rotate to landscape.

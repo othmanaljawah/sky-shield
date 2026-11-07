@@ -1,0 +1,6 @@
+{
+  "startingCoins": 0,
+  "starterDefenses": { "long_range_aa": 1 },
+  "replayRewardFactor": 0.5,
+  "maxLevel": 5
+}

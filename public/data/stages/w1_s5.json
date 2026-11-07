@@ -1,0 +1,98 @@
+{
+  "stageId": "w1_s5",
+  "world": 1,
+  "name_key": "stage.w1_s5.name",
+  "hint_key": "hint.w1_s5",
+  "tip_key": "tip.w1_s5",
+  "baseShield": 100,
+  "loadout": [
+    {
+      "defenseId": "long_range_aa",
+      "x": 620
+    },
+    {
+      "defenseId": "short_range_aa",
+      "x": 800
+    },
+    {
+      "defenseId": "energy_shield",
+      "x": 980
+    }
+  ],
+  "abilities": [
+    "slow_time"
+  ],
+  "starThresholds": {
+    "oneStar": "win",
+    "twoStars": "baseShieldAbove60",
+    "threeStars": "baseShieldAbove90"
+  },
+  "waves": [
+    {
+      "delaySeconds": 3,
+      "spawns": [
+        {
+          "threat": "fast_rocket",
+          "count": 4,
+          "intervalSeconds": 1.8,
+          "lane": "north",
+          "speedScale": 0.85
+        },
+        {
+          "threat": "drone_swarm",
+          "count": 10,
+          "intervalSeconds": 0.35,
+          "lane": "east"
+        }
+      ]
+    },
+    {
+      "delaySeconds": 5,
+      "spawns": [
+        {
+          "threat": "carrier_boss",
+          "count": 1,
+          "intervalSeconds": 1,
+          "lane": "north"
+        },
+        {
+          "threat": "fast_rocket",
+          "count": 3,
+          "intervalSeconds": 3,
+          "lane": "east",
+          "speedScale": 0.9
+        }
+      ]
+    },
+    {
+      "delaySeconds": 8,
+      "spawns": [
+        {
+          "threat": "drone_swarm",
+          "count": 10,
+          "intervalSeconds": 0.35,
+          "lane": "west"
+        },
+        {
+          "threat": "heavy_shell",
+          "count": 1,
+          "intervalSeconds": 1,
+          "lane": "north"
+        },
+        {
+          "threat": "fast_rocket",
+          "count": 3,
+          "intervalSeconds": 2,
+          "lane": "east",
+          "speedScale": 0.9
+        }
+      ]
+    }
+  ],
+  "rewardCoins": {
+    "base": 200,
+    "perStar": 50,
+    "speedBonus": 50
+  },
+  "parTimeSeconds": 80
+}

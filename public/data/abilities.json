@@ -1,0 +1,12 @@
+[
+  {
+    "abilityId": "slow_time",
+    "name_key": "ability.slow_time.name",
+    "short_key": "ability.slow_time.short",
+    "color": "#8f7bff",
+    "colorBlindColor": "#D55E00",
+    "durationSeconds": 5,
+    "cooldownSeconds": 25,
+    "threatTimeScale": 0.4
+  }
+]

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Sky Shield</string>
+    <string name="title_activity_main">Sky Shield</string>
+    <string name="package_name">com.example.skyshield</string>
+    <string name="custom_url_scheme">com.example.skyshield</string>
+</resources>

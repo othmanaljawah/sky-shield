@@ -1,0 +1,351 @@
+// Screens. They only display state and report button presses through callbacks;
+// no game rules live here. Non-ASCII symbols are written as \u escapes so file
+// encoding can never corrupt them.
+
+import type { Language } from '../services/interfaces';
+import { h, type UiRoot } from './UiRoot';
+
+const COIN = '\u{1FA99}';
+const STAR = '★';
+const LOCK = '\u{1F512}';
+const WRENCH = '\u{1F527}';
+const GEAR = '⚙️';
+
+export function showMenu(
+  ui: UiRoot,
+  opts: { coins: number; onPlay: () => void; onWorkshop: () => void; onSettings: () => void; onLanguage: (l: Language) => void },
+): void {
+  const t = ui.loc.t.bind(ui.loc);
+  ui.show(() =>
+    h('div', { class: 'screen menu' },
+      h('h1', { class: 'title' }, t('app.title')),
+      h('p', { class: 'subtitle' }, t('app.subtitle')),
+      h('button', { class: 'btn primary big', onclick: opts.onPlay }, t('menu.play')),
+      h('div', { class: 'row' },
+        h('div', { class: 'coins' }, `${COIN} `, t('menu.coins', { coins: opts.coins })),
+        h('button', { class: 'btn small', onclick: opts.onWorkshop }, `${WRENCH} `, t('workshop.title')),
+        h('button', { class: 'btn small', onclick: opts.onSettings }, `${GEAR} `, t('settings.title')),
+      ),
+      h('div', { class: 'lang-row', role: 'group', 'aria-label': t('menu.language') },
+        ...(['en', 'ar'] as Language[]).map((l) =>
+          h('button', {
+            class: `btn small ${ui.loc.language === l ? 'active' : ''}`,
+            lang: l,
+            onclick: () => opts.onLanguage(l),
+          }, t(`lang.${l}`)),
+        ),
+      ),
+    ),
+  );
+}
+
+export interface StageCard {
+  stageId: string;
+  number: number;
+  nameKey: string;
+  stars: number;
+  unlocked: boolean;
+}
+
+export function showStageSelect(
+  ui: UiRoot,
+  opts: { cards: StageCard[]; totalStars: number; onPick: (stageId: string) => void; onBack: () => void; onWorkshop: () => void },
+): void {
+  const t = ui.loc.t.bind(ui.loc);
+  ui.show(() =>
+    h('div', { class: 'screen stage-select' },
+      h('div', { class: 'select-head' },
+        h('button', { class: 'btn small', onclick: opts.onBack }, t('select.back')),
+        h('h2', {}, t('select.title')),
+        h('div', { class: 'coins' }, `${STAR} ${opts.totalStars}`),
+        h('button', { class: 'btn small', onclick: opts.onWorkshop }, `${WRENCH} `, t('workshop.title')),
+      ),
+      h('div', { class: 'stage-grid' },
+        ...opts.cards.map((c) =>
+          h('button', {
+            class: `stage-card ${c.unlocked ? '' : 'locked'}`,
+            disabled: !c.unlocked,
+            'aria-label': c.unlocked ? t(c.nameKey) : t('select.locked', { name: t(c.nameKey) }),
+            onclick: () => c.unlocked && opts.onPick(c.stageId),
+          },
+            h('span', { class: 'num' }, c.unlocked ? String(c.number) : LOCK),
+            h('span', { class: 'card-name' }, t(c.nameKey)),
+            h('span', { class: 'card-stars', 'aria-hidden': 'true' },
+              ...[1, 2, 3].map((i) => h('span', { class: i <= c.stars ? 'star on' : 'star' }, STAR)),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+export function showPause(ui: UiRoot, opts: { onResume: () => void; onSettings: () => void; onQuit: () => void }): void {
+  const t = ui.loc.t.bind(ui.loc);
+  ui.show(() =>
+    h('div', { class: 'screen modal' },
+      h('div', { class: 'panel' },
+        h('h2', {}, t('pause.title')),
+        h('button', { class: 'btn primary', onclick: opts.onResume }, t('pause.resume')),
+        h('button', { class: 'btn', onclick: opts.onSettings }, `${GEAR} `, t('settings.title')),
+        h('button', { class: 'btn', onclick: opts.onQuit }, t('pause.quit')),
+      ),
+    ),
+  );
+}
+
+export function showResult(
+  ui: UiRoot,
+  opts: {
+    won: boolean;
+    stars: number;
+    coins: number;
+    speedBonus: number;
+    /** Set when this stage had been won before: the share of coins a replay pays, in percent. */
+    replayPercent?: number;
+    /** Present when an upgrade is affordable; nudges the player to the workshop. */
+    onWorkshop?: () => void;
+    onRetry: () => void;
+    onMenu: () => void;
+    /** Present when there is a next stage to go to. */
+    onNext?: () => void;
+  },
+): void {
+  const t = ui.loc.t.bind(ui.loc);
+  ui.show(() =>
+    h('div', { class: 'screen modal' },
+      h('div', { class: `panel result ${opts.won ? 'win' : 'lose'}` },
+        h('h2', {}, t(opts.won ? 'result.win' : 'result.lose')),
+        h('div', { class: 'stars', 'aria-label': t('result.stars', { stars: opts.stars }) },
+          ...[1, 2, 3].map((i) => h('span', { class: i <= opts.stars ? 'star on' : 'star' }, STAR)),
+        ),
+        !opts.won && h('p', {}, t('result.lose_tip')),
+        opts.won && opts.coins > 0 && h('p', { class: 'reward' }, `${COIN} `, t('result.coins', { coins: opts.coins })),
+        opts.won && opts.speedBonus > 0 && h('p', { class: 'bonus' }, t('result.speed_bonus', { coins: opts.speedBonus })),
+        opts.won && opts.replayPercent != null && opts.replayPercent < 100 && h('p', { class: 'note' }, t('result.replay_note', { percent: opts.replayPercent })),
+        opts.onWorkshop && h('button', { class: 'btn workshop-nudge', onclick: opts.onWorkshop }, `${WRENCH} `, t('result.workshop')),
+        h('div', { class: 'row' },
+          opts.won && opts.onNext
+            ? h('button', { class: 'btn primary', onclick: opts.onNext }, t('result.next'))
+            : h('button', { class: 'btn primary', onclick: opts.onRetry }, t(opts.won ? 'result.replay' : 'result.retry')),
+          opts.won && opts.onNext && h('button', { class: 'btn', onclick: opts.onRetry }, t('result.replay')),
+          h('button', { class: 'btn', onclick: opts.onMenu }, t('result.stages')),
+        ),
+      ),
+    ),
+  );
+}
+
+export function showHint(ui: UiRoot, textKey: string, onDismiss: () => void): void {
+  const t = ui.loc.t.bind(ui.loc);
+  ui.show(() =>
+    h('div', { class: 'screen modal' },
+      h('div', { class: 'panel hint' },
+        h('p', {}, t(textKey)),
+        h('button', { class: 'btn primary', onclick: onDismiss }, t('hint.dismiss')),
+      ),
+    ),
+  );
+}
+
+export interface SettingsView {
+  language: Language;
+  musicVolume: number;
+  sfxVolume: number;
+  textSize: 'small' | 'medium' | 'large';
+  colorBlind: boolean;
+  assist: boolean;
+}
+
+export function showSettings(
+  ui: UiRoot,
+  opts: {
+    get: () => SettingsView;
+    onChange: (change: Partial<Omit<SettingsView, 'language'>>) => void;
+    onLanguage: (l: Language) => void;
+    onBack: () => void;
+    /** Playtest tools. onExport resolves to a status message key. */
+    onExport: () => Promise<string>;
+    onReset: () => void;
+  },
+): void {
+  const t = ui.loc.t.bind(ui.loc);
+  // Re-run on language change; sliders and toggles update in place so dragging is never interrupted.
+  ui.show(() => {
+    const s = opts.get();
+    const group = <V extends string>(labelKey: string, values: V[], current: V, labelOf: (v: V) => string, onPick: (v: V) => void, attrs: (v: V) => Record<string, string> = () => ({})) => {
+      const buttons = values.map((v) =>
+        h('button', {
+          class: `btn small ${v === current ? 'active' : ''}`,
+          'aria-pressed': String(v === current),
+          ...attrs(v),
+          onclick: (e: Event) => {
+            buttons.forEach((b) => { b.classList.remove('active'); b.setAttribute('aria-pressed', 'false'); });
+            const el = e.currentTarget as HTMLElement;
+            el.classList.add('active');
+            el.setAttribute('aria-pressed', 'true');
+            onPick(v);
+          },
+        }, labelOf(v)),
+      );
+      return h('div', { class: 'setting-row' }, h('span', { class: 'setting-label' }, t(labelKey)), h('div', { class: 'choice', role: 'group', 'aria-label': t(labelKey) }, ...buttons));
+    };
+    const slider = (labelKey: string, value: number, onInput: (v: number) => void) => {
+      const id = `s-${labelKey}`;
+      const out = h('span', { class: 'slider-value' }, `${Math.round(value * 100)}%`);
+      return h('div', { class: 'setting-row' },
+        h('label', { class: 'setting-label', for: id }, t(labelKey)),
+        h('div', { class: 'slider' },
+          h('input', {
+            // No dir override: in Arabic the slider fills from the right, as on native RTL phones.
+            id, type: 'range', min: '0', max: '10', step: '1', value: String(Math.round(value * 10)),
+            oninput: (e: Event) => {
+              const v = Number((e.target as HTMLInputElement).value) / 10;
+              out.textContent = `${Math.round(v * 100)}%`;
+              onInput(v);
+            },
+          }),
+          out,
+        ),
+      );
+    };
+    const toggle = (id: string, labelKey: string, noteKey: string, checked: boolean, onToggle: (v: boolean) => void) => {
+      const input = h('input', { type: 'checkbox', id, class: 'switch', onchange: (e: Event) => onToggle((e.target as HTMLInputElement).checked) });
+      input.checked = checked;
+      return [
+        h('div', { class: 'setting-row' }, h('label', { class: 'setting-label', for: id }, t(labelKey)), h('div', { class: 'choice' }, input)),
+        h('p', { class: 'note' }, t(noteKey)),
+      ];
+    };
+
+    // Playtest tools: export, and a two-tap reset so it can't happen by accident.
+    const status = h('p', { class: 'note', 'aria-live': 'polite' });
+    let armed = false;
+    const resetBtn = h('button', {
+      class: 'btn small danger',
+      onclick: () => {
+        if (!armed) {
+          armed = true;
+          resetBtn.textContent = t('settings.reset_confirm');
+          status.textContent = t('settings.reset_warning');
+          return;
+        }
+        opts.onReset();
+      },
+    }, t('settings.reset'));
+    const exportBtn = h('button', {
+      class: 'btn small',
+      onclick: async () => {
+        status.textContent = t(await opts.onExport());
+      },
+    }, t('settings.export'));
+
+    return h('div', { class: 'screen settings' },
+      h('div', { class: 'select-head' },
+        h('button', { class: 'btn small', onclick: opts.onBack }, t('select.back')),
+        h('h2', {}, `${GEAR} `, t('settings.title')),
+      ),
+      h('div', { class: 'panel settings-panel' },
+        group('menu.language', ['en', 'ar'] as Language[], s.language, (l) => t(`lang.${l}`), (l) => opts.onLanguage(l), (l) => ({ lang: l })),
+        slider('settings.music', s.musicVolume, (v) => opts.onChange({ musicVolume: v })),
+        slider('settings.sfx', s.sfxVolume, (v) => opts.onChange({ sfxVolume: v })),
+        group('settings.text_size', ['small', 'medium', 'large'] as const, s.textSize, (v) => t(`settings.text_${v}`), (v) => opts.onChange({ textSize: v })),
+        ...toggle('s-assist', 'settings.assist', 'settings.assist_note', s.assist, (v) => opts.onChange({ assist: v })),
+        ...toggle('s-cb', 'settings.color_blind', 'settings.color_blind_note', s.colorBlind, (v) => opts.onChange({ colorBlind: v })),
+      ),
+      h('div', { class: 'panel settings-panel' },
+        h('h3', { class: 'section-title' }, t('settings.playtest')),
+        h('p', { class: 'note' }, t('settings.playtest_note')),
+        h('div', { class: 'choice' }, exportBtn, resetBtn),
+        status,
+      ),
+    );
+  });
+}
+
+export interface WorkshopStat {
+  labelKey: string;
+  now: string | null;
+  next: string | null;
+}
+
+export interface WorkshopCard {
+  defenseId: string;
+  nameKey: string;
+  color: string;
+  level: number;
+  maxLevel: number;
+  kind: 'buy' | 'upgrade' | 'max';
+  price: number | null;
+  affordable: boolean;
+  /** Coins still missing, when not affordable. */
+  missing: number;
+  /** Stage number that gives this defence for free, when not owned yet. */
+  freeInStage: number | null;
+  stats: WorkshopStat[];
+}
+
+/** The store: buy defences and upgrade them up to the max level with coins. */
+export function showWorkshop(
+  ui: UiRoot,
+  opts: { coins: number; cards: WorkshopCard[]; intro: boolean; onPurchase: (defenseId: string) => void; onBack: () => void },
+): void {
+  const t = ui.loc.t.bind(ui.loc);
+  ui.show(() =>
+    h('div', { class: 'screen workshop' },
+      h('div', { class: 'select-head' },
+        h('button', { class: 'btn small', onclick: opts.onBack }, t('select.back')),
+        h('h2', {}, `${WRENCH} `, t('workshop.title')),
+        h('div', { class: 'coins', 'aria-live': 'polite' }, `${COIN} ${opts.coins}`),
+      ),
+      opts.intro && h('p', { class: 'workshop-intro' }, t('workshop.intro')),
+      h('div', { class: 'workshop-grid' },
+        ...opts.cards.map((c) => {
+          const label =
+            c.kind === 'max' ? t('workshop.max')
+            : c.kind === 'buy' ? t('workshop.buy', { price: c.price ?? 0 })
+            : t('workshop.upgrade', { price: c.price ?? 0 });
+          return h('div', { class: `workshop-card ${c.level === 0 ? 'not-owned' : ''}` },
+            h('div', { class: 'card-top' },
+              h('span', { class: 'swatch big', style: { background: c.color } }),
+              h('span', { class: 'card-name' }, t(c.nameKey)),
+            ),
+            h('div', { class: 'pips', 'aria-label': t('workshop.level', { level: c.level }) },
+              ...Array.from({ length: c.maxLevel }, (_, i) => h('span', { class: i < c.level ? 'pip on' : 'pip' })),
+            ),
+            h('table', { class: 'stats' },
+              ...c.stats.map((s) =>
+                h('tr', {},
+                  h('th', {}, t(s.labelKey)),
+                  h('td', { dir: 'ltr' }, s.now ?? '–', s.next && s.next !== s.now ? h('span', { class: 'next' }, ` → ${s.next}`) : null),
+                ),
+              ),
+            ),
+            c.freeInStage != null && c.level === 0 && h('p', { class: 'note' }, t('workshop.free_in_stage', { stage: c.freeInStage })),
+            h('button', {
+              class: `btn ${c.kind === 'max' ? '' : 'primary'}`,
+              disabled: c.kind === 'max' || !c.affordable,
+              onclick: () => opts.onPurchase(c.defenseId),
+            }, label),
+            c.kind !== 'max' && !c.affordable && h('p', { class: 'note' }, t('workshop.need_more', { coins: c.missing })),
+          );
+        }),
+      ),
+    ),
+  );
+}
+
+/** Gentle help after repeated losses: a tip and a little extra shield. Never an automatic win. */
+export function showHelp(ui: UiRoot, opts: { tipKey?: string; bonus: number; onStart: () => void }): void {
+  const t = ui.loc.t.bind(ui.loc);
+  ui.show(() =>
+    h('div', { class: 'screen modal' },
+      h('div', { class: 'panel hint help' },
+        h('h2', {}, t('help.title')),
+        opts.tipKey && h('p', {}, t(opts.tipKey)),
+        h('p', { class: 'bonus' }, t('help.bonus', { points: opts.bonus })),
+        h('button', { class: 'btn primary', onclick: opts.onStart }, t('help.start')),
+      ),
+    ),
+  );
+}

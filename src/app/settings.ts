@@ -1,0 +1,56 @@
+// Applies player settings to the running app and opens the settings screen.
+// Used by both the main menu and the in-stage pause menu.
+
+import type { TextSize } from '../core/Profile';
+import { showSettings } from '../ui/screens';
+import type { AppContext } from './AppContext';
+
+const TEXT_SCALE: Record<TextSize, number> = { small: 0.9, medium: 1, large: 1.2 };
+
+/** Pushes current settings to audio, text size and colour mode. Call at startup and after every change. */
+export function applySettings(ctx: AppContext): void {
+  const s = ctx.profile.settings;
+  ctx.services.audio.setVolumes(s.musicVolume, s.sfxVolume);
+  const root = document.documentElement;
+  root.style.setProperty('--ui-scale', String(TEXT_SCALE[s.textSize] ?? 1));
+  root.dataset.colorBlind = String(s.colorBlind);
+  // Bigger HUD buttons in easy-assist mode (larger tap targets).
+  root.dataset.assist = String(s.assist);
+}
+
+export function openSettings(ctx: AppContext, onBack: () => void): void {
+  const { profile, services, ui } = ctx;
+  showSettings(ui, {
+    get: () => ({ ...profile.settings }),
+    onChange: (change) => {
+      profile.updateSettings(change);
+      applySettings(ctx);
+      // Let players hear the new effects volume right away.
+      if (change.sfxVolume != null) services.audio.play('click');
+      void profile.persist();
+    },
+    onLanguage: async (lang) => {
+      profile.setLanguage(lang);
+      await services.loc.setLanguage(lang);
+      await profile.persist();
+    },
+    onBack,
+    onExport: () => exportPlayData(ctx),
+    onReset: () => void resetEverything(ctx),
+  });
+}
+
+/** Saves the tester's play data as a JSON file (download on web, share sheet on phones). */
+export async function exportPlayData(ctx: AppContext): Promise<string> {
+  const { analytics, exporter } = ctx.services;
+  const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
+  const result = await exporter.exportText(`sky-shield-playdata-${stamp}.json`, 'application/json', analytics.exportJson());
+  return result === 'failed' ? 'settings.export_failed' : 'settings.export_done';
+}
+
+/** Wipes progress, coins, settings and play data, then restarts: for handing the device to the next tester. */
+export async function resetEverything(ctx: AppContext): Promise<void> {
+  await ctx.services.save.remove('profile');
+  ctx.services.analytics.reset();
+  location.reload();
+}

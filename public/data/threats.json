@@ -1,0 +1,54 @@
+[
+  {
+    "threatId": "fast_rocket",
+    "name_key": "threat.fast_rocket.name",
+    "behavior": "straight",
+    "hp": 10,
+    "speed": 170,
+    "damage": 12,
+    "radius": 14,
+    "color": "#ff7a3d",
+    "colorBlindColor": "#E69F00"
+  },
+  {
+    "threatId": "drone_swarm",
+    "name_key": "threat.drone_swarm.name",
+    "behavior": "swarm",
+    "hp": 3,
+    "speed": 70,
+    "damage": 4,
+    "radius": 10,
+    "spread": 160,
+    "color": "#b26bff",
+    "colorBlindColor": "#CC79A7"
+  },
+  {
+    "threatId": "heavy_shell",
+    "name_key": "threat.heavy_shell.name",
+    "behavior": "heavy",
+    "hp": 60,
+    "armor": 4,
+    "speed": 45,
+    "damage": 30,
+    "radius": 26,
+    "color": "#6b7a99",
+    "colorBlindColor": "#3d3d3d"
+  },
+  {
+    "threatId": "carrier_boss",
+    "name_key": "threat.carrier_boss.name",
+    "behavior": "heavy",
+    "hp": 190,
+    "armor": 5,
+    "speed": 28,
+    "damage": 50,
+    "radius": 46,
+    "color": "#5b6fd6",
+    "colorBlindColor": "#0072B2",
+    "launches": {
+      "threat": "drone_swarm",
+      "everySeconds": 3.5,
+      "count": 4
+    }
+  }
+]

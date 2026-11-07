@@ -1,0 +1,12 @@
+node_modules/
+dist/
+playtest-summary.json
+playtest-stages.csv
+# Native build outputs (the android/ and ios/ projects themselves are kept)
+android/app/build/
+android/build/
+android/.gradle/
+ios/App/build/
+ios/DerivedData/
+*.log
+.DS_Store

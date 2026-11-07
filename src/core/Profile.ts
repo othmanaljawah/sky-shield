@@ -1,0 +1,172 @@
+// Player progress: stages, stars, owned defences, settings and the wallet log.
+// Persisted through ISaveService; versioned so the format can migrate later.
+
+import type { ISaveService, Language } from '../services/interfaces';
+import { Wallet, type WalletEvent } from './Wallet';
+
+export const PROFILE_VERSION = 1;
+const SAVE_KEY = 'profile';
+
+export interface StageProgress {
+  bestStars: number;
+  wins: number;
+  losses: number;
+  /** Losses in a row since the last win; drives adaptive help. */
+  lossStreak: number;
+}
+
+/** Losses in a row before the game offers gentle help. */
+export const HELP_AFTER_LOSSES = 2;
+/** Extra shield points given by adaptive help. */
+export const HELP_BONUS_SHIELD = 20;
+
+export type TextSize = 'small' | 'medium' | 'large';
+
+export interface Settings {
+  language: Language;
+  /** 0..1 */
+  musicVolume: number;
+  /** 0..1 */
+  sfxVolume: number;
+  textSize: TextSize;
+  /** Swaps threat and defence colours for a colour-blind-friendly palette. */
+  colorBlind: boolean;
+  /** Easy assist: bigger blasts, slower threats, larger tap targets (data/assist.json). */
+  assist: boolean;
+}
+
+export const DEFAULT_SETTINGS: Omit<Settings, 'language'> = {
+  musicVolume: 0.6,
+  sfxVolume: 0.8,
+  textSize: 'medium',
+  colorBlind: false,
+  assist: false,
+};
+
+export interface ProfileData {
+  version: number;
+  stages: Record<string, StageProgress>;
+  /** defenseId -> owned level (1..5). */
+  ownedDefenses: Record<string, number>;
+  settings: Settings;
+  walletEvents: WalletEvent[];
+  /** Tutorial hint keys the player has already dismissed. */
+  seenHints?: string[];
+}
+
+/** What a brand-new player starts with; comes from data/economy.json. */
+export interface StarterKit {
+  starterDefenses: Record<string, number>;
+  startingCoins: number;
+}
+
+const DEFAULT_STARTER: StarterKit = { starterDefenses: { long_range_aa: 1 }, startingCoins: 0 };
+
+export function newProfile(language: Language, starter: StarterKit = DEFAULT_STARTER): ProfileData {
+  return {
+    version: PROFILE_VERSION,
+    stages: {},
+    ownedDefenses: { ...starter.starterDefenses },
+    settings: { language, ...DEFAULT_SETTINGS },
+    walletEvents: [],
+  };
+}
+
+export class Profile {
+  readonly wallet: Wallet;
+
+  private constructor(private data: ProfileData, private readonly save: ISaveService) {
+    this.wallet = new Wallet(data.walletEvents);
+    // Saves from earlier builds lack newer settings: fill them with defaults.
+    data.settings = { ...DEFAULT_SETTINGS, ...data.settings };
+  }
+
+  static async load(save: ISaveService, defaultLanguage: Language, starter: StarterKit = DEFAULT_STARTER): Promise<Profile> {
+    const saved = await save.load<ProfileData>(SAVE_KEY);
+    if (saved && saved.version === PROFILE_VERSION) {
+      try {
+        return new Profile(saved, save);
+      } catch (err) {
+        // A wallet log that fails verification is rejected rather than trusted.
+        console.warn('Saved profile rejected, starting fresh', err);
+      }
+    }
+    const fresh = new Profile(newProfile(defaultLanguage, starter), save);
+    if (starter.startingCoins > 0) fresh.wallet.credit(starter.startingCoins, 'starting_coins');
+    return fresh;
+  }
+
+  /** Sets an owned defence level (used by the shop). */
+  setDefenseLevel(defenseId: string, level: number): void {
+    this.data.ownedDefenses[defenseId] = level;
+  }
+
+  /** Gives a defence at level 1 if the player does not have it yet. Returns true when it was new. */
+  grantDefense(defenseId: string): boolean {
+    if (this.defenseLevel(defenseId) > 0) return false;
+    this.data.ownedDefenses[defenseId] = 1;
+    return true;
+  }
+
+  get settings(): Settings {
+    return this.data.settings;
+  }
+
+  stage(stageId: string): StageProgress {
+    // Older saves may lack lossStreak; fill defaults field by field.
+    const p: Partial<StageProgress> = this.data.stages[stageId] ?? {};
+    return { bestStars: p.bestStars ?? 0, wins: p.wins ?? 0, losses: p.losses ?? 0, lossStreak: p.lossStreak ?? 0 };
+  }
+
+  /** A stage is open when it is the first one or the stage before it has been won. */
+  isUnlocked(stageOrder: string[], stageId: string): boolean {
+    const i = stageOrder.indexOf(stageId);
+    return i === 0 || (i > 0 && this.stage(stageOrder[i - 1]).wins > 0);
+  }
+
+  needsHelp(stageId: string): boolean {
+    return this.stage(stageId).lossStreak >= HELP_AFTER_LOSSES;
+  }
+
+  hasSeenHint(key: string): boolean {
+    return this.data.seenHints?.includes(key) ?? false;
+  }
+
+  markHintSeen(key: string): void {
+    if (!this.hasSeenHint(key)) this.data.seenHints = [...(this.data.seenHints ?? []), key];
+  }
+
+  get totalStars(): number {
+    return Object.values(this.data.stages).reduce((n, s) => n + s.bestStars, 0);
+  }
+
+  defenseLevel(defenseId: string): number {
+    return this.data.ownedDefenses[defenseId] ?? 0;
+  }
+
+  recordResult(stageId: string, won: boolean, stars: number): void {
+    const p = this.stage(stageId);
+    this.data.stages[stageId] = {
+      bestStars: Math.max(p.bestStars, stars),
+      wins: p.wins + (won ? 1 : 0),
+      losses: p.losses + (won ? 0 : 1),
+      lossStreak: won ? 0 : p.lossStreak + 1,
+    };
+  }
+
+  setLanguage(language: Language): void {
+    this.data.settings.language = language;
+  }
+
+  updateSettings(change: Partial<Omit<Settings, 'language'>>): void {
+    const s = { ...this.data.settings, ...change };
+    s.musicVolume = Math.max(0, Math.min(1, s.musicVolume));
+    s.sfxVolume = Math.max(0, Math.min(1, s.sfxVolume));
+    this.data.settings = s;
+  }
+
+  async persist(): Promise<void> {
+    this.data.walletEvents = [...this.wallet.log];
+    await this.save.save(SAVE_KEY, this.data);
+  }
+}
