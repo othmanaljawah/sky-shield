@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import type { AppContext } from '../app/AppContext';
 import { openSettings } from '../app/settings';
+import { TEST_HOOKS } from '../app/testHooks';
 import { workshopCards } from '../app/workshopView';
 import { showMenu, showStageSelect, showWorkshop } from '../ui/screens';
 import { drawBackdrop, drawCity } from './art';
@@ -28,7 +29,7 @@ export class MenuScene extends Phaser.Scene {
     this.ctx.services.audio.setMusic('menu');
 
     // Dev builds accept ?stage=<id> (e.g. ?stage=dev_all) to jump straight into any stage from Play.
-    const requested = import.meta.env.DEV ? new URLSearchParams(location.search).get('stage') : null;
+    const requested = TEST_HOOKS ? new URLSearchParams(location.search).get('stage') : null;
     if (this.startOn === 'select') this.showSelect();
     else if (this.startOn === 'workshop') this.showWorkshop(() => this.showSelect());
     else this.showMain(requested && content.stages[requested] ? requested : null);

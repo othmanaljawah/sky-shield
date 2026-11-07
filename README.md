@@ -66,6 +66,19 @@ After any change to the game, run `npm run cap:sync` to copy the new web build i
 4. For testers, share the debug APK from `android/app/build/outputs/apk/debug/app-debug.apk`. Testers must allow installing from unknown sources.
 5. From the command line instead: set `JAVA_HOME` to Android Studio's bundled JDK, then run `npm run android:apk`.
 
+**Test build for device QA:**
+- Run `VITE_TEST_HOOKS=1 npm run android:apk`. In Windows PowerShell, set `$env:VITE_TEST_HOOKS='1'` first.
+- This adds `window.phaser` and `window.__stage`, so a debug build can be driven and measured over Chrome DevTools (`chrome://inspect`, or `adb forward` to `webview_devtools_remote_<pid>`).
+- Never ship a test build.
+
+**Emulator:**
+1. Install the emulator and a system image:
+   ```bash
+   android sdk install emulator system-images/android-35/google_apis/x86_64
+   ```
+2. Create a device with `avdmanager`.
+3. Start it with `emulator -avd <name> -gpu host`. The default `-gpu auto` may fall back to software graphics, which is much slower than any real phone.
+
 **Install on a phone:**
 1. Copy the APK to the phone (USB, Google Drive or e-mail) and open it.
 2. Allow "install unknown apps" when asked.

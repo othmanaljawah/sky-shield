@@ -19,6 +19,7 @@ import { UiRoot } from './ui/UiRoot';
 import { applySettings } from './app/settings';
 import { WebAudioService } from './services/AudioService';
 import { FileExportService } from './services/FileExportService';
+import { TEST_HOOKS } from './app/testHooks';
 
 declare const __APP_VERSION__: string;
 import { BootScene } from './scenes/BootScene';
@@ -94,7 +95,7 @@ async function start(): Promise<void> {
   // Exposed for the test team and for debugging in the browser console.
   (window as unknown as { game: AppContext }).game = ctx;
   // Dev only: lets automated play-tests step frames when the browser throttles animation.
-  if (import.meta.env.DEV) (window as unknown as { phaser: Phaser.Game }).phaser = phaserGame;
+  if (TEST_HOOKS) (window as unknown as { phaser: Phaser.Game }).phaser = phaserGame;
 }
 
 start().catch((err) => {

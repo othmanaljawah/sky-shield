@@ -27,6 +27,26 @@ export function generateTextures(scene: Phaser.Scene, content: GameContent): voi
   g.clear();
   g.fillStyle(0xffffff).fillCircle(5, 5, 5);
   g.generateTexture('spark', 10, 10);
+
+  // Blast and city-dome shapes are drawn once in white and tinted/scaled per frame,
+  // which is much cheaper on phones than filling shapes in a Graphics object every frame.
+  const R = 64;
+  g.clear();
+  g.fillStyle(0xffffff).fillCircle(R + 2, R + 2, R);
+  g.generateTexture('blast_fill', 2 * R + 4, 2 * R + 4);
+  g.clear();
+  g.lineStyle(4, 0xffffff).strokeCircle(R + 3, R + 3, R);
+  g.generateTexture('blast_ring', 2 * R + 6, 2 * R + 6);
+
+  const { base } = content.world;
+  const w = base.width + 80;
+  const h = 340;
+  g.clear();
+  g.fillStyle(0xffffff).fillEllipse(w / 2 + 4, h / 2 + 4, w, h);
+  g.generateTexture('dome_fill', w + 8, h + 8);
+  g.clear();
+  g.lineStyle(3, 0xffffff).strokeEllipse(w / 2 + 4, h / 2 + 4, w, h);
+  g.generateTexture('dome_ring', w + 8, h + 8);
   g.destroy();
 }
 

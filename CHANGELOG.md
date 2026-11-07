@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.6.0 (device testing) — 2026-11-07
+Tested on an Android 15 emulator set up as a budget phone: 720×1600 screen, 2 CPU cores, 2 GB RAM.
+
+### Fixed
+- **System bars covered the game on Android 15.** The old full-screen theme flag is ignored there, so the app now uses immersive mode in `MainActivity`. A swipe from the edge shows the bars briefly.
+- **Slow start-up:** game data files were fetched one after another; they are now fetched in parallel. The menu now appears in about 6 s on the emulated budget phone, down from about 10 s.
+- **Frame stutter on phones:** profiling on the device showed that filling the city dome and blast circles as shapes every frame was the game's biggest CPU cost. They are now pre-drawn images that are only tinted and scaled.
+  - Boss stage on the emulated phone (host GPU): average **50 → 59 fps**; slow frames (over 33 ms) **7% → 0.5%**; 99th-percentile frame **66.7 → 16.8 ms**.
+  - The game's own work per frame went from 3.7 to 2.9 ms on average (95th percentile 10 → 6 ms).
+
+### Added
+- **Test builds:** `VITE_TEST_HOOKS=1 npm run android:apk` builds an APK with the debug hooks (`window.phaser`, `window.__stage`) for device QA. Normal builds don't contain them.
+
+### Verified on the device
+- install, launch, landscape lock and immersive full screen
+- real touch input in the menus and in play
+- the boss stage won by a scripted player at about 59 fps
+- progress, coins, stars and analytics surviving a forced app kill
+- Arabic right-to-left screens rendered by the device's WebView (Chrome 124)
+
 ## 0.6.0 (Android build) — 2026-11-07
 - **First Android APK built:** `builds/sky-shield-0.6.0-debug.apk`.
   - Debug-signed, 4.8 MB, Android 7.0+ (SDK 24), targets SDK 36.

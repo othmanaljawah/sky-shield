@@ -5,15 +5,18 @@ import type { AbilityDef, AssistDef, DefenseDef, EconomyDef, GameContent, StageD
 export type JsonFetcher = (path: string) => Promise<unknown>;
 
 export async function loadContent(fetchJson: JsonFetcher, worldFile = 'data/world1.json'): Promise<GameContent> {
+  // Everything is fetched in parallel (one round of requests after the world file):
+  // on slow phones, loading the files one by one added seconds to start-up.
   const world = (await fetchJson(worldFile)) as WorldDef;
-  const threatList = (await fetchJson('data/threats.json')) as ThreatDef[];
-  const defenseList = (await fetchJson('data/defenses.json')) as DefenseDef[];
-  const abilityList = (await fetchJson('data/abilities.json')) as AbilityDef[];
   const stageIds = [...world.stages, ...(world.devStages ?? [])];
-  const stageList = (await Promise.all(stageIds.map((id) => fetchJson(`data/stages/${id}.json`)))) as StageDef[];
-
-  const economy = (await fetchJson('data/economy.json')) as EconomyDef;
-  const assist = (await fetchJson('data/assist.json')) as AssistDef;
+  const [threatList, defenseList, abilityList, economy, assist, stageList] = (await Promise.all([
+    fetchJson('data/threats.json'),
+    fetchJson('data/defenses.json'),
+    fetchJson('data/abilities.json'),
+    fetchJson('data/economy.json'),
+    fetchJson('data/assist.json'),
+    Promise.all(stageIds.map((id) => fetchJson(`data/stages/${id}.json`))),
+  ])) as [ThreatDef[], DefenseDef[], AbilityDef[], EconomyDef, AssistDef, StageDef[]];
   const content: GameContent = {
     economy,
     assist,

@@ -9,6 +9,7 @@ import type { StageDef } from '../core/types';
 import { Hud, type HudButton } from '../ui/Hud';
 import { showHelp, showHint, showPause, showResult } from '../ui/screens';
 import { openSettings } from '../app/settings';
+import { TEST_HOOKS } from '../app/testHooks';
 import { colorOf, defenseKey, drawBackdrop, drawCity, threatKey } from './art';
 
 const SPARK_COLORS = [0xff6b9a, 0xffd34d, 0x6be3ff, 0x9dff7a, 0xc38bff, 0xffffff];
@@ -19,6 +20,8 @@ const THREAT_ART_SCALE = 1.5;
 const HIT_FLASH_SECONDS = 0.12;
 /** World y for incoming-threat arrows: just below the HUD's top bar on phones. */
 const WARNING_Y = 140;
+/** Radius the blast textures are drawn at (see art.ts). */
+const BLAST_TEX_RADIUS = 64;
 /** Sideways finger movement (world units) before a press on a launcher becomes a drag. */
 const DRAG_THRESHOLD = 18;
 
@@ -41,7 +44,12 @@ export class StageScene extends Phaser.Scene {
   private defenseSprites = new Map<number, Phaser.GameObjects.Image>();
   private hitFlash = new Map<number, number>();
   private fx!: Phaser.GameObjects.Graphics;
-  private dome!: Phaser.GameObjects.Graphics;
+  private domeFill!: Phaser.GameObjects.Image;
+  private domeRing!: Phaser.GameObjects.Image;
+  private blastFills = new Map<number, Phaser.GameObjects.Image>();
+  private blastRings = new Map<number, Phaser.GameObjects.Image>();
+  private blastFillPool: Phaser.GameObjects.Image[] = [];
+  private blastRingPool: Phaser.GameObjects.Image[] = [];
   private slowOverlay!: Phaser.GameObjects.Rectangle;
   private domeFlash = 0;
   private sparks!: Phaser.GameObjects.Particles.ParticleEmitter;
@@ -78,6 +86,10 @@ export class StageScene extends Phaser.Scene {
     // Sprites belong to the previous run of the scene, which Phaser has destroyed.
     this.threatPool = [];
     this.interceptorPool = [];
+    this.blastFills.clear();
+    this.blastRings.clear();
+    this.blastFillPool = [];
+    this.blastRingPool = [];
     this.defenseSprites.clear();
     this.hitFlash.clear();
     this.targets = [];
@@ -90,7 +102,8 @@ export class StageScene extends Phaser.Scene {
     const { content, ui, services } = this.ctx;
     const world = content.world;
     drawBackdrop(this, world);
-    this.dome = this.add.graphics();
+    this.domeFill = this.add.image(world.base.x, world.groundY, 'dome_fill');
+    this.domeRing = this.add.image(world.base.x, world.groundY, 'dome_ring');
     drawCity(this, world);
     this.fx = this.add.graphics().setDepth(5);
     this.slowOverlay = this.add.rectangle(0, 0, world.width, world.height, 0x6a5cff, 0.14).setOrigin(0).setDepth(7).setVisible(false);
@@ -155,7 +168,7 @@ export class StageScene extends Phaser.Scene {
     services.audio.setMusic('stage');
     for (const id of this.earned) services.analytics.log('defense_bought', { defenseId: id, source: 'earned', stageId: this.stage.stageId, price: 0 });
 
-    if (import.meta.env.DEV) {
+    if (TEST_HOOKS) {
       // Lets automated play-tests inspect the running stage.
       (window as unknown as { __stage: StageScene }).__stage = this;
       if (new URLSearchParams(location.search).has('debug')) {
@@ -419,12 +432,16 @@ export class StageScene extends Phaser.Scene {
       g.lineStyle(2, 0xffffff, a).strokeCircle(tg.x, tg.y, 12).lineBetween(tg.x - 18, tg.y, tg.x + 18, tg.y).lineBetween(tg.x, tg.y - 18, tg.x, tg.y + 18);
     }
 
-    // Blasts: colourful expanding rings.
-    for (const b of this.sim.blasts) {
+    // Blasts: colourful expanding rings, as pooled pre-drawn images (cheap to scale and fade;
+    // filling circles in a Graphics object every frame was the game's biggest CPU cost on phones).
+    syncMap(this.blastFills, this.sim.blasts, (b) => this.add.image(b.x, b.y, 'blast_fill').setDepth(5).setTint(0xfff3a0), (img, b) => {
       const k = Math.min(1, b.age / 0.35);
-      g.fillStyle(0xfff3a0, 0.55 * (1 - k)).fillCircle(b.x, b.y, b.radius * (0.4 + 0.6 * k));
-      g.lineStyle(4, 0xff8fd0, 1 - k).strokeCircle(b.x, b.y, b.radius * (0.5 + 0.6 * k));
-    }
+      img.setPosition(b.x, b.y).setScale((b.radius * (0.4 + 0.6 * k)) / BLAST_TEX_RADIUS).setAlpha(0.55 * (1 - k));
+    }, this.blastFillPool);
+    syncMap(this.blastRings, this.sim.blasts, (b) => this.add.image(b.x, b.y, 'blast_ring').setDepth(5).setTint(0xff8fd0), (img, b) => {
+      const k = Math.min(1, b.age / 0.35);
+      img.setPosition(b.x, b.y).setScale((b.radius * (0.5 + 0.6 * k)) / BLAST_TEX_RADIUS).setAlpha(1 - k);
+    }, this.blastRingPool);
 
     for (const t of this.sim.threats) {
       // Warning arrows for threats still above the screen, drawn just under the HUD bar so
@@ -448,12 +465,12 @@ export class StageScene extends Phaser.Scene {
     // City shield dome: brighter when the energy shield is active, flashes on hits.
     this.domeFlash = Math.max(0, this.domeFlash - dt * 3);
     const energy = this.sim.defenses.some((d) => d.activeTime > 0);
-    const rx = world.base.width / 2 + 40;
     const color = this.domeFlash > 0 && !energy ? 0xffb36b : energy ? 0x7fe3ff : 0x9fe8ff;
     const alpha = (energy ? 0.4 : 0.12 + 0.18 * this.sim.shieldFraction) + this.domeFlash * 0.4;
-    this.dome.clear();
-    this.dome.fillStyle(color, alpha).fillEllipse(world.base.x, world.groundY, rx * 2, energy ? 380 : 340);
-    this.dome.lineStyle(energy ? 6 : 3, color, Math.min(1, alpha + 0.3)).strokeEllipse(world.base.x, world.groundY, rx * 2, energy ? 380 : 340);
+    // Pre-drawn dome images: only tint, alpha and height change (no per-frame shape building).
+    const scaleY = energy ? 380 / 340 : 1;
+    this.domeFill.setTint(color).setAlpha(alpha).setScale(1, scaleY);
+    this.domeRing.setTint(color).setAlpha(Math.min(1, alpha + 0.3)).setScale(1, scaleY);
   }
 
   private pause(): void {
