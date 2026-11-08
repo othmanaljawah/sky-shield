@@ -19,8 +19,9 @@ import {
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type Phaser from 'phaser';
-import type { WorldDef } from '../core/types';
+import type { CityDef, WorldDef } from '../core/types';
 import { CityCameraState, CityControls } from './CityCamera';
+import { CityView3D, PLOT_SIZE } from './CityView3D';
 
 /** How far the play plane leans back from vertical; the camera looks down by the same angle. */
 const TILT = (20 * Math.PI) / 180;
@@ -56,6 +57,10 @@ export const QUALITY_PRESETS: Record<Quality, {
   medium: { density: 1, bushes: true, clouds: 7, lodDistance: 2600, shadows: false },
   high: { density: 1.35, bushes: true, clouds: 9, lodDistance: 3800, shadows: true },
 };
+
+/** Countryside keeps this area around the city free for the Build mode plots (data/buildings.json). */
+const CITY_CLEAR_X = 520 + PLOT_SIZE;
+const CITY_CLEAR_Z = -390 - PLOT_SIZE;
 
 /** Countryside chunk size (world units): each chunk is one LOD object with two merged meshes. */
 const CHUNK = 1000;
@@ -97,9 +102,17 @@ export class World3D {
   private shakeTotal = 0;
   private shakeAmount = 0;
   private blend: { t: number; pos: Vector3; quat: Quaternion } | null = null;
+  /** Build mode plots and buildings (absent in unit tests that build the world without a city). */
+  readonly cityView: CityView3D | null = null;
+  /** Called with the tapped plot (or null for empty ground) while in the city view. */
+  onPlotTap: ((plotId: string | null) => void) | null = null;
 
-  constructor(private readonly world: WorldDef, quality: Quality = 'medium') {
+  constructor(private readonly world: WorldDef, quality: Quality = 'medium', cityDef?: CityDef) {
     this.def = world;
+    if (cityDef) {
+      this.cityView = new CityView3D(cityDef);
+      this.scene.add(this.cityView.group);
+    }
     this.quality = quality;
     this.scene.fog = new Fog(SKY, 2600, 7600);
 
@@ -165,6 +178,7 @@ export class World3D {
     this.time = 0;
     this.shakeLeft = 0;
     this.controls?.setEnabled(mode === 'city');
+    this.cityView?.setBuildMode(mode === 'city');
     if (mode === 'stage') this.placeStageCamera(0, 0);
     else if (mode === 'city') this.city.apply(this.camera);
     else this.placeStageCamera(0, 0);
@@ -209,7 +223,9 @@ export class World3D {
     r.shadowMap.type = PCFShadowMap;
     this.renderer = r;
     this.applyShadowSetting();
-    this.controls = new CityControls(game.canvas, this.city, this.camera);
+    this.controls = new CityControls(game.canvas, this.city, this.camera, (ground) => {
+      this.onPlotTap?.(this.cityView?.plotAt(ground.x, ground.z) ?? null);
+    });
     this.controls.setEnabled(this.mode === 'city');
   }
 
@@ -236,6 +252,7 @@ export class World3D {
   /** Advances clouds and camera motion; drawing happens in Phaser's render pass (see addTo). */
   update(dt: number): void {
     this.time += dt;
+    this.cityView?.update(dt);
     for (const [i, c] of this.clouds.entries()) {
       c.position.x += dt * (12 + i * 3);
       if (c.position.x > 2600) c.position.x = -2600;
@@ -357,7 +374,7 @@ export class World3D {
     for (let i = 0; i < 26; i++) {
       const x = (rand() - 0.5) * 5200;
       const z = -300 - rand() * 2200;
-      if (Math.abs(x - this.worldX(this.world.base.x)) < 420 && z > -700) continue;
+      if (Math.abs(x - this.worldX(this.world.base.x)) < CITY_CLEAR_X && z > -700) continue;
       place(shared, new BoxGeometry(1, 1, 1), fieldColors[i % fieldColors.length], x, 0.4, z, 260 + rand() * 260, 1, 160 + rand() * 180, rand() * 0.4 - 0.2);
     }
     this.scenery.add(this.sceneryMesh(mergeGeometries(shared), { cast: false }));
@@ -381,7 +398,7 @@ export class World3D {
       const w = 40 + rand() * 30;
       const ry = rand() * 0.6 - 0.3;
       const green = rand() < 0.5 ? 0x4fae5a : 0x3e9a4e;
-      if (Math.abs(x - bx) < this.world.base.width / 2 + 120 && z > -720) continue;
+      if ((Math.abs(x - bx) < this.world.base.width / 2 + 120 && z > -720) || (Math.abs(x - bx) < CITY_CLEAR_X && z > CITY_CLEAR_Z)) continue;
       const c = chunkFor(x, z);
       if (tree) {
         place(c.hi, new CylinderGeometry(4, 5, 18, 6), 0x8a5a3c, x, 9 * s, z, s, s, s);
@@ -393,7 +410,9 @@ export class World3D {
         const roof = new ConeGeometry(w * 0.78, 24, 4);
         roof.rotateY(Math.PI / 4);
         place(c.hi, roof, 0xe0645a, x, 42, z, 1, 1, 36 / w, ry);
-        place(c.lo, new BoxGeometry(w, 42, 36), 0xe0a48a, x, 21, z, 1, 1, 1, ry);
+        // Simple version: same walls, a lower-detail roof (still a roof, so it reads as a house).
+        place(c.lo, new BoxGeometry(w, 30, 36), colors[i % colors.length], x, 15, z, 1, 1, 1, ry);
+        place(c.lo, new ConeGeometry(w * 0.78, 24, 4).rotateY(Math.PI / 4), 0xe0645a, x, 42, z, 1, 1, 36 / w, ry);
       }
     }
     // Low bushes along the near side of the road.

@@ -1,5 +1,6 @@
 import type { Profile } from '../core/Profile';
 import type { Shop } from '../core/Shop';
+import type { City } from '../core/City';
 import type { GameContent } from '../core/types';
 import type {
   IAdsService, IAnalyticsService, IAudioService, ICloudSaveService, IFileExportService, ILocalizationService, IPurchaseService, ISaveService,
@@ -12,6 +13,8 @@ export interface AppContext {
   content: GameContent;
   profile: Profile;
   shop: Shop;
+  /** Build mode: plots, buildings and their bonuses. */
+  city: City;
   ui: UiRoot;
   /** The 3D world drawn behind Phaser's transparent canvas. */
   world3d: World3D;

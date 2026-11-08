@@ -201,6 +201,18 @@ Stages unlock in the order listed in `world1.json`. The tests also check that ea
 
 Prices live in `defenses.json`: each level's `price` is the cost to reach that level, so level 1's price is the buy price. Coins only ever change through `Wallet`, and every change is logged with its source.
 
+## Build mode (data only)
+
+"My city" on the main menu is the Build mode: tap a plot to build or upgrade. Rules are in `src/core/City.ts`, and content in `public/data/buildings.json`:
+
+| Field | What it does |
+| --- | --- |
+| `plots` | Plot ids and ground positions (world units; the city centre is x = 0, the defence line z = 0, the city lies at negative z). Keep plots behind the defence line so buildings never hide a threat. |
+| `caps` | Highest total for each effect: `bonusShield` (shield points), `shieldRechargePercent`, `coinBonusPercent`. Validation rejects any level above its cap. |
+| `buildings` | Each type: `effect` (one of the three above), `color`, `name_key`, `effect_key` (text with `{value}`), and `levels` with `price` and `value`. Each type can be built once. |
+
+Adding a building type with an existing effect needs only data plus a model: the 3D model is built in `src/render3d/CityView3D.ts` (`buildingModel`). Unknown types fall back to the homes model until one is added. A new kind of effect needs code in `City.ts` and `StageSim`.
+
 ## Settings, audio and accessibility
 
 - **Settings** (menu ⚙️ or pause menu): language, music and sound-effects volume, text size (S/M/L), colour-blind friendly colours and graphics quality (Low/Medium/High; the first launch picks Low or Medium from the phone's cores and memory). They are saved with the player profile.
@@ -216,12 +228,13 @@ All events are stored on the device only (`LocalAnalyticsService`). Each device 
 
 | Event | Data |
 | --- | --- |
-| `stage_start` | stageId; `assisted` (adaptive help); `easyAssist` (setting) |
-| `stage_win`, `stage_fail` | stageId, timeSeconds, shieldRemaining, stars, assisted, `used_<defence or ability>` counts |
+| `stage_start` | stageId; `assisted` (adaptive help); `easyAssist` (setting); city effects `cityShield`, `cityRechargePercent`, `cityCoinPercent` |
+| `stage_win`, `stage_fail` | stageId, timeSeconds, shieldRemaining, stars, assisted, `cityBonusCoins` (wins), `used_<defence or ability>` counts |
+| `building_built`, `building_upgraded` | buildingId, plotId, level, price, balanceAfter |
 | `quit_during_stage` | stageId, timeSeconds, wave, reason (`menu` or `app_hidden`) |
 | `defense_bought`, `defense_upgraded` | defenseId, level, price, source (`coins` or `earned`) |
 | `ability_used` | stageId, abilityId, timeSeconds |
-| `tutorial_step_completed` | stage hints, and `workshop_intro` |
+| `tutorial_step_completed` | stage hints, `workshop_intro` and `city_intro` |
 
 To get the data out, use **Settings → Playtest → Export play data**. `npm run summarize` turns many export files into the playtest report.
 
@@ -233,6 +246,7 @@ To get the data out, use **Settings → Playtest → Export play data**. `npm ru
 - **Energy Shield:** tap the Shield button to turn on the dome.
 - **Slow Time:** tap the Slow button.
 - **Radar** (top bar): shows threats before they appear on screen.
+- **My city (Build mode):** tap a plot to build or upgrade; drag to move, pinch to zoom, twist with two fingers to turn.
 
 ## Add a threat or defence (data only)
 

@@ -65,6 +65,14 @@ export interface ProfileData {
   walletEvents: WalletEvent[];
   /** Tutorial hint keys the player has already dismissed. */
   seenHints?: string[];
+  /** Build mode: plotId -> the building standing on it. Missing in saves from before 0.9.0. */
+  buildings?: Record<string, PlacedBuilding>;
+}
+
+export interface PlacedBuilding {
+  buildingId: string;
+  /** 1..number of levels in data/buildings.json */
+  level: number;
 }
 
 /** What a brand-new player starts with; comes from data/economy.json. */
@@ -112,6 +120,16 @@ export class Profile {
   /** Sets an owned defence level (used by the shop). */
   setDefenseLevel(defenseId: string, level: number): void {
     this.data.ownedDefenses[defenseId] = level;
+  }
+
+  /** Buildings by plot id (a copy; change them through setBuilding). */
+  get buildings(): Record<string, PlacedBuilding> {
+    return { ...(this.data.buildings ?? {}) };
+  }
+
+  /** Places or upgrades a building on a plot (used by City). */
+  setBuilding(plotId: string, building: PlacedBuilding): void {
+    this.data.buildings = { ...(this.data.buildings ?? {}), [plotId]: { ...building } };
   }
 
   /** Gives a defence at level 1 if the player does not have it yet. Returns true when it was new. */

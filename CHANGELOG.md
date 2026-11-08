@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.9.0 (milestone 9: Build mode) — 2026-11-08
+- **Build mode in "My city":** 8 plots around the domed downtown. Tap a plot to open a panel, then build or upgrade with coins. Each tap is told apart from a drag, so panning still works.
+  - On first visit, a short intro explains what the buildings do.
+  - A yellow ring marks the selected plot; free plots show a "+".
+- **Three buildings, three levels each.** Each type can be built once. They have light effects, capped in `public/data/buildings.json` and checked by content validation:
+
+  | Building | Effect per level (1 / 2 / 3) | Price |
+  | --- | --- | --- |
+  | Power station | +5 / +10 / +15 shield at the start of every stage | 250 / 400 / 600 |
+  | Water plant | Energy shield recharges 10 / 18 / 25% faster | 200 / 350 / 550 |
+  | Homes | +5 / +10 / +15% coins on every win | 150 / 300 / 500 |
+
+- **Models grow with each level** and pop up when built or upgraded:
+  - Power station: one tower, then two, then solar panels.
+  - Water plant: one tank, then two, then a water tower.
+  - Homes: two houses, then four, then an apartment block.
+  - The buildings also stand beside the dome during battles.
+- **Coins:** every build or upgrade is a wallet event (`building_built:…`, `building_upgraded:…`). The homes bonus is credited as its own event (`city_bonus:<stage>`) and shown on the result screen.
+- **Save:** the city is saved with the profile. Saves from 0.8.0 load with an empty city.
+- **Analytics:**
+  - New events: `building_built` and `building_upgraded`.
+  - `stage_start` now records the city's effects, and `stage_win` records `cityBonusCoins`.
+  - `npm run summarize` reports who built what, upgrades, and the coins homes added.
+- English and Arabic text for everything new.
+- Distant countryside houses keep a roof in their simple far-away model (they looked like brown boxes).
+- Emulated budget phone, boss stage, Medium, full city: 54 fps, 3.8% slow frames.
+- 88 unit tests, up from 77.
+
 ## 0.8.0 (milestone 8: camera and graphics quality) — 2026-11-08
 Start of the updated spec (3D city-builder view). Gameplay is unchanged.
 - **City view ("My city" on the main menu)** with a city-builder camera:

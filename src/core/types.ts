@@ -147,8 +147,48 @@ export interface AssistDef {
   tapRadiusScale: number;
 }
 
+/** What a city building does. Values are per level; totals are capped by CityDef.caps. */
+export type BuildingEffect =
+  /** Extra shield points at the start of every stage. */
+  | 'bonusShield'
+  /** Energy shield recharges this many percent faster. */
+  | 'shieldRechargePercent'
+  /** Extra coins on every win, in percent of the stage reward. */
+  | 'coinBonusPercent';
+
+export interface BuildingLevel {
+  level: number;
+  price: number;
+  value: number;
+}
+
+export interface BuildingDef {
+  buildingId: string;
+  name_key: string;
+  /** Text describing the effect; receives {value}. */
+  effect_key: string;
+  effect: BuildingEffect;
+  color: string;
+  levels: BuildingLevel[];
+}
+
+/** A square plot of land (world units, ground plane) where one building can stand. */
+export interface PlotDef {
+  plotId: string;
+  x: number;
+  z: number;
+}
+
+/** Build mode content: plots, building types and the caps that keep their effects light. */
+export interface CityDef {
+  plots: PlotDef[];
+  caps: Record<BuildingEffect, number>;
+  buildings: Record<string, BuildingDef>;
+}
+
 export interface GameContent {
   economy: EconomyDef;
+  city: CityDef;
   assist: AssistDef;
   world: WorldDef;
   threats: Record<string, ThreatDef>;

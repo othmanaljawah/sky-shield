@@ -129,6 +129,8 @@ export class StageSim {
     bonusShield = 0,
     /** "Easy assist" setting: bigger blasts and slower threats. Null when off. */
     readonly assist: AssistDef | null = null,
+    /** City water plant: the energy shield's recharge time is multiplied by this (1 = no plant). */
+    readonly shieldRechargeScale = 1,
   ) {
     this.maxShield = stage.baseShield + bonusShield;
     this.shield = this.maxShield;
@@ -358,7 +360,7 @@ export class StageSim {
         d.activeTime -= dt;
         if (d.activeTime <= 0 || d.absorbLeft <= 0) {
           d.activeTime = 0;
-          d.cooldown = (this.stats(d) as ShieldLevel).rechargeSeconds;
+          d.cooldown = (this.stats(d) as ShieldLevel).rechargeSeconds * this.shieldRechargeScale;
         }
       } else if (d.cooldown > 0) {
         d.cooldown = Math.max(0, d.cooldown - dt);

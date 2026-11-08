@@ -46,4 +46,5 @@ console.log('\nEarly drop-off (players who never won the stage):');
 for (const d of summary.dropOff) console.log(`  ${d.stageId}: ${d.neverWon} of ${summary.players} (${Math.round(d.share * 100)}%)`);
 console.log('\nDefence and ability use:', summary.usage);
 console.log('Purchases:', summary.purchases);
+console.log('City (Build mode):', summary.city);
 console.log('\nWrote playtest-summary.json and playtest-stages.csv');

@@ -26,7 +26,10 @@ export type AnalyticsEventName =
   | 'defense_upgraded'
   | 'ability_used'
   | 'quit_during_stage'
-  | 'tutorial_step_completed';
+  | 'tutorial_step_completed'
+  /** Build mode (0.9.0). */
+  | 'building_built'
+  | 'building_upgraded';
 
 export interface AnalyticsEvent {
   name: AnalyticsEventName;

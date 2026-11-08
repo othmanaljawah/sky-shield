@@ -18,6 +18,10 @@ export const CITY_CAMERA_LIMITS = {
   maxZ: 300,
 };
 
+/** A press that moves less than this (CSS px) and ends within TAP_MS is a tap, not a drag. */
+const TAP_SLOP = 12;
+const TAP_MS = 600;
+
 export const CITY_CAMERA_HOME = { x: 0, z: -260, distance: 1500, yaw: 0 };
 
 /** Pure camera state (no input or rendering), so the limits can be unit-tested. */
@@ -68,11 +72,15 @@ export class CityControls {
   private readonly ground = new Plane(new Vector3(0, 1, 0), 0);
   private readonly ray = new Raycaster();
   private enabled = false;
+  /** The current gesture, to tell a tap (short, nearly still, one finger) from a drag. */
+  private gesture: { x: number; y: number; at: number; tap: boolean } | null = null;
 
   constructor(
     private readonly el: HTMLElement,
     private readonly state: CityCameraState,
     private readonly camera: PerspectiveCamera,
+    /** Called with the ground point under a tap. */
+    private readonly onTap: (ground: Vector3) => void = () => {},
   ) {
     el.addEventListener('pointerdown', this.onDown);
     el.addEventListener('pointermove', this.onMove);
@@ -89,10 +97,21 @@ export class CityControls {
   private onDown = (e: PointerEvent): void => {
     if (!this.enabled) return;
     this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (this.pointers.size === 1) this.gesture = { x: e.clientX, y: e.clientY, at: performance.now(), tap: true };
+    else if (this.gesture) this.gesture.tap = false; // a second finger: pinch or twist, not a tap
   };
 
   private onUp = (e: PointerEvent): void => {
+    const was = this.pointers.has(e.pointerId);
     this.pointers.delete(e.pointerId);
+    const g = this.gesture;
+    if (!was || !g || this.pointers.size > 0) return;
+    this.gesture = null;
+    const still = Math.hypot(e.clientX - g.x, e.clientY - g.y) < TAP_SLOP;
+    if (this.enabled && g.tap && still && e.type === 'pointerup' && performance.now() - g.at < TAP_MS) {
+      const p = this.groundAt(e.clientX, e.clientY);
+      if (p) this.onTap(p);
+    }
   };
 
   private onMove = (e: PointerEvent): void => {

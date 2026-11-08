@@ -3,11 +3,12 @@ import type { AppContext } from '../app/AppContext';
 import { openSettings } from '../app/settings';
 import { TEST_HOOKS } from '../app/testHooks';
 import { workshopCards } from '../app/workshopView';
-import { showCity, showMenu, showStageSelect, showWorkshop } from '../ui/screens';
+import { showCity, showMenu, showStageSelect, showWorkshop, type CityCard } from '../ui/screens';
 
 type MenuScreen = 'menu' | 'select' | 'workshop';
 
 const WORKSHOP_INTRO = 'workshop_intro';
+const CITY_INTRO = 'city_intro';
 
 export class MenuScene extends Phaser.Scene {
   private startOn: MenuScreen = 'menu';
@@ -54,17 +55,68 @@ export class MenuScene extends Phaser.Scene {
     });
   }
 
-  /** Free city-builder camera over the base (Build mode grows from here in milestone 9). */
+  /**
+   * Build mode: the free city-builder camera over the base. Tapping a plot opens a panel to build
+   * on it or upgrade what stands there; coins go through the wallet log (core/City).
+   */
   private showCity(onBack: () => void): void {
-    const { ui, world3d } = this.ctx;
+    const { ui, world3d, city, profile, services, content } = this.ctx;
+    let selected: string | null = null;
+    let intro = !profile.hasSeenHint(CITY_INTRO);
     world3d.setMode('city');
-    showCity(ui, {
-      onBack: () => {
-        world3d.setMode('menu');
-        onBack();
-      },
-      onRecenter: () => world3d.city.reset(),
-    });
+    const select = (plotId: string | null) => {
+      selected = plotId;
+      world3d.cityView?.select(plotId);
+      render();
+    };
+    const cards = (plotId: string): CityCard[] =>
+      city.offersForPlot(plotId).map((o) => {
+        const def = content.city.buildings[o.buildingId];
+        return {
+          buildingId: o.buildingId, nameKey: def.name_key, effectKey: def.effect_key, color: def.color,
+          level: o.level, maxLevel: def.levels.length, kind: o.kind, price: o.price, affordable: o.affordable,
+          missing: o.price != null ? Math.max(0, o.price - profile.wallet.balance) : 0, value: o.value, nextValue: o.nextValue,
+        };
+      });
+    const buy = (buildingId: string) => {
+      if (!selected) return;
+      const res = city.buildingOn(selected) ? city.upgrade(selected) : city.build(selected, buildingId);
+      if (!res.ok) return;
+      services.audio.play('coin');
+      const { offer } = res;
+      services.analytics.log(offer.kind === 'build' ? 'building_built' : 'building_upgraded', {
+        buildingId, plotId: selected, level: offer.nextLevel ?? 0, price: offer.price ?? 0, balanceAfter: profile.wallet.balance,
+      });
+      void profile.persist();
+      world3d.cityView?.sync(profile.buildings);
+      render();
+    };
+    const render = () =>
+      showCity(ui, {
+        coins: profile.wallet.balance,
+        intro,
+        onIntroDone: () => {
+          intro = false;
+          profile.markHintSeen(CITY_INTRO);
+          services.analytics.log('tutorial_step_completed', { step: CITY_INTRO });
+          void profile.persist();
+          render();
+        },
+        panel: selected ? { empty: !city.buildingOn(selected), cards: cards(selected) } : null,
+        onBuy: buy,
+        onClosePanel: () => select(null),
+        onBack: () => {
+          world3d.onPlotTap = null;
+          world3d.setMode('menu');
+          onBack();
+        },
+        onRecenter: () => world3d.city.reset(),
+      });
+    world3d.onPlotTap = (plotId) => {
+      if (intro) return;
+      select(plotId);
+    };
+    render();
   }
 
   private showSelect(): void {

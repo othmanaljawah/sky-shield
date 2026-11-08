@@ -1,24 +1,37 @@
 // Loads and validates game content. Fetching is injected so tests can read files from disk.
 
-import type { AbilityDef, AssistDef, DefenseDef, EconomyDef, GameContent, StageDef, ThreatDef, WorldDef } from './types';
+import type {
+  AbilityDef, AssistDef, BuildingDef, BuildingEffect, CityDef, DefenseDef, EconomyDef, GameContent, StageDef, ThreatDef, WorldDef,
+} from './types';
 
 export type JsonFetcher = (path: string) => Promise<unknown>;
+
+/** data/buildings.json as stored on disk (buildings as a list). */
+type CityFile = Omit<CityDef, 'buildings'> & { buildings: BuildingDef[] };
+
+const BUILDING_EFFECTS: BuildingEffect[] = ['bonusShield', 'shieldRechargePercent', 'coinBonusPercent'];
 
 export async function loadContent(fetchJson: JsonFetcher, worldFile = 'data/world1.json'): Promise<GameContent> {
   // Everything is fetched in parallel (one round of requests after the world file):
   // on slow phones, loading the files one by one added seconds to start-up.
   const world = (await fetchJson(worldFile)) as WorldDef;
   const stageIds = [...world.stages, ...(world.devStages ?? [])];
-  const [threatList, defenseList, abilityList, economy, assist, stageList] = (await Promise.all([
+  const [threatList, defenseList, abilityList, economy, assist, cityFile, stageList] = (await Promise.all([
     fetchJson('data/threats.json'),
     fetchJson('data/defenses.json'),
     fetchJson('data/abilities.json'),
     fetchJson('data/economy.json'),
     fetchJson('data/assist.json'),
+    fetchJson('data/buildings.json'),
     Promise.all(stageIds.map((id) => fetchJson(`data/stages/${id}.json`))),
-  ])) as [ThreatDef[], DefenseDef[], AbilityDef[], EconomyDef, AssistDef, StageDef[]];
+  ])) as [ThreatDef[], DefenseDef[], AbilityDef[], EconomyDef, AssistDef, CityFile, StageDef[]];
   const content: GameContent = {
     economy,
+    city: {
+      plots: cityFile.plots,
+      caps: cityFile.caps,
+      buildings: Object.fromEntries(cityFile.buildings.map((b) => [b.buildingId, b])),
+    },
     assist,
     world,
     threats: Object.fromEntries(threatList.map((t) => [t.threatId, t])),
@@ -51,6 +64,26 @@ export function validateContent(c: GameContent): string[] {
   for (const d of Object.values(c.defenses)) {
     if (d.levels.length !== eco.maxLevel) errors.push(`Defense "${d.defenseId}" must have ${eco.maxLevel} levels`);
     if (d.levels.some((l) => !Number.isInteger(l.price) || l.price < 0)) errors.push(`Defense "${d.defenseId}" has an invalid price`);
+  }
+
+  // City: plots must be unique, buildings must stay light (each level within its cap).
+  const city = c.city;
+  const plotIds = city.plots.map((p) => p.plotId);
+  if (new Set(plotIds).size !== plotIds.length) errors.push('City plot ids must be unique');
+  if (city.plots.length < Object.keys(city.buildings).length) errors.push('City needs at least one plot per building type');
+  for (const e of BUILDING_EFFECTS) if (!(city.caps[e] >= 0)) errors.push(`City cap for "${e}" is missing`);
+  if (city.caps.shieldRechargePercent >= 100) errors.push('City cap shieldRechargePercent must be below 100');
+  for (const b of Object.values(city.buildings)) {
+    const where = `Building "${b.buildingId}"`;
+    if (!BUILDING_EFFECTS.includes(b.effect)) errors.push(`${where} has unknown effect "${b.effect}"`);
+    if (!b.levels.length) errors.push(`${where} has no levels`);
+    b.levels.forEach((lvl, i) => {
+      if (lvl.level !== i + 1) errors.push(`${where} levels must be numbered 1..n in order`);
+      if (!Number.isInteger(lvl.price) || lvl.price <= 0) errors.push(`${where} level ${lvl.level} has an invalid price`);
+      if (!(lvl.value > 0)) errors.push(`${where} level ${lvl.level} must have a positive value (buildings only help)`);
+      if (lvl.value > (city.caps[b.effect] ?? 0)) errors.push(`${where} level ${lvl.level} exceeds the ${b.effect} cap`);
+      if (i > 0 && lvl.value < b.levels[i - 1].value) errors.push(`${where} level ${lvl.level} is weaker than the level before`);
+    });
   }
 
   for (const a of Object.values(c.abilities)) {

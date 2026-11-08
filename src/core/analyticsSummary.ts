@@ -42,6 +42,8 @@ export interface PlaytestSummary {
   /** Total shots / activations per defence or ability across all finished stages. */
   usage: Record<string, number>;
   purchases: { bought: Record<string, number>; upgraded: Record<string, number> };
+  /** Build mode: how many players built each building, upgrades, and the coins homes added. */
+  city: { builtBy: Record<string, number>; upgrades: Record<string, number>; bonusCoins: number; playersWhoBuilt: number };
   tutorialSteps: Record<string, number>;
 }
 
@@ -54,6 +56,10 @@ export function summarize(exports: PlayerExport[], stageOrder: string[]): Playte
   const bought: Record<string, number> = {};
   const upgraded: Record<string, number> = {};
   const tutorialSteps: Record<string, number> = {};
+  const builtBy: Record<string, number> = {};
+  const cityUpgrades: Record<string, number> = {};
+  let bonusCoins = 0;
+  let playersWhoBuilt = 0;
 
   const stages = stageIds.map((stageId): StageSummary => {
     let starts = 0, wins = 0, fails = 0, quits = 0, assistedStarts = 0, stuck = 0, players = 0;
@@ -86,7 +92,12 @@ export function summarize(exports: PlayerExport[], stageOrder: string[]): Playte
   }).filter((s) => s.players > 0 || stageOrder.includes(s.stageId));
 
   for (const p of exports) {
+    if (p.events.some((e) => e.name === 'building_built')) playersWhoBuilt++;
     for (const e of p.events) {
+      const b = String(e.data.buildingId ?? '');
+      if (e.name === 'building_built') builtBy[b] = (builtBy[b] ?? 0) + 1;
+      if (e.name === 'building_upgraded') cityUpgrades[b] = (cityUpgrades[b] ?? 0) + 1;
+      if (e.name === 'stage_win') bonusCoins += Number(e.data.cityBonusCoins ?? 0);
       if (e.name === 'stage_win' || e.name === 'stage_fail') {
         for (const [k, v] of Object.entries(e.data)) {
           if (k.startsWith('used_')) usage[k.slice(5)] = (usage[k.slice(5)] ?? 0) + Number(v);
@@ -108,7 +119,10 @@ export function summarize(exports: PlayerExport[], stageOrder: string[]): Playte
     return { stageId, neverWon, share: players ? round(neverWon / players, 2) : 0 };
   });
 
-  return { players, stages, dropOff, usage, purchases: { bought, upgraded }, tutorialSteps };
+  return {
+    players, stages, dropOff, usage, purchases: { bought, upgraded }, tutorialSteps,
+    city: { builtBy, upgrades: cityUpgrades, bonusCoins, playersWhoBuilt },
+  };
 }
 
 /** One CSV row per stage, for spreadsheets. */

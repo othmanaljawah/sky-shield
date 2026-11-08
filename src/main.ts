@@ -10,6 +10,7 @@ import type { AppContext } from './app/AppContext';
 import { loadContent } from './core/content';
 import { pickQuality, Profile } from './core/Profile';
 import { Shop } from './core/Shop';
+import { City } from './core/City';
 import type { Language } from './services/interfaces';
 import { LocalAnalyticsService } from './services/LocalAnalyticsService';
 import { LocalizationService } from './services/LocalizationService';
@@ -57,8 +58,9 @@ async function start(): Promise<void> {
     content,
     profile,
     shop: new Shop(content, profile),
+    city: new City(content, profile),
     ui,
-    world3d: new World3D(content.world, profile.settings.quality),
+    world3d: new World3D(content.world, profile.settings.quality, content.city),
     services: {
       loc,
       save,
@@ -72,6 +74,7 @@ async function start(): Promise<void> {
   };
 
   applySettings(ctx);
+  ctx.world3d.cityView?.sync(profile.buildings);
   // Browsers allow sound only after a user gesture: unlock on the first touch or click.
   window.addEventListener('pointerdown', () => ctx.services.audio.unlock(), { capture: true });
   // Soft click for every menu button.

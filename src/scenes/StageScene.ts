@@ -4,6 +4,7 @@ import Phaser from 'phaser';
 import type { AppContext } from '../app/AppContext';
 import { buildLoadout } from '../core/loadout';
 import { HELP_BONUS_SHIELD } from '../core/Profile';
+import { cityCoinBonus, NO_CITY_EFFECTS, type CityEffects } from '../core/City';
 import { rewardFor, StageSim, starsFor, type SimEvent } from '../core/StageSim';
 import type { StageDef } from '../core/types';
 import { Hud, type HudButton } from '../ui/Hud';
@@ -31,6 +32,8 @@ export class StageScene extends Phaser.Scene {
   private ended = false;
   /** True when this attempt got adaptive help after repeated losses. */
   private assisted = false;
+  /** Bonuses from the player's city buildings (Build mode), fixed for this attempt. */
+  private cityFx: CityEffects = NO_CITY_EFFECTS;
   /** Defences handed out for free when this stage started. */
   private earned: string[] = [];
 
@@ -60,10 +63,13 @@ export class StageScene extends Phaser.Scene {
     if (this.earned.length) void profile.persist();
     const loadout = buildLoadout(content, this.stage, (id) => profile.defenseLevel(id));
     this.assisted = profile.needsHelp(this.stage.stageId);
+    this.cityFx = this.ctx.city.effects();
     this.sim = new StageSim(
       content, this.stage, loadout, Math.random,
-      this.assisted ? HELP_BONUS_SHIELD : 0,
+      // Adaptive help after losses plus the city's power station.
+      (this.assisted ? HELP_BONUS_SHIELD : 0) + this.cityFx.bonusShield,
       profile.settings.assist ? content.assist : null,
+      this.cityFx.shieldRechargeScale,
     );
     this.paused = false;
     this.ended = false;
@@ -134,7 +140,10 @@ export class StageScene extends Phaser.Scene {
     });
 
     // `assisted` = adaptive help after losses; `easyAssist` = the player's assist setting.
-    services.analytics.log('stage_start', { stageId: this.stage.stageId, assisted: this.assisted, easyAssist: this.sim.assist != null });
+    services.analytics.log('stage_start', {
+      stageId: this.stage.stageId, assisted: this.assisted, easyAssist: this.sim.assist != null,
+      cityShield: this.cityFx.bonusShield, cityRechargePercent: Math.round((1 - this.cityFx.shieldRechargeScale) * 100), cityCoinPercent: this.cityFx.coinBonusPercent,
+    });
     services.audio.setMusic('stage');
     for (const id of this.earned) services.analytics.log('defense_bought', { defenseId: id, source: 'earned', stageId: this.stage.stageId, price: 0 });
 
@@ -213,7 +222,7 @@ export class StageScene extends Phaser.Scene {
     const span = world.groundY - top;
     const buttons: HudButton[] = this.sim.defenses.map((d) => {
       const s = this.sim.stats(d);
-      const full = 'reloadSeconds' in s ? s.reloadSeconds : s.rechargeSeconds;
+      const full = 'reloadSeconds' in s ? s.reloadSeconds : s.rechargeSeconds * this.sim.shieldRechargeScale;
       return {
         key: `d:${d.uid}`, kind: 'defense', shortKey: d.def.short_key, nameKey: d.def.name_key, color: colorOf(d.def, cb), level: d.level,
         selected: d.uid === this.sim.selectedUid,
@@ -439,6 +448,7 @@ export class StageScene extends Phaser.Scene {
     // Winning a stage again pays less than the first win (economy.replayRewardFactor).
     const replay = profile.stage(this.stage.stageId).wins > 0;
     const reward = rewardFor(this.stage, stars, this.sim.time, replay ? this.ctx.content.economy.replayRewardFactor : 1);
+    const cityBonus = won ? cityCoinBonus(reward.total, this.cityFx) : 0;
     const usage = Object.fromEntries(Object.entries(this.usage).map(([k, v]) => [`used_${k}`, v]));
     services.analytics.log(won ? 'stage_win' : 'stage_fail', {
       stageId: this.stage.stageId,
@@ -446,10 +456,12 @@ export class StageScene extends Phaser.Scene {
       shieldRemaining: Math.round(this.sim.shieldFraction * 100),
       stars,
       assisted: this.assisted,
+      cityBonusCoins: cityBonus,
       ...usage,
     });
     profile.recordResult(this.stage.stageId, won, stars);
     if (reward.total > 0) profile.wallet.credit(reward.total, `stage_win:${this.stage.stageId}`);
+    if (cityBonus > 0) profile.wallet.credit(cityBonus, `city_bonus:${this.stage.stageId}`);
     void profile.persist();
 
     const order = this.ctx.content.world.stages;
@@ -459,7 +471,7 @@ export class StageScene extends Phaser.Scene {
     this.time.delayedCall(900, () => {
       services.audio.play(won ? 'win' : 'lose');
       showResult(ui, {
-        won, stars, coins: reward.total, speedBonus: reward.speed,
+        won, stars, coins: reward.total + cityBonus, speedBonus: reward.speed, cityBonus,
         replayPercent: replay ? Math.round(this.ctx.content.economy.replayRewardFactor * 100) : undefined,
         // Nudge toward the workshop whenever an upgrade is affordable (this teaches upgrades).
         onWorkshop: this.ctx.shop.anyAffordable() ? () => { ui.clear(); this.scene.start('Menu', { screen: 'workshop' }); } : undefined,

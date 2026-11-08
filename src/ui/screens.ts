@@ -103,6 +103,8 @@ export function showResult(
     stars: number;
     coins: number;
     speedBonus: number;
+    /** Extra coins from the city's homes (already included in coins). */
+    cityBonus?: number;
     /** Set when this stage had been won before: the share of coins a replay pays, in percent. */
     replayPercent?: number;
     /** Present when an upgrade is affordable; nudges the player to the workshop. */
@@ -124,6 +126,7 @@ export function showResult(
         !opts.won && h('p', {}, t('result.lose_tip')),
         opts.won && opts.coins > 0 && h('p', { class: 'reward' }, `${COIN} `, t('result.coins', { coins: opts.coins })),
         opts.won && opts.speedBonus > 0 && h('p', { class: 'bonus' }, t('result.speed_bonus', { coins: opts.speedBonus })),
+        opts.won && (opts.cityBonus ?? 0) > 0 && h('p', { class: 'bonus' }, `${CITY} `, t('result.city_bonus', { coins: opts.cityBonus ?? 0 })),
         opts.won && opts.replayPercent != null && opts.replayPercent < 100 && h('p', { class: 'note' }, t('result.replay_note', { percent: opts.replayPercent })),
         opts.onWorkshop && h('button', { class: 'btn workshop-nudge', onclick: opts.onWorkshop }, `${WRENCH} `, t('result.workshop')),
         h('div', { class: 'row' },
@@ -344,18 +347,89 @@ export function showWorkshop(
  * City view: the free city-builder camera. The screen itself lets touches through to the game
  * canvas (pan, pinch, twist); only the top bar and its buttons take touches.
  */
-export function showCity(ui: UiRoot, opts: { onBack: () => void; onRecenter: () => void }): void {
+export function showCity(
+  ui: UiRoot,
+  opts: {
+    coins: number;
+    /** First visit: a short explanation of Build mode. */
+    intro: boolean;
+    onIntroDone: () => void;
+    /** The selected plot's panel, or null when nothing is selected. */
+    panel: { empty: boolean; cards: CityCard[] } | null;
+    onBuy: (buildingId: string) => void;
+    onClosePanel: () => void;
+    onBack: () => void;
+    onRecenter: () => void;
+  },
+): void {
   const t = ui.loc.t.bind(ui.loc);
-  ui.show(() =>
-    h('div', { class: 'screen city-view' },
+  ui.show(() => {
+    const p = opts.panel;
+    const card = (c: CityCard) => {
+      const label =
+        c.kind === 'max' ? t('workshop.max')
+        : c.kind === 'build' ? t('city.build', { price: c.price ?? 0 })
+        : t('workshop.upgrade', { price: c.price ?? 0 });
+      return h('div', { class: 'workshop-card city-card' },
+        h('div', { class: 'card-top' },
+          h('span', { class: 'swatch big', style: { background: c.color } }),
+          h('span', { class: 'card-name' }, t(c.nameKey)),
+        ),
+        h('div', { class: 'pips', 'aria-label': t('workshop.level', { level: c.level }) },
+          ...Array.from({ length: c.maxLevel }, (_, i) => h('span', { class: i < c.level ? 'pip on' : 'pip' })),
+        ),
+        // One effect line keeps the card short on phones: what the purchase gives, or the current effect at max.
+        c.nextValue != null
+          ? h('p', { class: 'effect next' }, c.level > 0 ? '↑ ' : '', t(c.effectKey, { value: c.nextValue }))
+          : h('p', { class: 'effect' }, t(c.effectKey, { value: c.value })),
+        h('button', {
+          class: `btn ${c.kind === 'max' ? '' : 'primary'}`,
+          disabled: c.kind === 'max' || !c.affordable,
+          onclick: () => opts.onBuy(c.buildingId),
+        }, label),
+        c.kind !== 'max' && !c.affordable && h('p', { class: 'note' }, t('workshop.need_more', { coins: c.missing })),
+      );
+    };
+    return h('div', { class: 'screen city-view' },
       h('div', { class: 'city-bar' },
         h('button', { class: 'btn small', onclick: opts.onBack }, t('select.back')),
         h('h2', {}, `${CITY} `, t('city.title')),
+        h('div', { class: 'coins', 'aria-live': 'polite' }, `${COIN} ${opts.coins}`),
         h('button', { class: 'btn small', onclick: opts.onRecenter }, t('city.recenter')),
       ),
-      h('p', { class: 'city-help' }, t('city.help')),
-    ),
-  );
+      opts.intro
+        ? h('div', { class: 'panel city-panel' },
+            h('p', {}, t('city.intro')),
+            h('button', { class: 'btn primary', onclick: opts.onIntroDone }, t('hint.dismiss')),
+          )
+        : p
+          ? h('div', { class: 'panel city-panel' },
+              h('div', { class: 'city-panel-head' },
+                h('h3', {}, t(p.empty ? 'city.empty_plot' : 'city.building')),
+                h('button', { class: 'btn small', 'aria-label': t('city.close'), onclick: opts.onClosePanel }, '✕'),
+              ),
+              p.cards.length
+                ? h('div', { class: 'city-cards' }, ...p.cards.map(card))
+                : h('p', { class: 'note' }, t('city.all_built')),
+            )
+          : h('p', { class: 'city-help' }, t('city.help')),
+    );
+  });
+}
+
+export interface CityCard {
+  buildingId: string;
+  nameKey: string;
+  effectKey: string;
+  color: string;
+  level: number;
+  maxLevel: number;
+  kind: 'build' | 'upgrade' | 'max';
+  price: number | null;
+  affordable: boolean;
+  missing: number;
+  value: number;
+  nextValue: number | null;
 }
 
 /** Gentle help after repeated losses: a tip and a little extra shield. Never an automatic win. */

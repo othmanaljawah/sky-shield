@@ -43,6 +43,8 @@ For each player, record player number, age group, language, device and the follo
 | Moments of fun / frustration | Smiles, "again!", sighs, giving up, rage-taps |
 | Did they read the hint panels? | Read / skipped / asked what it says |
 | Did they find and use the **Workshop**? | Bought or upgraded what? |
+| Did they open **My city** and build? | Which building first, and why? Did they understand what it does (ask them)? Did panning, pinch zoom and tapping a plot work for them? |
+| Workshop or city? | When they had coins, did they choose defences or buildings? |
 | Did adaptive help appear ("Need a hand?") and did it help? | Stage, outcome |
 | Text, Arabic and layout issues | Anything unclear, cut off, mirrored wrongly, or too small |
 | Sound | Too loud, annoying, or pleasant? Did they turn it down? |

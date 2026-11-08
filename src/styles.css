@@ -60,6 +60,19 @@ html[lang='ar'] body { font-family: 'Noto Sans Arabic', 'Noto Sans', system-ui, 
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
 }
 .city-bar h2 { margin: 0 0.4rem; font-size: 1.2rem; }
+.city-bar .coins { padding: 0.25rem 0.8rem; }
+.city-panel {
+  pointer-events: auto; max-height: 62vh; overflow-y: auto; padding: 0.6rem 0.9rem; gap: 0.4rem;
+  max-width: min(760px, 96vw);
+}
+.city-panel p { margin: 0; }
+.city-panel-head { display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 1rem; }
+.city-panel-head h3 { margin: 0; }
+.city-cards { display: flex; gap: 0.6rem; flex-wrap: wrap; justify-content: center; }
+.city-card { min-width: 180px; max-width: 220px; padding: 0.55rem 0.75rem; gap: 0.35rem; }
+.city-card .effect { font-size: 0.82rem; line-height: 1.3; }
+.city-card .btn { padding-block: 0.45rem; }
+.city-card .effect.next { color: #2b7a4b; font-weight: 700; }
 .city-help {
   margin: 0; color: #fff; font-size: 0.95rem; text-shadow: 0 2px 4px rgba(0, 0, 0, 0.45);
   background: rgba(20, 35, 60, 0.35); padding: 0.3rem 0.9rem; border-radius: 999px;

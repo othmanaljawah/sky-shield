@@ -16,7 +16,7 @@ const THREAT_ART_SCALE = 1.5;
 const HIT_FLASH_SECONDS = 0.12;
 
 // Shared geometry: built once, reused by every model.
-const GEO = {
+export const GEO = {
   sphere: new SphereGeometry(1, 16, 12),
   sphereLow: new SphereGeometry(1, 10, 8),
   cyl: new CylinderGeometry(1, 1, 1, 12),
@@ -229,7 +229,7 @@ function aimTurret(root: Group, d: DefenseState, sim: StageSim): void {
  * a few draw calls (one per colour) instead of one per part. That matters with 20+ threats on
  * screen, and twice over when sun shadows are on.
  */
-class ModelBuilder {
+export class ModelBuilder {
   private readonly parts = new Map<Material, BufferGeometry[]>();
 
   /** Adds a scaled, rotated (x then y then z, in radians) and moved copy of a shared shape. */

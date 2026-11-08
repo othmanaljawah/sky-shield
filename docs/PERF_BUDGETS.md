@@ -33,6 +33,10 @@ These are defined in `src/render3d/budgets.ts`. The static-scene numbers are che
 
 "Busiest" means the boss stage (`w1_s5`) at about 30 threats on screen.
 
+## Build mode (0.9.0)
+
+The plots add 2 draw calls (all pads merged). Each building adds 2 to 6, merged per colour. The "+" markers (2 each) and the selection ring are drawn only in the city view. With a full city, the city view draws about 36 calls and 11k triangles on Medium. The battle view stays inside the frame budgets.
+
 ## Measured frame rate
 
 Boss stage played by the scripted player on the emulated budget phone (Android 15, 2 cores, 2 GB, 720×1600, host GPU), 2026-11-08:
@@ -42,6 +46,7 @@ Boss stage played by the scripted player on the emulated budget phone (Android 1
 | Low | 54 | 3.5% |
 | Medium | 50 | 5.3% |
 | High | 38 | 11% |
+| Medium, full city (0.9.0) | 54 | 3.8% |
 
 The emulator uses the PC's graphics card, so these numbers say little about a real budget phone's GPU. **Repeat this table on the cheapest real test phone** (see KNOWN_ISSUES #21).
 
