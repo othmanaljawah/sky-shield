@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.12.0 (milestone 12: device pass, playtest candidate) — 2026-11-08
+- **Device pass on the emulated budget phone (Android 15, 2 cores, 2 GB):**
+  - All 5 stages played through by a scripted player in landscape (English) and portrait (Arabic); all won.
+  - Boss stage measured at every graphics level in both layouts.
+  - Saves survived force-stops; turning the phone mid-stage was tested; start-up time, memory and APK size measured.
+  - Numbers are in docs/PERF_BUDGETS.md.
+- **Fixed:** after turning the phone, the game canvas could stay fitted to the old screen shape (only 231×412 px on a 412×915 screen), because the WebView reported the new size late. The canvas is now re-fitted after each turn.
+- **New:** `docs/ACCEPTANCE.md`, the status of every acceptance criterion and scope item in the build prompt.
+- **KNOWN_ISSUES rewritten into groups:** needs real devices, needs the playtest, needs accounts or decisions, and known limitations. It now also records how much the emulator's numbers vary and a small save-timing caveat (#29).
+- Measured on the emulated budget phone:
+  - Start-up: 4.9 s to the menu (9.6 s on the first launch after boot).
+  - Memory: about 112 MB.
+  - APK: 6.0 MB.
+
 ## 0.11.0 (milestone 11: portrait and landscape) — 2026-11-08
 - **The game now plays both ways.** Hold the phone upright or sideways; the menus, city view and stages follow.
   - Android: `fullUser` orientation, which respects the phone's rotation lock.

@@ -7,6 +7,7 @@ A 3D-look base-defense game for phones and tablets set in a fictional world. You
 - **Engine:** Phaser 3 (scenes, input, 2D effects) + three.js (the 3D world), TypeScript, built with Vite. Packaged for Android and iOS with Capacitor 8. Needs WebGL2 (every phone from roughly 2017 on).
 - **Specs:** `defense-game-project.md` (product) and `build-prompt.md` (build instructions).
 - **Playtest:** see [docs/TEST_GUIDE.md](docs/TEST_GUIDE.md) for running the 30-player test and combining the exported data.
+- **Status:** [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md) shows which acceptance criteria are met and what still needs real devices or players; [KNOWN_ISSUES.md](KNOWN_ISSUES.md) lists the open items.
 
 ## Run it
 

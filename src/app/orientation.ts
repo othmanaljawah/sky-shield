@@ -14,6 +14,9 @@ export function currentScreenOrientation(): Orientation {
 export function setupOrientation(ctx: AppContext, game: Phaser.Game): () => void {
   const root = document.documentElement;
   const sync = () => {
+    // Phaser may measure the page before a phone has finished rotating, which left the canvas
+    // fitted to the old screen shape (seen on Android). Fit it again once the rotation settles.
+    for (const ms of [120, 450, 1000]) setTimeout(() => game.scale.refresh(), ms);
     const o = currentScreenOrientation();
     const inStage = ctx.layoutLocked;
     // The "turn your phone back" cover shows only while a stage runs in the other layout.

@@ -54,6 +54,26 @@ Boss stage played by the scripted player on the emulated budget phone (Android 1
 | Medium, full city + city life (0.10.0) | 53 | 5.1% |
 | Medium, portrait, full city + city life (0.11.0) | 55 | 2.5% |
 
+### Device pass (0.12.0)
+
+Same emulator, boss stage, scripted player, full city and city life, after an emulator restart:
+
+| Layout | Low | Medium | High |
+| --- | --- | --- | --- |
+| Landscape | 43 fps (12% slow frames) | 39 fps (15%) | 45 fps (8%) |
+| Portrait | 30 fps (26%) | 34 fps (27%) | 34 fps (27%) |
+
+Play-through of all 5 stages (Medium): landscape 38–52 fps; portrait 19–49 fps.
+
+**Read these with care.** The PC running the emulator (4-core laptop) was at about 50% CPU from other apps during this pass. The same setup measured 55 fps the evening before (rows above), and Low did not beat High consistently, which shows the noise. The firm conclusions are:
+- The game work per frame stays small (2.9–6 ms on the emulator).
+- No setting fell below about 30 fps on average when the host was quiet.
+- Real phones are needed for real numbers.
+
+Other measurements on the same emulator:
+- Start-up: 4.9 s to the menu (9.6 s on the first launch after the device boots).
+- Memory: about 112 MB (total PSS).
+- APK: 6.0 MB.
 The emulator uses the PC's graphics card, so these numbers say little about a real budget phone's GPU. **Repeat this table on the cheapest real test phone** (see KNOWN_ISSUES #21).
 
 ## How to measure
