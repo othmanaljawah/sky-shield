@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.0 (icon and cloud builds) — 2026-11-07
+- **Placeholder app icon and splash screen**, replacing Capacitor's default logo.
+  - Original art in the game's style: a shield dome over a cartoon city with sparkles, no text.
+  - Drawn in code (`tools/make-icons.mjs`), then generated for every Android size (74 images, including adaptive icons) and iOS size (7 images) with `@capacitor/assets`.
+  - Checked in the Android 15 emulator's app drawer.
+- **`codemagic.yaml`:** cloud build workflows for **iOS → TestFlight** (no Mac needed) and an **Android test APK**. Not run yet: it needs your Git host and Apple accounts (README "Cloud builds").
+
 ## 0.6.0 (device testing) — 2026-11-07
 Tested on an Android 15 emulator set up as a budget phone: 720×1600 screen, 2 CPU cores, 2 GB RAM.
 

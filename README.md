@@ -98,6 +98,28 @@ A store-ready build (signed AAB) needs a release keystore. Create and keep it sa
 - **Without a Mac:** use a cloud build service that supports Capacitor (for example Codemagic or Ionic Appflow). Connect the repository and point it at `ios/App`. It builds, signs with your Apple Developer account, and uploads to TestFlight.
 - The iOS project uses Swift Package Manager, so CocoaPods is not needed.
 
+### Cloud builds (Codemagic): iOS without a Mac
+`codemagic.yaml` defines two workflows, both started by hand in the Codemagic web app:
+
+| Workflow | What it does |
+| --- | --- |
+| **iOS → TestFlight** | Tests, builds and signs the iOS app, then uploads it to TestFlight |
+| **Android → test APK** | Tests and builds the debug APK |
+
+One-time setup (your accounts):
+1. Push the repository to GitHub, GitLab or Bitbucket and add it in Codemagic.
+2. Get an Apple Developer account. Choose the final bundle id and put it in both `capacitor.config.ts` (`appId`) and `codemagic.yaml` (`bundle_identifier`). Then create the app in App Store Connect with that id.
+3. In Codemagic, add an App Store Connect API key under Team settings → Integrations → Developer Portal, and name it `skyshield_asc`.
+4. Run **iOS → TestFlight**. Testers install the app through Apple's TestFlight app.
+
+### App icon and splash screen
+- The placeholder art (a shield dome over a cartoon city) is drawn in code by `tools/make-icons.mjs` into `assets/`.
+- All Android and iOS sizes are generated from it with:
+  ```bash
+  npx capacitor-assets generate --android --ios --iconBackgroundColor '#7cc8ff' --splashBackgroundColor '#7cc8ff' --splashBackgroundColorDark '#2b4f7a'
+  ```
+- To use final art, replace the PNGs in `assets/` and run the same command.
+
 ### Web build for quick tests
 `npm run build` produces a static site in `dist/` that can be hosted anywhere. Testers can play it in a phone browser with no install, and the export uses a normal file download there.
 

@@ -1,0 +1,70 @@
+# Codemagic cloud builds for Sky Shield: iOS (TestFlight) without owning a Mac,
+# plus an Android test APK. Both workflows are started manually from the Codemagic web app.
+#
+# One-time setup (needs your accounts, see README "Cloud builds"):
+#   1. Push this repository to GitHub, GitLab or Bitbucket and add it in Codemagic.
+#   2. Apple Developer account ($99/year). In App Store Connect create the app with the
+#      bundle id below (= appId in capacitor.config.ts; change both from the placeholder first).
+#   3. In Codemagic: Team settings -> Integrations -> Developer Portal -> add an
+#      App Store Connect API key and name it "skyshield_asc".
+#   4. Start the "iOS -> TestFlight" workflow. Signing certificates and profiles are fetched
+#      automatically through the API key. Testers install via the TestFlight app.
+
+workflows:
+  ios-testflight:
+    name: iOS -> TestFlight
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    integrations:
+      app_store_connect: skyshield_asc
+    environment:
+      node: 22
+      xcode: latest
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.example.skyshield
+      vars:
+        # Capacitor 8 uses Swift Package Manager: a plain .xcodeproj, no CocoaPods workspace.
+        XCODE_PROJECT: ios/App/App.xcodeproj
+        XCODE_SCHEME: App
+    scripts:
+      - name: Install dependencies
+        script: npm ci
+      - name: Unit tests
+        script: npm test
+      - name: Build the web app and copy it into the iOS project
+        script: |
+          npm run build
+          npx cap sync ios
+      - name: Use signing profiles from the API key
+        script: xcode-project use-profiles
+      - name: Unique build number (required by TestFlight)
+        script: |
+          cd ios/App
+          agvtool new-version -all "$BUILD_NUMBER"
+      - name: Build IPA
+        script: xcode-project build-ipa --project "$XCODE_PROJECT" --scheme "$XCODE_SCHEME"
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
+
+  android-test-apk:
+    name: Android -> test APK
+    instance_type: linux_x2
+    max_build_duration: 30
+    environment:
+      node: 22
+      java: 21
+    scripts:
+      - name: Install dependencies
+        script: npm ci
+      - name: Unit tests
+        script: npm test
+      - name: Build debug APK
+        script: npm run android:apk
+    artifacts:
+      - android/app/build/outputs/apk/debug/*.apk
