@@ -52,6 +52,7 @@ Boss stage played by the scripted player on the emulated budget phone (Android 1
 | High | 38 | 11% |
 | Medium, full city (0.9.0) | 54 | 3.8% |
 | Medium, full city + city life (0.10.0) | 53 | 5.1% |
+| Medium, portrait, full city + city life (0.11.0) | 55 | 2.5% |
 
 The emulator uses the PC's graphics card, so these numbers say little about a real budget phone's GPU. **Repeat this table on the cheapest real test phone** (see KNOWN_ISSUES #21).
 

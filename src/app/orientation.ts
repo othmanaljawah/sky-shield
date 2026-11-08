@@ -1,0 +1,32 @@
+// Portrait and landscape at runtime. Outside a stage the layout follows the screen: Phaser's
+// game size and the 3D camera switch between 1600x900 and 900x1600. During a stage the layout
+// stays fixed; turning the phone pauses the stage and asks the player to turn it back.
+
+import type Phaser from 'phaser';
+import { orientationFor, type Orientation } from '../core/orientation';
+import type { AppContext } from './AppContext';
+
+export function currentScreenOrientation(): Orientation {
+  return orientationFor(window.innerWidth, window.innerHeight);
+}
+
+/** Wires orientation handling and returns the function that applies the current layout. */
+export function setupOrientation(ctx: AppContext, game: Phaser.Game): () => void {
+  const root = document.documentElement;
+  const sync = () => {
+    const o = currentScreenOrientation();
+    const inStage = ctx.layoutLocked;
+    // The "turn your phone back" cover shows only while a stage runs in the other layout.
+    root.dataset.rotateBack = String(inStage && o !== ctx.orientation);
+    if (inStage || o === ctx.orientation) return;
+    ctx.orientation = o;
+    root.dataset.orientation = o;
+    const w = ctx.contentFor(o).world;
+    game.scale.setGameSize(w.width, w.height);
+    ctx.world3d.setWorld(w);
+  };
+  root.dataset.orientation = ctx.orientation;
+  window.addEventListener('resize', sync);
+  window.addEventListener('orientationchange', sync);
+  return sync;
+}

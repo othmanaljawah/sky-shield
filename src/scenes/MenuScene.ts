@@ -23,6 +23,7 @@ export class MenuScene extends Phaser.Scene {
 
   create(): void {
     const { content } = this.ctx;
+    this.ctx.syncOrientation();
     this.ctx.world3d.setMode('menu');
     this.ctx.world3d.addTo(this);
     this.ctx.ui.clearHud();

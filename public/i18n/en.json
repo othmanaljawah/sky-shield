@@ -123,5 +123,6 @@
   "building.water_plant.effect": "Energy shield recharges {value}% faster",
   "building.homes.name": "Homes",
   "building.homes.effect": "+{value}% coins for every win",
-  "result.city_bonus": "City bonus +{coins}"
+  "result.city_bonus": "City bonus +{coins}",
+  "app.rotate_back": "Turn your phone back the way it was to keep playing this stage."
 }

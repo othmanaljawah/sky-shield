@@ -123,5 +123,6 @@
   "building.water_plant.effect": "يُشحن درع الطاقة أسرع بنسبة {value}%",
   "building.homes.name": "المنازل",
   "building.homes.effect": "+{value}% عملات مع كل فوز",
-  "result.city_bonus": "مكافأة المدينة +{coins}"
+  "result.city_bonus": "مكافأة المدينة +{coins}",
+  "app.rotate_back": "أعِد هاتفك إلى وضعه السابق لمتابعة هذه المرحلة."
 }

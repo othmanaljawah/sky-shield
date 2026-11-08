@@ -202,6 +202,18 @@ Stages unlock in the order listed in `world1.json`. The tests also check that ea
 
 Prices live in `defenses.json`: each level's `price` is the cost to reach that level, so level 1's price is the buy price. Coins only ever change through `Wallet`, and every change is logged with its source.
 
+## Portrait and landscape
+
+Both layouts are playable; the playtest decides which to keep (spec section 3).
+
+- **Landscape** uses the stages as written: a 1600×900 play area.
+- **Portrait** uses a 900×1600 play area derived automatically by `toPortrait()` in `src/core/orientation.ts`:
+  - Across the screen, x positions are squeezed by 900/1600 (launchers, lanes, swarm spread).
+  - Up the screen, flight distance grows by about 1.65×, and threat speed, interceptor speed and range grow by the same factor. Flight times and the share of sky each launcher covers stay the same, and objects are the same size on screen.
+- `src/app/orientation.ts` switches Phaser's game size and the 3D camera when the screen turns, outside stages only. A stage keeps the layout it started in; turning the phone pauses it and shows a "turn back" cover.
+- Analytics events carry `orientation`, and `npm run summarize` compares the two.
+
+If portrait needs its own tuning later, give `toPortrait()` per-stage overrides rather than duplicating every stage file.
 ## Build mode (data only)
 
 "My city" on the main menu is the Build mode: tap a plot to build or upgrade. Rules are in `src/core/City.ts`, and content in `public/data/buildings.json`:
@@ -229,10 +241,10 @@ All events are stored on the device only (`LocalAnalyticsService`). Each device 
 
 | Event | Data |
 | --- | --- |
-| `stage_start` | stageId; `assisted` (adaptive help); `easyAssist` (setting); city effects `cityShield`, `cityRechargePercent`, `cityCoinPercent` |
-| `stage_win`, `stage_fail` | stageId, timeSeconds, shieldRemaining, stars, assisted, `cityBonusCoins` (wins), `used_<defence or ability>` counts |
+| `stage_start` | stageId; `assisted` (adaptive help); `easyAssist` (setting); `orientation`; city effects `cityShield`, `cityRechargePercent`, `cityCoinPercent` |
+| `stage_win`, `stage_fail` | stageId, timeSeconds, shieldRemaining, stars, assisted, `orientation`, `cityBonusCoins` (wins), `used_<defence or ability>` counts |
 | `building_built`, `building_upgraded` | buildingId, plotId, level, price, balanceAfter |
-| `quit_during_stage` | stageId, timeSeconds, wave, reason (`menu` or `app_hidden`) |
+| `quit_during_stage` | stageId, timeSeconds, wave, reason (`menu` or `app_hidden`), `orientation` |
 | `defense_bought`, `defense_upgraded` | defenseId, level, price, source (`coins` or `earned`) |
 | `ability_used` | stageId, abilityId, timeSeconds |
 | `tutorial_step_completed` | stage hints, `workshop_intro` and `city_intro` |

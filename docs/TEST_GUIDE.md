@@ -45,6 +45,7 @@ For each player, record player number, age group, language, device and the follo
 | Did they find and use the **Workshop**? | Bought or upgraded what? |
 | Did they open **My city** and build? | Which building first, and why? Did they understand what it does (ask them)? Did panning, pinch zoom and tapping a plot work for them? |
 | Workshop or city? | When they had coins, did they choose defences or buildings? |
+| **Portrait or landscape?** | Which way did they hold the phone without being told? Did they turn it during a stage (the game pauses and asks them to turn back)? Was aiming easier one way? Note the device's screen size. |
 | Did adaptive help appear ("Need a hand?") and did it help? | Stage, outcome |
 | Text, Arabic and layout issues | Anything unclear, cut off, mirrored wrongly, or too small |
 | Sound | Too loud, annoying, or pleasant? Did they turn it down? |
@@ -58,6 +59,7 @@ For each player, record player number, age group, language, device and the follo
 3. Was anything confusing?
 4. Would you play it again tomorrow? (yes / maybe / no)
 5. *(Parents)* Would you let your child play this? Why or why not?
+6. Did you prefer holding the phone upright or sideways? Why?
 
 ## 5. Combining the results
 
@@ -115,4 +117,5 @@ Tick these from the session notes and the data:
 - [ ] Progress survived closing and reopening the app (test once per device).
 - [ ] Arabic and English both displayed correctly.
 - [ ] Stable frame rate on the low-end Android and mid-range iPhone.
+- [ ] Portrait vs landscape: compare win rates and players in `byOrientation` (`npm run summarize`) with the interview answers, then choose a layout (or keep both).
 - [ ] No content concerns from parents.

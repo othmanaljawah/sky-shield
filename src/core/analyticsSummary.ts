@@ -44,6 +44,8 @@ export interface PlaytestSummary {
   purchases: { bought: Record<string, number>; upgraded: Record<string, number> };
   /** Build mode: how many players built each building, upgrades, and the coins homes added. */
   city: { builtBy: Record<string, number>; upgrades: Record<string, number>; bonusCoins: number; playersWhoBuilt: number };
+  /** Portrait vs landscape (from 0.11.0): the playtest decides which layout to keep. Older events count as landscape. */
+  byOrientation: Record<string, { players: number; starts: number; wins: number; fails: number; quits: number; winRate: number | null }>;
   tutorialSteps: Record<string, number>;
 }
 
@@ -119,9 +121,26 @@ export function summarize(exports: PlayerExport[], stageOrder: string[]): Playte
     return { stageId, neverWon, share: players ? round(neverWon / players, 2) : 0 };
   });
 
+  const byOrientation: PlaytestSummary['byOrientation'] = {};
+  for (const p of exports) {
+    const seen = new Set<string>();
+    for (const e of p.events) {
+      if (!['stage_start', 'stage_win', 'stage_fail', 'quit_during_stage'].includes(e.name)) continue;
+      const o = String(e.data.orientation ?? 'landscape');
+      const s = (byOrientation[o] ??= { players: 0, starts: 0, wins: 0, fails: 0, quits: 0, winRate: null });
+      if (!seen.has(o)) { seen.add(o); s.players++; }
+      if (e.name === 'stage_start') s.starts++;
+      if (e.name === 'stage_win') s.wins++;
+      if (e.name === 'stage_fail') s.fails++;
+      if (e.name === 'quit_during_stage') s.quits++;
+    }
+  }
+  for (const s of Object.values(byOrientation)) s.winRate = s.wins + s.fails ? round(s.wins / (s.wins + s.fails), 2) : null;
+
   return {
     players, stages, dropOff, usage, purchases: { bought, upgraded }, tutorialSteps,
     city: { builtBy, upgrades: cityUpgrades, bonusCoins, playersWhoBuilt },
+    byOrientation,
   };
 }
 

@@ -22,6 +22,8 @@ import { WebAudioService } from './services/AudioService';
 import { FileExportService } from './services/FileExportService';
 import { TEST_HOOKS } from './app/testHooks';
 import { World3D } from './render3d/World3D';
+import { toPortrait, type Orientation } from './core/orientation';
+import { currentScreenOrientation, setupOrientation } from './app/orientation';
 
 declare const __APP_VERSION__: string;
 import { BootScene } from './scenes/BootScene';
@@ -54,13 +56,22 @@ async function start(): Promise<void> {
 
   const ui = new UiRoot(document.getElementById('ui')!, loc);
 
+  // Portrait content is derived once from the landscape data (core/orientation.ts).
+  const portrait = toPortrait(content);
+  const contentFor = (o: Orientation) => (o === 'portrait' ? portrait : content);
+  const orientation = currentScreenOrientation();
+
   const ctx: AppContext = {
     content,
+    orientation,
+    contentFor,
+    syncOrientation: () => {},
+    layoutLocked: false,
     profile,
     shop: new Shop(content, profile),
     city: new City(content, profile),
     ui,
-    world3d: new World3D(content.world, profile.settings.quality, content.city),
+    world3d: new World3D(contentFor(orientation).world, profile.settings.quality, content.city),
     services: {
       loc,
       save,
@@ -81,10 +92,10 @@ async function start(): Promise<void> {
   document.getElementById('ui')!.addEventListener('click', (e) => {
     if ((e.target as HTMLElement).closest('button')) ctx.services.audio.play('click');
   });
-  // The "rotate your device" message follows the chosen language too.
+  // The "turn your phone back" cover (shown when a stage runs in the other layout) follows the language too.
   const rotate = document.getElementById('rotate')!;
   const updateRotate = () => {
-    rotate.replaceChildren(Object.assign(document.createElement('div'), { textContent: '⟳' }), Object.assign(document.createElement('p'), { textContent: loc.t('app.rotate') }));
+    rotate.replaceChildren(Object.assign(document.createElement('div'), { textContent: '⟳' }), Object.assign(document.createElement('p'), { textContent: loc.t('app.rotate_back') }));
     rotate.dir = loc.direction;
   };
   updateRotate();
@@ -103,8 +114,8 @@ async function start(): Promise<void> {
     parent: 'game',
     backgroundColor: '#9fd8ff',
 
-    width: content.world.width,
-    height: content.world.height,
+    width: contentFor(orientation).world.width,
+    height: contentFor(orientation).world.height,
     scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
     // antialias = smooth texture scaling; antialiasGL off: no MSAA (expensive on cheap phone GPUs).
     render: { antialias: true, antialiasGL: false, powerPreference: 'high-performance' },
@@ -115,6 +126,7 @@ async function start(): Promise<void> {
   });
 
   phaserGame.events.once(Phaser.Core.Events.READY, () => ctx.world3d.attach(phaserGame));
+  ctx.syncOrientation = setupOrientation(ctx, phaserGame);
 
   // Exposed for the test team and for debugging in the browser console.
   (window as unknown as { game: AppContext }).game = ctx;

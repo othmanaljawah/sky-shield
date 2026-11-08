@@ -87,7 +87,8 @@ export class World3D {
   readonly camera: PerspectiveCamera;
   /** Children use sim-aligned local coordinates: (x - centre, groundY - y, depth toward the camera). */
   readonly plane = new Group();
-  readonly def: WorldDef;
+  /** The play area in game units (1600x900 landscape or 900x1600 portrait). */
+  def: WorldDef;
   /** The city's protective dome (tinted by the stage view). */
   readonly dome: Mesh<SphereGeometry, MeshLambertMaterial>;
   readonly domeRim: Mesh<BufferGeometry, MeshBasicMaterial>;
@@ -109,6 +110,8 @@ export class World3D {
   /** Debug/test override for the time of day (0..1), or null for the clock. */
   nightOverride: number | null = null;
   private readonly nightWindows = nightWindowTexture();
+  /** Current sky colour (changes with night). */
+  private readonly sky = new Color(SKY);
   /** Everything rebuilt when the quality level changes. */
   private scenery = new Group();
   private readonly basePos = new Vector3();
@@ -130,7 +133,7 @@ export class World3D {
   /** Called with the tapped plot (or null for empty ground) while in the city view. */
   onPlotTap: ((plotId: string | null) => void) | null = null;
 
-  constructor(private readonly world: WorldDef, quality: Quality = 'medium', cityDef?: CityDef) {
+  constructor(private world: WorldDef, quality: Quality = 'medium', cityDef?: CityDef) {
     this.def = world;
     if (cityDef) {
       this.cityView = new CityView3D(cityDef);
@@ -139,13 +142,8 @@ export class World3D {
     this.quality = quality;
     this.scene.fog = new Fog(SKY, 2600, 7600);
 
-    // Camera faces the play plane square-on. Visible height at distance d is 2 d tan(fov/2):
-    // choose d so that it is exactly world.height sim units (1 unit = 1 game pixel).
-    const dist = world.height / 2 / Math.tan(((FOV / 2) * Math.PI) / 180);
-    this.camera = new PerspectiveCamera(FOV, world.width / world.height, 10, 9000);
-    this.target.copy(this.planePoint(world.width / 2, world.height / 2));
-    this.basePos.copy(this.target).addScaledVector(this.normal, dist);
-    this.placeStageCamera(0, 0);
+    this.camera = new PerspectiveCamera(FOV, world.width / world.height, 10, 12000);
+    this.frameWorld();
 
     this.plane.rotation.x = -TILT;
     this.scene.add(this.plane);
@@ -179,6 +177,32 @@ export class World3D {
     this.scene.add(this.domeRim);
 
     this.buildScenery();
+  }
+
+  /**
+   * Camera faces the play plane square-on. Visible height at distance d is 2 d tan(fov/2):
+   * choose d so that it is exactly world.height game units (1 unit = 1 game pixel).
+   */
+  private frameWorld(): void {
+    const w = this.world;
+    const dist = w.height / 2 / Math.tan(((FOV / 2) * Math.PI) / 180);
+    this.camera.aspect = w.width / w.height;
+    this.camera.updateProjectionMatrix();
+    this.target.copy(this.planePoint(w.width / 2, w.height / 2));
+    this.basePos.copy(this.target).addScaledVector(this.normal, dist);
+    this.placeStageCamera(0, 0);
+  }
+
+  /** Switches between the landscape and portrait play areas (app/orientation.ts). */
+  setWorld(world: WorldDef): void {
+    if (world === this.world) return;
+    this.world = this.def = world;
+    this.frameWorld();
+    if (this.mode === 'city') this.city.apply(this.camera);
+    this.blend = null;
+    // Road lengths follow the play-area width, so the scenery is rebuilt (textures are kept).
+    this.buildScenery();
+    this.applyShadowSetting();
   }
 
   /** Sim coordinates -> world position on the play plane. */
@@ -269,6 +293,8 @@ export class World3D {
     r.resetState();
     // Phaser keeps a fixed 1600x900 drawing buffer and only scales the canvas on screen.
     r.setViewport(0, 0, pr.width, pr.height);
+    // resetState() forgets the clear colour, so set it every frame (it shows above the horizon in portrait).
+    r.setClearColor(this.sky);
     r.clear();
     r.render(this.scene, this.camera);
     r.resetState();
@@ -337,7 +363,7 @@ export class World3D {
   // ---------- day and night ----------
 
   private skyColor(): Color {
-    return new Color(SKY).lerp(new Color(NIGHT_SKY), this.night);
+    return this.sky.set(SKY).lerp(new Color(NIGHT_SKY), this.night);
   }
 
   /** Registers an unlit material so night can darken it; returns it for chaining. */

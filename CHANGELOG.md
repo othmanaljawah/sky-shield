@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.11.0 (milestone 11: portrait and landscape) — 2026-11-08
+- **The game now plays both ways.** Hold the phone upright or sideways; the menus, city view and stages follow.
+  - Android: `fullUser` orientation, which respects the phone's rotation lock.
+  - iOS: portrait is added to the supported orientations.
+- **Portrait play area: 900×1600**, derived automatically from the landscape stages (`src/core/orientation.ts`). Stages are still written once.
+  - On the same phone, threats, blasts and tap targets are the same size on screen in both layouts.
+  - Across the screen, positions (launchers, spawn lanes, swarm spread) are squeezed to fit.
+  - Up the screen there is more sky. Threat speed, interceptor speed and range are stretched by the same factor (1.65×), so a threat takes exactly as long to reach the city and launchers cover the same share of the sky.
+  - Tests check this, and that scripted players win every stage in portrait in about the same time as in landscape.
+- **Turning the phone during a stage** pauses it and shows "Turn your phone back the way it was" (each attempt keeps the layout it started in). The menus, the result screen and the next attempt follow the new layout.
+- **Portrait screens:**
+  - The HUD puts the radar on its own full-width row, and warning arrows sit just under it (measured, so they work in both layouts).
+  - Stage select uses three columns, the Workshop one column, and the city panels stack.
+- The 3D camera reframes for the tall play area. Fixed: the sky above the horizon was black (the clear colour is now set every frame in the shared GL context).
+- **Analytics:**
+  - `stage_start`, `stage_win`, `stage_fail` and `quit_during_stage` include `orientation`.
+  - `npm run summarize` adds a portrait-vs-landscape table (players, starts, wins, fails, quits, win rate).
+- Emulated budget phone, boss stage, portrait, Medium, full city: 55 fps, 2.5% slow frames.
+- 100 unit tests, up from 94.
+
 ## 0.10.0 (milestone 10: living city) — 2026-11-08
 - **Roads around the city block:** side roads and a back street join the front road into a loop, with street lamps along them.
 - **Traffic:** small cartoon cars in eight colours drive the loop in both directions, on the right-hand lane. Their headlights come on at night.

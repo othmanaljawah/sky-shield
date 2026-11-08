@@ -6,7 +6,8 @@ import { buildLoadout } from '../core/loadout';
 import { HELP_BONUS_SHIELD } from '../core/Profile';
 import { cityCoinBonus, NO_CITY_EFFECTS, type CityEffects } from '../core/City';
 import { rewardFor, StageSim, starsFor, type SimEvent } from '../core/StageSim';
-import type { StageDef } from '../core/types';
+import type { GameContent, StageDef } from '../core/types';
+import { orientationFor, type Orientation } from '../core/orientation';
 import { Hud, type HudButton } from '../ui/Hud';
 import { showHelp, showHint, showPause, showResult } from '../ui/screens';
 import { openSettings } from '../app/settings';
@@ -19,7 +20,7 @@ const SPARK_COLORS = [0xff6b9a, 0xffd34d, 0x6be3ff, 0x9dff7a, 0xc38bff, 0xffffff
 const MAX_DT = 1 / 20;
 /** Threat art is drawn larger than its hit radius so it reads clearly on small phones. */
 const THREAT_ART_SCALE = 1.5;
-/** World y for incoming-threat arrows: just below the HUD's top bar on phones. */
+/** Fallback world y for incoming-threat arrows when the HUD can't be measured. */
 const WARNING_Y = 140;
 /** Sideways finger movement (world units) before a press on a launcher becomes a drag. */
 const DRAG_THRESHOLD = 18;
@@ -32,6 +33,9 @@ export class StageScene extends Phaser.Scene {
   private ended = false;
   /** True when this attempt got adaptive help after repeated losses. */
   private assisted = false;
+  /** Content for this attempt's layout (landscape as authored, or derived portrait). */
+  private content!: GameContent;
+  private orientation: Orientation = 'landscape';
   /** Bonuses from the player's city buildings (Build mode), fixed for this attempt. */
   private cityFx: CityEffects = NO_CITY_EFFECTS;
   /** Defences handed out for free when this stage started. */
@@ -50,13 +54,21 @@ export class StageScene extends Phaser.Scene {
   /** Shots per defence and uses per ability, reported with the stage result. */
   private usage: Record<string, number> = {};
   private debugText?: Phaser.GameObjects.Text;
+  /** World y just under the HUD's top bar (measured; the bar is taller in portrait). */
+  private warningY: number | null = null;
 
   constructor(private readonly ctx: AppContext) {
     super('Stage');
   }
 
   init(data: { stageId: string }): void {
-    const { content, profile } = this.ctx;
+    // Each attempt starts in the screen's current layout, then keeps it.
+    this.ctx.syncOrientation();
+    const { profile } = this.ctx;
+    // The layout is fixed for the whole attempt (portrait uses the derived portrait content).
+    this.orientation = this.ctx.orientation;
+    this.content = this.ctx.contentFor(this.orientation);
+    const content = this.content;
     this.stage = content.stages[data.stageId];
     // A stage that uses a defence the player doesn't own yet hands it out for free ("earned in stages").
     this.earned = this.stage.loadout.map((l) => l.defenseId).filter((id) => profile.grantDefense(id));
@@ -80,8 +92,8 @@ export class StageScene extends Phaser.Scene {
   }
 
   create(): void {
-    const { content, ui, services } = this.ctx;
-    const world = content.world;
+    const { ui, services } = this.ctx;
+    const world = this.content.world;
     this.ctx.world3d.setMode('stage');
     this.ctx.world3d.addTo(this);
     this.view = new StageView3D(this.ctx.world3d, this.sim, this.colorBlind);
@@ -128,20 +140,31 @@ export class StageScene extends Phaser.Scene {
       if (!document.hidden || hiddenLogged || this.ended) return;
       hiddenLogged = true;
       services.analytics.log('quit_during_stage', {
-        stageId: this.stage.stageId, timeSeconds: round1(this.sim.time), wave: this.sim.currentWaveNumber, reason: 'app_hidden',
+        stageId: this.stage.stageId, timeSeconds: round1(this.sim.time), wave: this.sim.currentWaveNumber, reason: 'app_hidden', orientation: this.orientation,
       });
       if (!this.paused) this.pause(); // come back to a paused game, not a lost city
     };
     document.addEventListener('visibilitychange', onHidden);
+    // Turning the phone mid-stage pauses it; a cover asks the player to turn it back (app/orientation.ts).
+    this.ctx.layoutLocked = true;
+    const onTurn = () => {
+      this.warningY = null;
+      if (orientationFor(window.innerWidth, window.innerHeight) !== this.orientation && !this.paused && !this.ended) this.pause();
+    };
+    window.addEventListener('resize', onTurn);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       ui.clearHud();
       this.view.dispose();
       document.removeEventListener('visibilitychange', onHidden);
+      window.removeEventListener('resize', onTurn);
+      this.ctx.layoutLocked = false;
+      // Back in the menus the layout may follow the screen again.
+      setTimeout(() => this.ctx.syncOrientation(), 0);
     });
 
     // `assisted` = adaptive help after losses; `easyAssist` = the player's assist setting.
     services.analytics.log('stage_start', {
-      stageId: this.stage.stageId, assisted: this.assisted, easyAssist: this.sim.assist != null,
+      stageId: this.stage.stageId, assisted: this.assisted, easyAssist: this.sim.assist != null, orientation: this.orientation,
       cityShield: this.cityFx.bonusShield, cityRechargePercent: Math.round((1 - this.cityFx.shieldRechargeScale) * 100), cityCoinPercent: this.cityFx.coinBonusPercent,
     });
     services.audio.setMusic('stage');
@@ -216,7 +239,7 @@ export class StageScene extends Phaser.Scene {
   }
 
   private hudState() {
-    const world = this.ctx.content.world;
+    const world = this.content.world;
     const cb = this.colorBlind;
     const top = Math.min(...Object.values(world.lanes).map((l) => l.spawnY));
     const span = world.groundY - top;
@@ -356,7 +379,7 @@ export class StageScene extends Phaser.Scene {
 
   private drawFx(dt: number): void {
     const g = this.fx;
-    const world = this.ctx.content.world;
+    const world = this.content.world;
     g.clear();
 
     // Range of the selected launcher.
@@ -394,7 +417,7 @@ export class StageScene extends Phaser.Scene {
       // they are not hidden. They grow as the threat gets closer.
       if (t.y < 0) {
         const near = 1 + Math.max(0, 1 + t.y / 260) * 0.6;
-        const y = WARNING_Y;
+        const y = this.arrowY();
         const x = Phaser.Math.Clamp(t.x, 24, world.width - 24);
         g.fillStyle(Phaser.Display.Color.HexStringToColor(colorOf(t.def, this.colorBlind)).color, 0.9)
           .fillTriangle(x - 12 * near, y, x + 12 * near, y, x, y + 20 * near);
@@ -431,7 +454,7 @@ export class StageScene extends Phaser.Scene {
         }),
       onQuit: () => {
         services.analytics.log('quit_during_stage', {
-          stageId: this.stage.stageId, timeSeconds: round1(this.sim.time), wave: this.sim.currentWaveNumber, reason: 'menu',
+          stageId: this.stage.stageId, timeSeconds: round1(this.sim.time), wave: this.sim.currentWaveNumber, reason: 'menu', orientation: this.orientation,
         });
         ui.clear();
         this.scene.start('Menu', { screen: 'select' });
@@ -442,6 +465,9 @@ export class StageScene extends Phaser.Scene {
   private endStage(won: boolean): void {
     if (this.ended) return;
     this.ended = true;
+    // The result screen may follow the phone again; the next attempt starts in the new layout.
+    this.ctx.layoutLocked = false;
+    document.documentElement.dataset.rotateBack = 'false';
     this.hold = null;
     const { profile, services, ui } = this.ctx;
     const stars = starsFor(this.stage, won, this.sim.shieldFraction);
@@ -456,6 +482,7 @@ export class StageScene extends Phaser.Scene {
       shieldRemaining: Math.round(this.sim.shieldFraction * 100),
       stars,
       assisted: this.assisted,
+      orientation: this.orientation,
       cityBonusCoins: cityBonus,
       ...usage,
     });
@@ -482,9 +509,21 @@ export class StageScene extends Phaser.Scene {
     });
   }
 
+  /** Where warning arrows go: just under the HUD's top bar, whatever its height in this layout. */
+  private arrowY(): number {
+    if (this.warningY == null) {
+      const bar = document.querySelector('.hud-top');
+      const rect = this.game.canvas.getBoundingClientRect();
+      if (!bar || rect.height === 0) return WARNING_Y;
+      const bottom = bar.getBoundingClientRect().bottom;
+      this.warningY = Math.max(40, (bottom - rect.top) * (this.content.world.height / rect.height) + 24);
+    }
+    return this.warningY;
+  }
+
   private toViewport(x: number, y: number): { x: number; y: number } {
     const rect = this.game.canvas.getBoundingClientRect();
-    const k = rect.width / this.ctx.content.world.width;
+    const k = rect.width / this.content.world.width;
     return { x: rect.left + x * k, y: rect.top + Math.max(40, y) * k };
   }
 }

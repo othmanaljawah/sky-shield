@@ -276,12 +276,28 @@ html[dir='rtl'] .defense-btn .reload { transform-origin: right; }
 }
 
 /* ---------- orientation ---------- */
+/* Both layouts are playable (app/orientation.ts). The cover shows only when the phone is turned
+   during a stage, which keeps the layout it started in. */
 #rotate { display: none; }
-@media (orientation: portrait) and (max-width: 900px) {
-  #rotate {
-    position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column;
-    align-items: center; justify-content: center; gap: 0.5rem; padding: 16px;
-    background: #2b4f7a; color: #fff; text-align: center; font-size: 1.2rem;
-  }
-  #rotate div { font-size: 3rem; }
+html[data-rotate-back='true'] #rotate {
+  position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 0.5rem; padding: 16px;
+  background: rgba(43, 79, 122, 0.94); color: #fff; text-align: center; font-size: 1.2rem;
 }
+html[data-rotate-back='true'] #rotate div { font-size: 3rem; }
+
+/* ---------- portrait layout ---------- */
+html[data-orientation='portrait'] .hud-top { flex-wrap: wrap; row-gap: 0.45rem; }
+html[data-orientation='portrait'] .hud-top .radar { order: 10; width: 100%; height: 40px; }
+html[data-orientation='portrait'] .bar { width: clamp(80px, 30vw, 200px); }
+html[data-orientation='portrait'] .select-head { flex-wrap: wrap; }
+html[data-orientation='portrait'] .stage-grid { grid-template-columns: repeat(3, 1fr); }
+html[data-orientation='portrait'] .stage-card { min-height: 120px; }
+html[data-orientation='portrait'] .workshop,
+html[data-orientation='portrait'] .stage-select { justify-content: flex-start; overflow-y: auto; }
+html[data-orientation='portrait'] .workshop-grid { grid-template-columns: 1fr; }
+html[data-orientation='portrait'] .city-bar { flex-wrap: wrap; justify-content: center; border-radius: var(--radius); }
+html[data-orientation='portrait'] .city-cards { flex-direction: column; align-items: stretch; }
+html[data-orientation='portrait'] .city-card { max-width: none; }
+html[data-orientation='portrait'] .city-panel { max-height: 55vh; }
+html[data-orientation='portrait'] .panel { min-width: 0; max-width: 94vw; padding: 1.1rem 1.2rem; }
