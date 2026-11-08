@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.7.0 (3D view) — 2026-11-08
+- **The game is now drawn in 3D** with three.js: a low-poly city of colourful towers under a glass dome, with fields, houses, trees, hills and drifting clouds, seen from above at an angle. The title screen camera drifts slowly over the city.
+- **New 3D models** (original, toy-like): rockets with fins and a flame, four-rotor drones with spinning rotors, a round banded heavy shell, the Big Carrier with wings, cockpit and lights, and launcher trucks whose barrels turn toward their shots.
+- **Gameplay unchanged.** Rules, balance, stages, taps, drag-to-move, HUD, radar, Arabic, settings and analytics are exactly as in 0.6.0. The play area is a plane facing the camera, so every threat appears where it did in 2D.
+- **Performance on the emulated budget phone, boss stage:** 55 fps with 2.8% slow frames, against 51 fps and 5.6% for the 2D build measured the same day. Getting there:
+  - First 3D version: 21 fps.
+  - Baked lighting and no MSAA: 37 fps.
+  - three.js sharing Phaser's WebGL2 context (one canvas instead of two stacked): 55 fps.
+- Requires WebGL2. JavaScript bundle 479 KB gzipped (was 337 KB).
+
 ## 0.6.0 (icon and cloud builds) — 2026-11-07
 - **Placeholder app icon and splash screen**, replacing Capacitor's default logo.
   - Original art in the game's style: a shield dome over a cartoon city with sparkles, no text.

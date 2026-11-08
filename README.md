@@ -1,10 +1,10 @@
 # Sky Shield — World 1 Prototype
 
-A 2D base-defense game for phones and tablets set in a fictional world. You protect a city from incoming threats by aiming and firing interceptors yourself. This prototype exists to test, with about 30 players, whether the gameplay is fun, easy to understand and stable.
+A 3D-look base-defense game for phones and tablets set in a fictional world. You protect a city from incoming threats by aiming and firing interceptors yourself. This prototype exists to test, with about 30 players, whether the gameplay is fun, easy to understand and stable.
 
 "Sky Shield" is a working title only. The name still needs a trademark search (NTR-17).
 
-- **Engine:** Phaser 3 + TypeScript, built with Vite. Packaged for Android and iOS with Capacitor 8.
+- **Engine:** Phaser 3 (scenes, input, 2D effects) + three.js (the 3D world), TypeScript, built with Vite. Packaged for Android and iOS with Capacitor 8. Needs WebGL2 (every phone from roughly 2017 on).
 - **Specs:** `defense-game-project.md` (product) and `build-prompt.md` (build instructions).
 - **Playtest:** see [docs/TEST_GUIDE.md](docs/TEST_GUIDE.md) for running the 30-player test and combining the exported data.
 
@@ -136,11 +136,18 @@ public/
 src/
   core/        game rules only, no rendering (StageSim, Wallet, Profile, content loader)
   services/    service interfaces + local/stub implementations (save, analytics, ads, purchases, cloud, localisation)
-  scenes/      Phaser scenes that draw the game and pass taps to core/
+  scenes/      Phaser scenes: pass taps to core/, draw 2D effects (sparks, aim markers, health bars)
+  render3d/    three.js 3D world: city, countryside, dome (World3D) and the moving models (StageView3D)
   ui/          DOM overlay: menus, HUD, results (handles right-to-left Arabic)
   app/         AppContext wiring
 tests/         Vitest unit tests
 ```
+
+How the 3D view works:
+- Gameplay still runs in the flat 1600×900 coordinates of `StageSim`, so rules, balance, taps and tests are unchanged.
+- Those coordinates sit on a tilted "play plane" that faces the camera square-on, at the distance where 1 game unit = 1 screen pixel. Threats and taps land on the same screen spots as in the old 2D version; the ground and city around the plane are seen from above at 20°, in perspective.
+- Buildings are kept behind the plane, so they never hide a threat.
+- three.js draws inside Phaser's WebGL2 context (one canvas). Static scenery is merged into a few meshes with lighting baked into vertex colours; only moving models use real lights.
 
 Rules:
 - Game rules live in `src/core` and never in UI code.

@@ -4,7 +4,6 @@ import { openSettings } from '../app/settings';
 import { TEST_HOOKS } from '../app/testHooks';
 import { workshopCards } from '../app/workshopView';
 import { showMenu, showStageSelect, showWorkshop } from '../ui/screens';
-import { drawBackdrop, drawCity } from './art';
 
 type MenuScreen = 'menu' | 'select' | 'workshop';
 
@@ -23,8 +22,8 @@ export class MenuScene extends Phaser.Scene {
 
   create(): void {
     const { content } = this.ctx;
-    drawBackdrop(this, content.world);
-    drawCity(this, content.world);
+    this.ctx.world3d.setMode('menu');
+    this.ctx.world3d.addTo(this);
     this.ctx.ui.clearHud();
     this.ctx.services.audio.setMusic('menu');
 
@@ -33,6 +32,10 @@ export class MenuScene extends Phaser.Scene {
     if (this.startOn === 'select') this.showSelect();
     else if (this.startOn === 'workshop') this.showWorkshop(() => this.showSelect());
     else this.showMain(requested && content.stages[requested] ? requested : null);
+  }
+
+  update(_time: number, deltaMs: number): void {
+    this.ctx.world3d.update(Math.min(deltaMs / 1000, 0.05));
   }
 
   private showMain(devStage: string | null): void {

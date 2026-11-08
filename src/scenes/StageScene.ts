@@ -10,18 +10,16 @@ import { Hud, type HudButton } from '../ui/Hud';
 import { showHelp, showHint, showPause, showResult } from '../ui/screens';
 import { openSettings } from '../app/settings';
 import { TEST_HOOKS } from '../app/testHooks';
-import { colorOf, defenseKey, drawBackdrop, drawCity, threatKey } from './art';
+import { colorOf } from './art';
+import { StageView3D } from '../render3d/StageView3D';
 
 const SPARK_COLORS = [0xff6b9a, 0xffd34d, 0x6be3ff, 0x9dff7a, 0xc38bff, 0xffffff];
 /** Largest simulation step; protects against huge jumps after the tab was in the background. */
 const MAX_DT = 1 / 20;
 /** Threat art is drawn larger than its hit radius so it reads clearly on small phones. */
 const THREAT_ART_SCALE = 1.5;
-const HIT_FLASH_SECONDS = 0.12;
 /** World y for incoming-threat arrows: just below the HUD's top bar on phones. */
 const WARNING_Y = 140;
-/** Radius the blast textures are drawn at (see art.ts). */
-const BLAST_TEX_RADIUS = 64;
 /** Sideways finger movement (world units) before a press on a launcher becomes a drag. */
 const DRAG_THRESHOLD = 18;
 
@@ -36,22 +34,10 @@ export class StageScene extends Phaser.Scene {
   /** Defences handed out for free when this stage started. */
   private earned: string[] = [];
 
-  private threatSprites = new Map<number, Phaser.GameObjects.Image>();
-  private interceptorSprites = new Map<number, Phaser.GameObjects.Image>();
-  /** Hidden sprites kept for reuse (see syncMap). */
-  private threatPool: Phaser.GameObjects.Image[] = [];
-  private interceptorPool: Phaser.GameObjects.Image[] = [];
-  private defenseSprites = new Map<number, Phaser.GameObjects.Image>();
-  private hitFlash = new Map<number, number>();
+  /** The 3D world (threats, launchers, blasts, dome); Phaser only draws 2D overlays on top. */
+  private view!: StageView3D;
   private fx!: Phaser.GameObjects.Graphics;
-  private domeFill!: Phaser.GameObjects.Image;
-  private domeRing!: Phaser.GameObjects.Image;
-  private blastFills = new Map<number, Phaser.GameObjects.Image>();
-  private blastRings = new Map<number, Phaser.GameObjects.Image>();
-  private blastFillPool: Phaser.GameObjects.Image[] = [];
-  private blastRingPool: Phaser.GameObjects.Image[] = [];
   private slowOverlay!: Phaser.GameObjects.Rectangle;
-  private domeFlash = 0;
   private sparks!: Phaser.GameObjects.Particles.ParticleEmitter;
   private targets: { x: number; y: number; age: number }[] = [];
   /** Where a finger is held down on the sky; launchers keep firing there while held. */
@@ -81,17 +67,6 @@ export class StageScene extends Phaser.Scene {
     );
     this.paused = false;
     this.ended = false;
-    this.threatSprites.clear();
-    this.interceptorSprites.clear();
-    // Sprites belong to the previous run of the scene, which Phaser has destroyed.
-    this.threatPool = [];
-    this.interceptorPool = [];
-    this.blastFills.clear();
-    this.blastRings.clear();
-    this.blastFillPool = [];
-    this.blastRingPool = [];
-    this.defenseSprites.clear();
-    this.hitFlash.clear();
     this.targets = [];
     this.hold = null;
     this.press = null;
@@ -101,17 +76,11 @@ export class StageScene extends Phaser.Scene {
   create(): void {
     const { content, ui, services } = this.ctx;
     const world = content.world;
-    drawBackdrop(this, world);
-    this.domeFill = this.add.image(world.base.x, world.groundY, 'dome_fill');
-    this.domeRing = this.add.image(world.base.x, world.groundY, 'dome_ring');
-    drawCity(this, world);
+    this.ctx.world3d.setMode('stage');
+    this.ctx.world3d.addTo(this);
+    this.view = new StageView3D(this.ctx.world3d, this.sim, this.colorBlind);
     this.fx = this.add.graphics().setDepth(5);
     this.slowOverlay = this.add.rectangle(0, 0, world.width, world.height, 0x6a5cff, 0.14).setOrigin(0).setDepth(7).setVisible(false);
-
-    for (const d of this.sim.defenses) {
-      const img = this.add.image(d.x, d.y, defenseKey(d.def.defenseId, this.colorBlind)).setDepth(3);
-      this.defenseSprites.set(d.uid, img);
-    }
 
     this.sparks = this.add.particles(0, 0, 'spark', {
       speed: { min: 60, max: 280 },
@@ -160,6 +129,7 @@ export class StageScene extends Phaser.Scene {
     document.addEventListener('visibilitychange', onHidden);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       ui.clearHud();
+      this.view.dispose();
       document.removeEventListener('visibilitychange', onHidden);
     });
 
@@ -215,8 +185,9 @@ export class StageScene extends Phaser.Scene {
       this.sim.events = [];
     }
     const visualDt = this.paused ? 0 : dt;
-    this.syncSprites(visualDt);
+    this.view.update(this.sim, visualDt, this.colorBlind, this.press?.uid ?? null);
     this.drawFx(visualDt);
+    this.ctx.world3d.update(visualDt);
     this.slowOverlay.setVisible(this.sim.threatTimeScale < 1);
     this.hud.update(this.hudState(), visualDt);
     // Music builds with how busy the sky is.
@@ -312,7 +283,7 @@ export class StageScene extends Phaser.Scene {
           sfx.play('drop');
           break;
         case 'threat_hit':
-          this.hitFlash.set(e.id, HIT_FLASH_SECONDS);
+          this.view.flashThreat(e.id);
           break;
         case 'blast':
           sfx.play('pop');
@@ -328,9 +299,10 @@ export class StageScene extends Phaser.Scene {
           break;
         }
         case 'base_hit':
-          this.domeFlash = 1;
+          this.view.flashDome();
           if (e.damage > 0) {
             this.cameras.main.shake(140, 0.004);
+            this.ctx.world3d.shake(0.14, 0.004);
             sfx.play('thud');
           } else {
             sfx.play('pop'); // fully absorbed by the energy shield
@@ -364,36 +336,6 @@ export class StageScene extends Phaser.Scene {
         default:
           break;
       }
-    }
-  }
-
-  private syncSprites(dt: number): void {
-    const cb = this.colorBlind;
-    syncMap(this.threatSprites, this.sim.threats, (t) => this.add.image(t.x, t.y, threatKey(t.def.threatId, cb)).setDepth(4).setScale(THREAT_ART_SCALE), (img, t) => {
-      img.setPosition(t.x, t.y);
-      // Follows the colour-blind setting if it changes mid-stage.
-      const key = threatKey(t.def.threatId, cb);
-      if (img.texture.key !== key) img.setTexture(key);
-      if (t.def.behavior === 'straight') img.setRotation(Math.atan2(t.vy, t.vx));
-      const flash = this.hitFlash.get(t.id) ?? 0;
-      if (flash > 0) {
-        img.setTintFill(0xffffff);
-        this.hitFlash.set(t.id, flash - dt);
-      } else if (img.isTinted) {
-        img.clearTint();
-        this.hitFlash.delete(t.id);
-      }
-    }, this.threatPool);
-    syncMap(this.interceptorSprites, this.sim.interceptors, (p) => this.add.image(p.x, p.y, 'interceptor').setDepth(4), (img, p) => {
-      img.setPosition(p.x, p.y);
-    }, this.interceptorPool);
-    for (const d of this.sim.defenses) {
-      const img = this.defenseSprites.get(d.uid)!;
-      const key = defenseKey(d.def.defenseId, cb);
-      if (img.texture.key !== key) img.setTexture(key);
-      img.setX(d.x);
-      img.setScale(d.uid === this.sim.selectedUid || this.press?.uid === d.uid ? 1.15 : 1);
-      img.setAlpha(d.def.kind === 'shield' && d.cooldown > 0 ? 0.55 : 1);
     }
   }
 
@@ -432,17 +374,6 @@ export class StageScene extends Phaser.Scene {
       g.lineStyle(2, 0xffffff, a).strokeCircle(tg.x, tg.y, 12).lineBetween(tg.x - 18, tg.y, tg.x + 18, tg.y).lineBetween(tg.x, tg.y - 18, tg.x, tg.y + 18);
     }
 
-    // Blasts: colourful expanding rings, as pooled pre-drawn images (cheap to scale and fade;
-    // filling circles in a Graphics object every frame was the game's biggest CPU cost on phones).
-    syncMap(this.blastFills, this.sim.blasts, (b) => this.add.image(b.x, b.y, 'blast_fill').setDepth(5).setTint(0xfff3a0), (img, b) => {
-      const k = Math.min(1, b.age / 0.35);
-      img.setPosition(b.x, b.y).setScale((b.radius * (0.4 + 0.6 * k)) / BLAST_TEX_RADIUS).setAlpha(0.55 * (1 - k));
-    }, this.blastFillPool);
-    syncMap(this.blastRings, this.sim.blasts, (b) => this.add.image(b.x, b.y, 'blast_ring').setDepth(5).setTint(0xff8fd0), (img, b) => {
-      const k = Math.min(1, b.age / 0.35);
-      img.setPosition(b.x, b.y).setScale((b.radius * (0.5 + 0.6 * k)) / BLAST_TEX_RADIUS).setAlpha(1 - k);
-    }, this.blastRingPool);
-
     for (const t of this.sim.threats) {
       // Warning arrows for threats still above the screen, drawn just under the HUD bar so
       // they are not hidden. They grow as the threat gets closer.
@@ -461,16 +392,6 @@ export class StageScene extends Phaser.Scene {
         g.fillStyle(0xffd34d).fillRect(t.x - w / 2 + 1, y + 1, (w - 2) * (t.hp / t.def.hp), 5);
       }
     }
-
-    // City shield dome: brighter when the energy shield is active, flashes on hits.
-    this.domeFlash = Math.max(0, this.domeFlash - dt * 3);
-    const energy = this.sim.defenses.some((d) => d.activeTime > 0);
-    const color = this.domeFlash > 0 && !energy ? 0xffb36b : energy ? 0x7fe3ff : 0x9fe8ff;
-    const alpha = (energy ? 0.4 : 0.12 + 0.18 * this.sim.shieldFraction) + this.domeFlash * 0.4;
-    // Pre-drawn dome images: only tint, alpha and height change (no per-frame shape building).
-    const scaleY = energy ? 380 / 340 : 1;
-    this.domeFill.setTint(color).setAlpha(alpha).setScale(1, scaleY);
-    this.domeRing.setTint(color).setAlpha(Math.min(1, alpha + 0.3)).setScale(1, scaleY);
   }
 
   private pause(): void {
@@ -547,36 +468,6 @@ export class StageScene extends Phaser.Scene {
     const rect = this.game.canvas.getBoundingClientRect();
     const k = rect.width / this.ctx.content.world.width;
     return { x: rect.left + x * k, y: rect.top + Math.max(40, y) * k };
-  }
-}
-
-/** Keeps one sprite per entity id: creates new ones, updates existing, destroys removed. */
-function syncMap<T extends { id: number }>(
-  map: Map<number, Phaser.GameObjects.Image>,
-  items: T[],
-  create: (item: T) => Phaser.GameObjects.Image,
-  update: (img: Phaser.GameObjects.Image, item: T) => void,
-  pool: Phaser.GameObjects.Image[],
-): void {
-  const alive = new Set<number>();
-  for (const it of items) {
-    alive.add(it.id);
-    let img = map.get(it.id);
-    if (!img) {
-      // Reuse a hidden sprite when possible: avoids garbage-collection hitches on low-end phones.
-      img = pool.pop();
-      if (img) img.setVisible(true).setRotation(0).clearTint();
-      else img = create(it);
-      map.set(it.id, img);
-    }
-    update(img, it);
-  }
-  for (const [id, img] of map) {
-    if (!alive.has(id)) {
-      img.setVisible(false);
-      pool.push(img);
-      map.delete(id);
-    }
   }
 }
 

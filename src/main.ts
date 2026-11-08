@@ -20,6 +20,7 @@ import { applySettings } from './app/settings';
 import { WebAudioService } from './services/AudioService';
 import { FileExportService } from './services/FileExportService';
 import { TEST_HOOKS } from './app/testHooks';
+import { World3D } from './render3d/World3D';
 
 declare const __APP_VERSION__: string;
 import { BootScene } from './scenes/BootScene';
@@ -48,6 +49,7 @@ async function start(): Promise<void> {
     profile,
     shop: new Shop(content, profile),
     ui,
+    world3d: new World3D(content.world),
     services: {
       loc,
       save,
@@ -78,19 +80,29 @@ async function start(): Promise<void> {
 
   document.getElementById('loading')?.remove();
 
+  // One WebGL2 context shared by Phaser (2D effects) and three.js (the 3D world, see World3D).
+  const canvas = document.createElement('canvas');
+  const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: true, stencil: true, premultipliedAlpha: true, powerPreference: 'high-performance' });
+  if (!gl) throw new Error('WebGL2 is not available on this device.');
   const phaserGame = new Phaser.Game({
-    type: Phaser.AUTO,
+    type: Phaser.WEBGL,
+    canvas,
+    context: gl as unknown as CanvasRenderingContext2D, // Phaser's typing; it accepts a WebGL context here
     parent: 'game',
-    backgroundColor: '#7cc8ff',
+    backgroundColor: '#9fd8ff',
+
     width: content.world.width,
     height: content.world.height,
     scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
-    render: { antialias: true, powerPreference: 'high-performance' },
+    // antialias = smooth texture scaling; antialiasGL off: no MSAA (expensive on cheap phone GPUs).
+    render: { antialias: true, antialiasGL: false, powerPreference: 'high-performance' },
     fps: { target: 60 },
     // Sound is handled by our own audio service (IAudioService), not Phaser's.
     audio: { noAudio: true },
-    scene: [new BootScene(ctx), new MenuScene(ctx), new StageScene(ctx)],
+    scene: [new BootScene(), new MenuScene(ctx), new StageScene(ctx)],
   });
+
+  phaserGame.events.once(Phaser.Core.Events.READY, () => ctx.world3d.attach(phaserGame));
 
   // Exposed for the test team and for debugging in the browser console.
   (window as unknown as { game: AppContext }).game = ctx;

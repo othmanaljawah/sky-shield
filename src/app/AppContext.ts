@@ -5,6 +5,7 @@ import type {
   IAdsService, IAnalyticsService, IAudioService, ICloudSaveService, IFileExportService, ILocalizationService, IPurchaseService, ISaveService,
 } from '../services/interfaces';
 import type { UiRoot } from '../ui/UiRoot';
+import type { World3D } from '../render3d/World3D';
 
 /** Everything scenes and screens need, created once at startup and passed in explicitly. */
 export interface AppContext {
@@ -12,6 +13,8 @@ export interface AppContext {
   profile: Profile;
   shop: Shop;
   ui: UiRoot;
+  /** The 3D world drawn behind Phaser's transparent canvas. */
+  world3d: World3D;
   services: {
     loc: ILocalizationService;
     save: ISaveService;
