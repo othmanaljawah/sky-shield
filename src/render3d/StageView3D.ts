@@ -323,7 +323,7 @@ export function coverageGeometry(sim: StageSim): BufferGeometry {
  * Builds the reach shape of a launcher: a flat sector between its blind-spot radius and its range,
  * facing away from the city. Lies in the XY plane; the mesh is turned flat (x stays x, y becomes -z).
  */
-function reachGeometry(d: DefenseState, s: InterceptorLevel, edge: boolean): BufferGeometry {
+export function reachGeometry(d: Pick<DefenseState, 'def' | 'facing'>, s: InterceptorLevel, edge: boolean): BufferGeometry {
   const arc = ((d.def.arcDegrees ?? 360) * Math.PI) / 180;
   const full = arc >= Math.PI * 2 - 1e-6;
   // After the turn, a ring angle Î¸ points at map angle -Î¸.
@@ -438,7 +438,7 @@ function threatModel(def: ThreatDef, color: string): ThreatModel {
   return model;
 }
 
-function defenseModel(def: DefenseDef, color: string): { root: Group; color: MeshLambertMaterial } {
+export function defenseModel(def: DefenseDef, color: string): { root: Group; color: MeshLambertMaterial } {
   const root = new Group();
   const mat = new MeshLambertMaterial({ color: new Color(color) });
   const base = new ModelBuilder();

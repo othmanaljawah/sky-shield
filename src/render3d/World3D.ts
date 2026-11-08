@@ -154,8 +154,8 @@ export class World3D {
   private blend: { t: number; pos: Vector3; quat: Quaternion } | null = null;
   /** Build mode plots and buildings (absent in unit tests that build the world without a city). */
   readonly cityView: CityView3D | null = null;
-  /** Called with the tapped plot (or null for empty ground) while in the city view. */
-  onPlotTap: ((plotId: string | null) => void) | null = null;
+  /** Called with the tapped plot or launch pad (or null for empty ground) while in the city view. */
+  onCityTap: ((hit: { kind: 'plot' | 'pad'; id: string } | null) => void) | null = null;
 
   constructor(world: WorldDef, quality: Quality = 'medium', cityDef?: CityDef, screen = SCREEN_SIZES.landscape) {
     this.def = world;
@@ -308,6 +308,7 @@ export class World3D {
     this.shakeLeft = 0;
     this.controls?.setEnabled(mode === 'city');
     this.cityView?.setBuildMode(mode === 'city');
+    this.cityView?.setDefensesVisible(mode !== 'stage');
     if (mode === 'stage') {
       this.applyNight(0);
       this.resetBattleView(true);
@@ -411,7 +412,9 @@ export class World3D {
     this.renderer = r;
     this.applyShadowSetting();
     this.controls = new CityControls(game.canvas, this.city, this.camera, (ground) => {
-      this.onPlotTap?.(this.cityView?.plotAt(ground.x, ground.z) ?? null);
+      const pad = this.cityView?.padAt(ground.x, ground.z);
+      const plot = this.cityView?.plotAt(ground.x, ground.z);
+      this.onCityTap?.(pad ? { kind: 'pad', id: pad } : plot ? { kind: 'plot', id: plot } : null);
     });
     this.controls.setEnabled(this.mode === 'city');
     this.battleControls = new BattleControls(game.canvas, this);

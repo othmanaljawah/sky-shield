@@ -1,6 +1,6 @@
 # Known Issues
 
-State at 0.14.0 (milestone 14: the 3D defence view). Numbers stay stable because other documents refer to them. See also [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md) for which acceptance criteria still need real devices or players.
+State at 0.15.0 (milestone 15: defences in Build mode). Numbers stay stable because other documents refer to them. See also [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md) for which acceptance criteria still need real devices or players.
 
 ## Needs real devices
 
@@ -25,7 +25,7 @@ State at 0.14.0 (milestone 14: the 3D defence view). Numbers stay stable because
 | 27 | Portrait balance | Since 0.13.0 both layouts play the same stage data; only the camera framing differs (the same view circle fills the short side). Real players may still prefer one, for example because the launcher buttons are a row at the bottom in portrait. | Compare `byOrientation` in the playtest summary. |
 | 10 | Tutorial order | Upgrades are taught by the "Upgrade defences" button after wins and the Workshop intro, not by stage 4 itself. | Check whether players notice it. |
 | 11 | Colour-blind mode | Uses a well-known safe palette but hasn't been tried by colour-blind players or a simulator. | Include at least one colour-blind tester. |
-| 24 | Build mode scope | Build mode places **city buildings** on plots. Defences stand on the 8 launch pads round the city and are dragged between pads during a stage; their starting pads come from the stage data. Each building type can be built once; five plots stay free. | Milestone 15: choose starting pads for defences in Build mode. |
+| 24 | Build mode scope | Buildings go on plots; launchers go on the 8 launch pads, chosen in "My city" and dragged between pads during a stage. Each building type can be built once; five plots stay free. A chosen layout applies to every stage, including the tutorial ones; a player who moves the long-range launcher away from the north pad makes stage 1 a little harder (the arrows still show where to drag it). | Check `defense_placed` and stage 1–2 win rates in the playtest. If needed, ignore choices in stages 1–2. |
 | 6 | Arabic | All Arabic text was written by the developer and has not had a native-speaker review (NTR-20). | Native review before the test. |
 | 7 | Numbers in Arabic | Western digits (0–9) are used. Some markets prefer Eastern Arabic digits (٠–٩). | Decide per market (NTR-19). |
 

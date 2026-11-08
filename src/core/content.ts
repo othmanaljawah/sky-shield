@@ -112,6 +112,11 @@ export function validateContent(c: GameContent): string[] {
     const r = Math.hypot(p.x, p.y);
     if (!(r > w.baseRadius && r < w.viewRadius)) errors.push(`Pad "${p.padId}" must stand between the base edge and the edge of the view`);
   }
+  for (const [id, pad] of Object.entries(w.defaultPads ?? {})) {
+    if (!c.defenses[id]) errors.push(`World default pad given for unknown defense "${id}"`);
+    if (!padIds.includes(pad)) errors.push(`World default pad for "${id}" is unknown pad "${pad}"`);
+  }
+  if (new Set(Object.values(w.defaultPads ?? {})).size !== Object.keys(w.defaultPads ?? {}).length) errors.push('World default pads must all differ');
   for (const [id, lane] of Object.entries(w.lanes)) {
     if (!(lane.angle >= 0 && lane.angle < 360 && lane.spread >= 0 && lane.spread < 180)) errors.push(`Lane "${id}" needs 0 <= angle < 360 and 0 <= spread < 180`);
   }

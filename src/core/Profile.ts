@@ -67,6 +67,11 @@ export interface ProfileData {
   seenHints?: string[];
   /** Build mode: plotId -> the building standing on it. Missing in saves from before 0.9.0. */
   buildings?: Record<string, PlacedBuilding>;
+  /**
+   * Build mode: defenseId -> the launch pad the player chose for it (it starts there in every
+   * stage). Defences without a choice start where each stage puts them. Missing before 0.15.0.
+   */
+  defensePads?: Record<string, string>;
 }
 
 export interface PlacedBuilding {
@@ -130,6 +135,34 @@ export class Profile {
   /** Places or upgrades a building on a plot (used by City). */
   setBuilding(plotId: string, building: PlacedBuilding): void {
     this.data.buildings = { ...(this.data.buildings ?? {}), [plotId]: { ...building } };
+  }
+
+  /** Launch pads chosen by the player, by defence id (a copy; change them through placeDefense). */
+  get defensePads(): Record<string, string> {
+    return { ...(this.data.defensePads ?? {}) };
+  }
+
+  /**
+   * Puts a defence on a launch pad for every stage. A defence already chosen for that pad swaps
+   * to the moved defence's old pad (or, if it had none, goes back to automatic).
+   */
+  placeDefense(defenseId: string, padId: string): void {
+    const pads = { ...(this.data.defensePads ?? {}) };
+    const old = pads[defenseId];
+    for (const [id, pad] of Object.entries(pads)) {
+      if (id === defenseId || pad !== padId) continue;
+      if (old) pads[id] = old;
+      else delete pads[id];
+    }
+    pads[defenseId] = padId;
+    this.data.defensePads = pads;
+  }
+
+  /** Lets each stage choose the defence's starting pad again. */
+  clearDefensePad(defenseId: string): void {
+    const pads = { ...(this.data.defensePads ?? {}) };
+    delete pads[defenseId];
+    this.data.defensePads = pads;
   }
 
   /** Gives a defence at level 1 if the player does not have it yet. Returns true when it was new. */

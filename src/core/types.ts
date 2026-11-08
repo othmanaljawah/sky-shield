@@ -143,6 +143,8 @@ export interface WorldDef {
   /** The defence view shows at least this circle around the city, in every screen shape. */
   viewRadius: number;
   pads: PadDef[];
+  /** Where each defence stands in "My city" until the player chooses (and in stages that don't list it). */
+  defaultPads: Record<string, string>;
   lanes: Record<string, LaneDef>;
   /** Player-facing stages, in order. */
   stages: string[];

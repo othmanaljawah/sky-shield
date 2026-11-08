@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.15.0 (milestone 15: defences in Build mode) — 2026-11-08
+- **Choose where your launchers start.** In "My city", tap one of the 8 round launch pads by the city and pick which launcher starts there in every battle.
+  - A launcher placed on a taken pad swaps places with the one already there.
+  - "Let each battle choose" returns a launcher to the stage's own pad.
+  - Launchers can still be dragged between pads during a battle.
+- **The city shows your launchers** on their pads, with barrels facing the side they cover. The selected launcher's reach is drawn on the ground. A launcher pops up when it moves. The city's copies hide during battles, which draw their own.
+- **Stages use your layout:** your chosen pads first, then the stage's own pads, then free pads. Never two on one pad.
+- Saves keep the layout (`defensePads`; older saves simply have none). `world1.json` gains `defaultPads`, where launchers stand in the city before you choose.
+- Analytics: `defense_placed` (defenseId, pad or `auto`).
+- The city intro and help line mention launch pads (English and Arabic). New tests: saving and swapping, stage loadouts with choices, coverage after a choice, the city layout, and pad taps.
+
 ## 0.14.0 (milestone 14: the 3D defence view) — 2026-11-08
 - **Turn the battle view all the way round** with a two-finger twist, and **zoom** with a pinch. One finger still aims, fires and drags launchers; while two fingers are down, firing stops. Desktop: mouse wheel to zoom; Q / E or the arrow keys to turn and zoom.
 - **Focus on threat (🎯):** swings the camera so the most urgent threat (the one that reaches the city soonest) is at the top of the screen. When zoomed in, it also slides the view toward the threat. With nothing in the air, it looks toward the next wave.

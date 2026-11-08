@@ -3,7 +3,10 @@ import type { AppContext } from '../app/AppContext';
 import { openSettings } from '../app/settings';
 import { TEST_HOOKS } from '../app/testHooks';
 import { workshopCards } from '../app/workshopView';
-import { showCity, showMenu, showStageSelect, showWorkshop, type CityCard } from '../ui/screens';
+import { showCity, showMenu, showStageSelect, showWorkshop, type CityCard, type PadCard } from '../ui/screens';
+import { syncCityDefenses } from '../app/cityDefenses';
+import { cityDefenseLayout } from '../core/loadout';
+import { colorOf } from './art';
 
 type MenuScreen = 'menu' | 'select' | 'workshop';
 
@@ -28,6 +31,7 @@ export class MenuScene extends Phaser.Scene {
     this.ctx.world3d.addTo(this);
     this.ctx.ui.clearHud();
     this.ctx.services.audio.setMusic('menu');
+    syncCityDefenses(this.ctx);
 
     // Dev builds accept ?stage=<id> (e.g. ?stage=dev_all) to jump straight into any stage from Play.
     const requested = TEST_HOOKS ? new URLSearchParams(location.search).get('stage') : null;
@@ -42,6 +46,7 @@ export class MenuScene extends Phaser.Scene {
 
   private showMain(devStage: string | null): void {
     const { profile, ui, services } = this.ctx;
+    syncCityDefenses(this.ctx); // owned defences or colours may have changed (workshop, settings)
     showMenu(ui, {
       coins: profile.wallet.balance,
       onPlay: () => (devStage ? this.startStage(devStage) : this.showSelect()),
@@ -58,16 +63,43 @@ export class MenuScene extends Phaser.Scene {
 
   /**
    * Build mode: the free city-builder camera over the base. Tapping a plot opens a panel to build
-   * on it or upgrade what stands there; coins go through the wallet log (core/City).
+   * on it or upgrade what stands there; coins go through the wallet log (core/City). Tapping a
+   * launch pad chooses which defence starts there in every stage (Profile.defensePads).
    */
   private showCity(onBack: () => void): void {
     const { ui, world3d, city, profile, services, content } = this.ctx;
     let selected: string | null = null;
+    let selectedPad: string | null = null;
     let intro = !profile.hasSeenHint(CITY_INTRO);
     world3d.setMode('city');
+    syncCityDefenses(this.ctx);
     const select = (plotId: string | null) => {
       selected = plotId;
+      selectedPad = null;
       world3d.cityView?.select(plotId);
+      render();
+    };
+    const selectPad = (padId: string | null) => {
+      selectedPad = padId;
+      selected = null;
+      world3d.cityView?.select(null);
+      world3d.cityView?.selectPad(padId);
+      render();
+    };
+    const padCards = (padId: string): PadCard[] => {
+      const layout = cityDefenseLayout(content, (id) => profile.defenseLevel(id), profile.defensePads);
+      return layout.map((l) => {
+        const def = content.defenses[l.defenseId];
+        return { defenseId: l.defenseId, nameKey: def.name_key, color: colorOf(def, profile.settings.colorBlind), here: l.pad === padId, chosen: l.chosen, currentPad: l.pad };
+      });
+    };
+    const place = (defenseId: string, padId: string | null) => {
+      if (padId) profile.placeDefense(defenseId, padId);
+      else profile.clearDefensePad(defenseId);
+      services.audio.play('click');
+      services.analytics.log('defense_placed', { defenseId, pad: padId ?? 'auto' });
+      void profile.persist();
+      syncCityDefenses(this.ctx);
       render();
     };
     const cards = (plotId: string): CityCard[] =>
@@ -104,18 +136,22 @@ export class MenuScene extends Phaser.Scene {
           render();
         },
         panel: selected ? { empty: !city.buildingOn(selected), cards: cards(selected) } : null,
+        padPanel: selectedPad ? { padId: selectedPad, cards: padCards(selectedPad) } : null,
         onBuy: buy,
-        onClosePanel: () => select(null),
+        onPlace: (defenseId) => place(defenseId, selectedPad),
+        onAuto: (defenseId) => place(defenseId, null),
+        onClosePanel: () => (selectedPad ? selectPad(null) : select(null)),
         onBack: () => {
-          world3d.onPlotTap = null;
+          world3d.onCityTap = null;
           world3d.setMode('menu');
           onBack();
         },
         onRecenter: () => world3d.city.reset(),
       });
-    world3d.onPlotTap = (plotId) => {
+    world3d.onCityTap = (hit) => {
       if (intro) return;
-      select(plotId);
+      if (hit?.kind === 'pad') selectPad(hit.id);
+      else select(hit?.id ?? null);
     };
     render();
   }

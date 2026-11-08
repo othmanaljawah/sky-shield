@@ -1,11 +1,24 @@
 // Build mode in 3D: plot pads around the city, "+" markers on empty plots (Build mode only),
-// a selection ring, and the city buildings, whose models grow with every level.
+// a selection ring, the city buildings (whose models grow with every level), and the player's
+// defences standing on their launch pads, with the reach of the selected one.
 // Original, toy-like shapes.
 
-import { BoxGeometry, ConeGeometry, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial, TorusGeometry } from 'three';
+import { BoxGeometry, BufferGeometry, ConeGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial, TorusGeometry } from 'three';
 import type { PlacedBuilding } from '../core/Profile';
-import type { CityDef, PlotDef } from '../core/types';
-import { GEO, ModelBuilder } from './StageView3D';
+import type { CityDef, DefenseDef, InterceptorLevel, PadDef, PlotDef } from '../core/types';
+import { defenseModel, GEO, ModelBuilder, reachGeometry } from './StageView3D';
+import { CITY_CENTER_Z } from './World3D';
+
+/** A defence shown on its launch pad in the city view. */
+export interface PadDefense {
+  def: DefenseDef;
+  pad: PadDef;
+  level: number;
+  color: string;
+}
+
+/** Taps within this distance of a launch pad's centre pick the pad (world units). */
+const PAD_TAP = 50;
 
 /** Plot pads are squares of this size (world units). */
 export const PLOT_SIZE = 130;
@@ -31,6 +44,13 @@ export class CityView3D {
   private buildMode = false;
   private selected: string | null = null;
   private time = 0;
+  /** Defence models on the launch pads, by pad id (key = defence and colour, to rebuild on change). */
+  private readonly padModels = new Map<string, { key: string; root: Group }>();
+  private padDefenses: PadDefense[] = [];
+  private pads: PadDef[] = [];
+  private selectedPad: string | null = null;
+  private defensesVisible = true;
+  private readonly reach = new Mesh(new BufferGeometry(), new MeshBasicMaterial({ transparent: true, opacity: 0.22, depthWrite: false, side: DoubleSide }));
 
   constructor(private readonly city: CityDef) {
     // All pads in one merged mesh pair (pad + darker edge): two draw calls for every plot.
@@ -54,20 +74,102 @@ export class CityView3D {
     this.selection.rotation.x = -Math.PI / 2;
     this.selection.visible = false;
     this.group.add(this.selection);
+    this.reach.rotation.x = -Math.PI / 2;
+    this.reach.visible = false;
+    this.reach.renderOrder = 3;
+    this.group.add(this.reach);
+  }
+
+  /** The launch pad under a ground point, or null. */
+  padAt(x: number, z: number): string | null {
+    let best: string | null = null;
+    let bestD = PAD_TAP;
+    for (const p of this.pads) {
+      const d = Math.hypot(p.x - x, CITY_CENTER_Z + p.y - z);
+      if (d <= bestD) { best = p.padId; bestD = d; }
+    }
+    return best;
+  }
+
+  /**
+   * Shows the player's defences on their pads (outside battles; a stage draws its own). Models are
+   * rebuilt only when something changed; a defence that moved pops up on its new pad.
+   */
+  syncDefenses(items: PadDefense[], pads: PadDef[]): void {
+    this.pads = pads;
+    this.padDefenses = items;
+    const wanted = new Map(items.map((d) => [d.pad.padId, d]));
+    for (const [padId, m] of this.padModels) {
+      const want = wanted.get(padId);
+      if (want && m.key === `${want.def.defenseId}|${want.color}`) continue;
+      m.root.removeFromParent();
+      this.padModels.delete(padId);
+    }
+    for (const d of items) {
+      if (this.padModels.has(d.pad.padId)) continue;
+      const m = defenseModel(d.def, d.color);
+      m.root.position.set(d.pad.x, 4, CITY_CENTER_Z + d.pad.y);
+      // Barrels lean out, away from the city: the side this launcher covers.
+      const barrel = m.root.getObjectByName('barrel');
+      if (barrel) barrel.rotation.y = -Math.atan2(d.pad.y, d.pad.x);
+      m.root.visible = this.defensesVisible;
+      this.group.add(m.root);
+      this.padModels.set(d.pad.padId, { key: `${d.def.defenseId}|${d.color}`, root: m.root });
+      if (this.time > 0) {
+        m.root.scale.set(1, 0.01, 1);
+        this.pops.push({ root: m.root, t: 0 });
+      }
+    }
+    this.selectPad(this.selectedPad);
+  }
+
+  /** Battles draw their own launchers, so the city's copies hide during a stage. */
+  setDefensesVisible(on: boolean): void {
+    this.defensesVisible = on;
+    for (const m of this.padModels.values()) m.root.visible = on;
+    if (!on) this.selectPad(null);
+  }
+
+  /** Selects a launch pad: ring round it and, if a launcher stands there, the area it covers. */
+  selectPad(padId: string | null): void {
+    this.selectedPad = padId;
+    const pad = this.pads.find((p) => p.padId === padId);
+    if (padId) this.selected = null;
+    this.selection.visible = !!pad && this.buildMode;
+    if (pad) {
+      this.selection.position.set(pad.x, 5, CITY_CENTER_Z + pad.y);
+      this.selection.scale.setScalar(0.45);
+    }
+    const d = this.padDefenses.find((q) => q.pad.padId === padId);
+    this.reach.visible = !!d && d.def.kind === 'interceptor' && this.buildMode;
+    if (d && this.reach.visible) {
+      this.reach.geometry.dispose();
+      const facing = Math.atan2(d.pad.y, d.pad.x);
+      this.reach.geometry = reachGeometry({ def: d.def, facing }, d.def.levels[d.level - 1] as InterceptorLevel, false);
+      (this.reach.material as MeshBasicMaterial).color.set(d.color);
+      this.reach.position.set(d.pad.x, 7, CITY_CENTER_Z + d.pad.y);
+    }
   }
 
   /** Markers and the selection ring show only in Build mode (never during a stage). */
   setBuildMode(on: boolean): void {
     this.buildMode = on;
-    if (!on) this.select(null);
+    if (!on) {
+      this.select(null);
+      this.selectPad(null);
+    }
     this.refreshMarkers();
   }
 
   select(plotId: string | null): void {
     this.selected = plotId;
+    if (plotId) this.selectPad(null);
     const p = plotId ? this.plot(plotId) : undefined;
     this.selection.visible = !!p && this.buildMode;
-    if (p) this.selection.position.set(p.x, 5, p.z);
+    if (p) {
+      this.selection.position.set(p.x, 5, p.z);
+      this.selection.scale.setScalar(1);
+    }
   }
 
   /** The plot under a ground point, or null. */
@@ -115,13 +217,14 @@ export class CityView3D {
         this.pops.splice(i, 1);
       }
     }
-    if (this.selection.visible) this.selection.scale.setScalar(1 + Math.sin(this.time * 5) * 0.04);
+    if (this.selection.visible) this.selection.scale.setScalar((this.selectedPad ? 0.45 : 1) * (1 + Math.sin(this.time * 5) * 0.04));
     for (const m of this.markers.values()) if (m.visible) m.position.y = 6 + Math.sin(this.time * 3) * 2;
   }
 
   private refreshMarkers(): void {
     for (const [id, m] of this.markers) m.visible = this.buildMode && !this.models.has(id);
-    this.selection.visible = this.buildMode && this.selected != null;
+    this.selection.visible = this.buildMode && (this.selected != null || this.selectedPad != null);
+    if (!this.buildMode) this.reach.visible = false;
   }
 
   private plot(plotId: string): PlotDef | undefined {

@@ -29,7 +29,9 @@ export type AnalyticsEventName =
   | 'tutorial_step_completed'
   /** Build mode (0.9.0). */
   | 'building_built'
-  | 'building_upgraded';
+  | 'building_upgraded'
+  /** Build mode: a defence's starting pad chosen (pad id, or "auto") (0.15.0). */
+  | 'defense_placed';
 
 export interface AnalyticsEvent {
   name: AnalyticsEventName;

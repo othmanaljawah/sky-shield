@@ -13,6 +13,7 @@
     { "padId": "w", "x": -235, "y": 0 },
     { "padId": "nw", "x": -166, "y": -166 }
   ],
+  "defaultPads": { "long_range_aa": "n", "short_range_aa": "s", "energy_shield": "w" },
   "lanes": {
     "north": { "angle": 0, "spread": 24 },
     "northeast": { "angle": 45, "spread": 24 },

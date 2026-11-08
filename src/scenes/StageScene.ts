@@ -86,7 +86,9 @@ export class StageScene extends Phaser.Scene {
     // A stage that uses a defence the player doesn't own yet hands it out for free ("earned in stages").
     this.earned = this.stage.loadout.map((l) => l.defenseId).filter((id) => profile.grantDefense(id));
     if (this.earned.length) void profile.persist();
-    const loadout = buildLoadout(content, this.stage, (id) => profile.defenseLevel(id));
+    // Defences start on the pads the player chose in "My city", else where the stage puts them.
+    const chosen = profile.defensePads;
+    const loadout = buildLoadout(content, this.stage, (id) => profile.defenseLevel(id), (id) => chosen[id]);
     this.assisted = profile.needsHelp(this.stage.stageId);
     this.cityFx = this.ctx.city.effects();
     this.sim = new StageSim(

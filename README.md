@@ -224,6 +224,8 @@ Both layouts are playable; the playtest decides which to keep (spec section 3).
 | `caps` | Highest total for each effect: `bonusShield` (shield points), `shieldRechargePercent`, `coinBonusPercent`. Validation rejects any level above its cap. |
 | `buildings` | Each type: `effect` (one of the three above), `color`, `name_key`, `effect_key` (text with `{value}`), and `levels` with `price` and `value`. Each type can be built once. |
 
+**Launch pads in Build mode:** tap a round launch pad to choose which launcher starts there in every stage (saved as `defensePads` in the profile). A stage starts each launcher on the player's chosen pad, else on the stage's own `loadout` pad, else on a free pad (`src/core/loadout.ts`). `world1.json` `defaultPads` says where launchers stand in the city before the player chooses.
+
 Adding a building type with an existing effect needs only data plus a model: the 3D model is built in `src/render3d/CityView3D.ts` (`buildingModel`). Unknown types fall back to the homes model until one is added. A new kind of effect needs code in `City.ts` and `StageSim`.
 
 ## Settings, audio and accessibility
@@ -244,6 +246,7 @@ All events are stored on the device only (`LocalAnalyticsService`). Each device 
 | `stage_start` | stageId; `assisted` (adaptive help); `easyAssist` (setting); `orientation`; city effects `cityShield`, `cityRechargePercent`, `cityCoinPercent` |
 | `stage_win`, `stage_fail` | stageId, timeSeconds, shieldRemaining, stars, assisted, `orientation`, `cityBonusCoins` (wins), `used_<defence or ability>` counts, plus `used_moved` (launcher moves), `used_focus` and `used_coverage` |
 | `building_built`, `building_upgraded` | buildingId, plotId, level, price, balanceAfter |
+| `defense_placed` | defenseId, pad (or `auto` when handed back to the stages) |
 | `quit_during_stage` | stageId, timeSeconds, wave, reason (`menu` or `app_hidden`), `orientation` |
 | `defense_bought`, `defense_upgraded` | defenseId, level, price, source (`coins` or `earned`) |
 | `ability_used` | stageId, abilityId, timeSeconds |
@@ -263,7 +266,7 @@ To get the data out, use **Settings → Playtest → Export play data**. `npm ru
 - **Slow Time:** tap the Slow button.
 - **Radar** (round, in a bottom corner): the whole map, wider than the screen. Threats show as soon as they appear; marks on the rim show where the next wave comes from.
 - **Arrows** at the screen edge point at threats outside the view and at the next wave's directions. The shaded area around the selected launcher is what it can hit.
-- **My city (Build mode):** tap a plot to build or upgrade; drag to move, pinch to zoom, twist with two fingers to turn. Cars, citizens and a day/night cycle (150 s) bring the city to life; battles are always in daylight.
+- **My city (Build mode):** tap a launch pad to choose which launcher starts there; tap a plot to build or upgrade; drag to move, pinch to zoom, twist with two fingers to turn. Cars, citizens and a day/night cycle (150 s) bring the city to life; battles are always in daylight.
 
 ## Add a threat or defence (data only)
 

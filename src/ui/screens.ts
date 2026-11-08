@@ -356,7 +356,11 @@ export function showCity(
     onIntroDone: () => void;
     /** The selected plot's panel, or null when nothing is selected. */
     panel: { empty: boolean; cards: CityCard[] } | null;
+    /** The selected launch pad's panel: which defence starts there. */
+    padPanel?: { padId: string; cards: PadCard[] } | null;
     onBuy: (buildingId: string) => void;
+    onPlace?: (defenseId: string) => void;
+    onAuto?: (defenseId: string) => void;
     onClosePanel: () => void;
     onBack: () => void;
     onRecenter: () => void;
@@ -390,6 +394,20 @@ export function showCity(
         c.kind !== 'max' && !c.affordable && h('p', { class: 'note' }, t('workshop.need_more', { coins: c.missing })),
       );
     };
+    const padCard = (c: PadCard) =>
+      h('div', { class: 'workshop-card city-card' },
+        h('div', { class: 'card-top' },
+          h('span', { class: 'swatch big', style: { background: c.color } }),
+          h('span', { class: 'card-name' }, t(c.nameKey)),
+        ),
+        c.here
+          ? h('p', { class: 'effect' }, t(c.chosen ? 'city.pad_here_chosen' : 'city.pad_here_auto'))
+          : h('p', { class: 'effect' }, t('city.pad_elsewhere', { dir: t(`dir.${c.currentPad}`) })),
+        c.here && c.chosen
+          ? h('button', { class: 'btn', onclick: () => opts.onAuto?.(c.defenseId) }, t('city.pad_auto'))
+          : h('button', { class: 'btn primary', onclick: () => opts.onPlace?.(c.defenseId) }, t(c.here ? 'city.pad_keep' : 'city.pad_place')),
+      );
+    const pp = opts.padPanel;
     return h('div', { class: 'screen city-view' },
       h('div', { class: 'city-bar' },
         h('button', { class: 'btn small', onclick: opts.onBack }, t('select.back')),
@@ -402,6 +420,15 @@ export function showCity(
             h('p', {}, t('city.intro')),
             h('button', { class: 'btn primary', onclick: opts.onIntroDone }, t('hint.dismiss')),
           )
+        : pp
+          ? h('div', { class: 'panel city-panel' },
+              h('div', { class: 'city-panel-head' },
+                h('h3', {}, t('city.pad_title', { dir: t(`dir.${pp.padId}`) })),
+                h('button', { class: 'btn small', 'aria-label': t('city.close'), onclick: opts.onClosePanel }, '✕'),
+              ),
+              h('p', { class: 'note' }, t('city.pad_help')),
+              pp.cards.length ? h('div', { class: 'city-cards' }, ...pp.cards.map(padCard)) : h('p', { class: 'note' }, t('city.pad_none')),
+            )
         : p
           ? h('div', { class: 'panel city-panel' },
               h('div', { class: 'city-panel-head' },
@@ -415,6 +442,19 @@ export function showCity(
           : h('p', { class: 'city-help' }, t('city.help')),
     );
   });
+}
+
+/** One owned defence in a launch pad's panel. */
+export interface PadCard {
+  defenseId: string;
+  nameKey: string;
+  color: string;
+  /** It stands on this pad now. */
+  here: boolean;
+  /** The player chose its pad (otherwise each stage picks). */
+  chosen: boolean;
+  /** Pad it stands on now. */
+  currentPad: string;
 }
 
 export interface CityCard {
