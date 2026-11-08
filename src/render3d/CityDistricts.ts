@@ -36,6 +36,14 @@ export interface Placed {
 export const DISTRICTS = { minX: -1100, maxX: 1100, minZ: -980, maxZ: 340 };
 /** The airfield lies further west, beyond the districts. */
 export const AIRFIELD = { x: -1400, z: -300, length: 560, width: 50 };
+/**
+ * Flag poles (world x, z and pole height): school, fire station, hospital, airfield, park and the
+ * town square. The flags themselves wave (CityLife); they are plain colours, never real flags.
+ */
+export const FLAG_POLES: [number, number, number][] = [
+  [-630, 135, 46], [810, -5, 40], [440, -690, 40], [-1280, -380, 34], [780, -220, 30], [-300, 60, 38],
+];
+
 /** Tallest district building: well under the threats' flight height (FLIGHT_ALT = 160). */
 export const MAX_DISTRICT_HEIGHT = 118;
 
@@ -253,8 +261,7 @@ export function buildDistricts(density: number, rand: () => number): DistrictPar
   flat(SX + 40, 135, 2, 60, WHITE, 0.9);
   for (const dz of [-30, 30]) flat(SX + 40, 135 + dz, 100, 2, WHITE, 0.9);
   for (const dx of [-50, 50]) flat(SX + 40 + dx, 135, 2, 60, WHITE, 0.9);
-  cyl(SX - 70, 0, 135, 1.2, 46, 0xd0d5dd, 6);
-  box(SX - 63, 38, 135, 14, 8, 1.2, 0x4dabf7);
+  for (const [px, pz, ph] of FLAG_POLES) cyl(px, 0, pz, 1.2, ph, 0xd0d5dd, 6);
   // Bus stop with a shelter on the school street.
   mark('bus_stop', SX + 140, SOUTH_ST + 22, 16);
   mark('school_bus', SX - 20, SOUTH_ST - 22, 26);

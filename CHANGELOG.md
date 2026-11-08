@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.17.0 (milestone 17: visual quality targets) — 2026-11-08
+- **A diorama island** (`src/render3d/Terrain.ts`): the city sits on an island with a wavy coastline, a sandy beach and a two-tone earth cliff dropping to a turquoise sea with shallows. All of it is one ground mesh, no more draw calls than the old flat field.
+- **Varied land:**
+  - Five grass tones in patches.
+  - Farmland with darker crop rows.
+  - A lake with a sandy edge, and a river to the sea.
+  - Dirt paths from the district streets.
+  - Soft hills.
+  - Trees and farm houses only stand on open land: never in water or on hill tops.
+- **Consistent scale:** farm houses now match the town's houses (they were bigger before), with coloured roofs.
+- **Soft shadows under buildings** (baked ambient occlusion: darker patches round downtown blocks, district buildings and farm houses). The sun is warmer against a cooler sky, and on High the sun shadows are soft.
+- **Miniature look:** a soft vignette (lighter in battle). On High, outside battles, a gentle blur at the top and bottom edges (tilt-shift).
+- **Constant small motion:**
+  - Birds circle high over the city (Medium/High). They are hidden in battle so nothing is mistaken for a threat.
+  - Plain coloured flags wave on six poles (Medium/High).
+  - A foam ring breathes along the coast (Medium/High).
+  - Street lamps shimmer at night.
+  - Long-range launchers have a turning radar dish, and a ready shield generator glows softly.
+- **Building animations:** a construction fence goes up round the plot, the building pops up, and sparkles burst (also when a launcher is placed on a pad).
+- Budgets still hold (static: Low 40 calls / 14.4k triangles, Medium 48 / 23.5k, High 50 / 26.3k). New tests: island size, open land, extras by quality, birds and flags, the construction fence.
+
 ## 0.16.0 (milestone 16: a living, ready-made city) — 2026-11-08
 - **Districts round the ring road** (`src/render3d/CityDistricts.ts`), all original, with no real brands or places:
   - **South:** streets of houses and the school, with its playground, sports field, pennant, bus stop and a parked school bus.

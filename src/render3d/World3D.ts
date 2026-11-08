@@ -12,8 +12,8 @@
 
 import {
   AmbientLight, BoxGeometry, BufferGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry, DirectionalLight, DoubleSide,
-  Fog, Group, HemisphereLight, LOD, Mesh, MeshBasicMaterial, MeshLambertMaterial, Object3D, PCFShadowMap, PerspectiveCamera,
-  PlaneGeometry, Quaternion, Raycaster, RepeatWrapping, Scene, SphereGeometry, SRGBColorSpace, Vector2, Vector3, WebGLRenderer,
+  Fog, Group, HemisphereLight, LOD, Mesh, MeshBasicMaterial, MeshLambertMaterial, Object3D, PCFSoftShadowMap, PerspectiveCamera,
+  CircleGeometry, Float32BufferAttribute, PlaneGeometry, Quaternion, Raycaster, RepeatWrapping, Scene, SphereGeometry, SRGBColorSpace, Vector2, Vector3, WebGLRenderer,
   type Material,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -23,8 +23,9 @@ import { CityCameraState, CityControls, wrapAngle } from './CityCamera';
 import { BattleControls } from './BattleControls';
 import { CityView3D } from './CityView3D';
 import { CityLife, nightAmount, ROADS } from './CityLife';
-import { AIRFIELD, buildDistricts, clockTower, DISTRICTS } from './CityDistricts';
+import { AIRFIELD, buildDistricts, clockTower, DISTRICTS, FLAG_POLES } from './CityDistricts';
 import { paint, seeded, shade, wallBlock } from './geometry';
+import { buildTerrain, ISLAND, islandRadius, onOpenLand } from './Terrain';
 
 const FOV = 35;
 /** How steeply the defence camera looks down (radians from horizontal). */
@@ -50,7 +51,8 @@ const UP = new Vector3(0, 1, 0);
 
 /** One lighting set-up, used by the real lights and when baking light into static scenery. */
 const LIGHT = {
-  sky: 0xeaf6ff, ground: 0x6a9a5a, hemi: 1.6, ambient: 0.35, sun: 0xfff2d8, sunIntensity: 1.9,
+  // Warm sun, cool sky fill: the miniature "warm light, cool shadows" look.
+  sky: 0xe6f0ff, ground: 0x6a9a5a, hemi: 1.55, ambient: 0.33, sun: 0xffe7c2, sunIntensity: 2.0,
   sunDir: new Vector3(-900, 1400, 900),
 };
 
@@ -71,10 +73,14 @@ export const QUALITY_PRESETS: Record<Quality, {
   cars: number;
   buses: number;
   people: number;
+  /** Birds over the city outside battles, waving flags and the coastline ripple ring. */
+  birds: number;
+  flags: boolean;
+  ripples: boolean;
 }> = {
-  low: { density: 0.5, bushes: false, clouds: 3, lodDistance: 1700, shadows: false, cars: 6, buses: 1, people: 12 },
-  medium: { density: 1, bushes: true, clouds: 7, lodDistance: 2600, shadows: false, cars: 10, buses: 2, people: 24 },
-  high: { density: 1.35, bushes: true, clouds: 9, lodDistance: 3800, shadows: true, cars: 14, buses: 3, people: 36 },
+  low: { density: 0.5, bushes: false, clouds: 3, lodDistance: 1700, shadows: false, cars: 6, buses: 1, people: 12, birds: 0, flags: false, ripples: false },
+  medium: { density: 1, bushes: true, clouds: 7, lodDistance: 2600, shadows: false, cars: 10, buses: 2, people: 24, birds: 8, flags: true, ripples: true },
+  high: { density: 1.35, bushes: true, clouds: 9, lodDistance: 3800, shadows: true, cars: 14, buses: 3, people: 36, birds: 12, flags: true, ripples: true },
 };
 
 /** Night look: sky colour and the tint multiplied into unlit (baked) scenery at full night. */
@@ -305,10 +311,13 @@ export class World3D {
     this.blend = mode === 'stage' || mode === this.mode ? null : { t: 0, pos: this.camera.position.clone(), quat: this.camera.quaternion.clone() };
     this.mode = mode;
     this.time = 0;
+    // Lets the page style follow the view (styles.css: lighter vignette and no edge blur in battle).
+    if (typeof document !== 'undefined') document.documentElement.dataset.view = mode;
     this.shakeLeft = 0;
     this.controls?.setEnabled(mode === 'city');
     this.cityView?.setBuildMode(mode === 'city');
     this.cityView?.setDefensesVisible(mode !== 'stage');
+    this.life?.setBirdsVisible(mode !== 'stage');
     if (mode === 'stage') {
       this.applyNight(0);
       this.resetBattleView(true);
@@ -408,7 +417,7 @@ export class World3D {
     r.autoClear = false;
     r.outputColorSpace = SRGBColorSpace;
     r.setClearColor(this.skyColor());
-    r.shadowMap.type = PCFShadowMap;
+    r.shadowMap.type = PCFSoftShadowMap; // soft sun shadows (High only)
     this.renderer = r;
     this.applyShadowSetting();
     this.controls = new CityControls(game.canvas, this.city, this.camera, (ground) => {
@@ -457,6 +466,16 @@ export class World3D {
     const night = this.mode === 'stage' ? 0 : this.nightOverride ?? nightAmount(this.clock);
     if (Math.abs(night - this.night) > 0.002 || (night === 0 && this.night !== 0)) this.applyNight(night);
     this.life?.update(dt, this.night);
+    // Water ripples: the foam ring round the coast breathes in and out.
+    if (this.ripples) {
+      const k = Math.sin(this.time * 0.9);
+      this.ripples.scale.set(1 + k * 0.012, 1, 1 + k * 0.012);
+      (this.ripples.material as MeshBasicMaterial).opacity = 0.35 + 0.2 * Math.sin(this.time * 1.3);
+    }
+    // Street lamps shimmer a little at night.
+    if (this.lampMat && this.night > 0.3) {
+      this.lampMat.color.setHex(0xffe08a).multiplyScalar(0.9 + 0.1 * Math.sin(this.time * 13) * Math.sin(this.time * 7.3));
+    }
     for (const [i, c] of this.clouds.entries()) {
       c.position.x += dt * (12 + i * 3);
       if (c.position.x > 2600) c.position.x = -2600;
@@ -591,9 +610,36 @@ export class World3D {
     this.buildCity();
     this.buildClouds();
     const q = QUALITY_PRESETS[this.quality];
-    this.life = new CityLife(q.cars, q.people, this.def.baseRadius + 28, CITY_CENTER_Z, seeded(21), q.buses);
+    this.life = new CityLife(q.cars, q.people, this.def.baseRadius + 28, CITY_CENTER_Z, seeded(21), q.buses, {
+      birds: q.birds, flagPoles: q.flags ? FLAG_POLES : [],
+    });
+    this.life.setBirdsVisible(this.mode !== 'stage');
+    this.ripples = q.ripples ? this.buildRipples() : null;
     this.scenery.add(this.life.group);
     this.applyNight(this.night, true);
+  }
+
+  /** Foam ring along the coast (one transparent mesh; Medium and High). */
+  private ripples: Mesh | null = null;
+
+  private buildRipples(): Mesh {
+    const ring = (cx: number, cz: number, r: (a: number) => number, width: number, y: number): number[] => {
+      const pos: number[] = [];
+      const n = 96;
+      for (let i = 0; i < n; i++) {
+        const a0 = (i / n) * Math.PI * 2, a1 = ((i + 1) / n) * Math.PI * 2;
+        const p = (a: number, rr: number) => [cx + Math.cos(a) * rr - ISLAND.x, y, cz + Math.sin(a) * rr - ISLAND.z];
+        pos.push(...p(a0, r(a0)), ...p(a1, r(a1)), ...p(a0, r(a0) + width), ...p(a0, r(a0) + width), ...p(a1, r(a1)), ...p(a1, r(a1) + width));
+      }
+      return pos;
+    };
+    const g = new BufferGeometry();
+    g.setAttribute('position', new Float32BufferAttribute(ring(ISLAND.x, ISLAND.z, (a) => islandRadius(a) + 30, 24, ISLAND.seaY + 1), 3));
+    const m = new Mesh(g, this.tintable(new MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.4, depthWrite: false })));
+    // Positioned at the island centre so scaling breathes the ring outward evenly.
+    m.position.set(ISLAND.x, 0, ISLAND.z);
+    this.scenery.add(m);
+    return m;
   }
 
   /** Lit (real lights + shadows, High) or baked (unlit, cheaper) material for vertex-coloured meshes. */
@@ -619,8 +665,9 @@ export class World3D {
 
   private buildGround(): void {
     const { frontZ, sideX, width } = ROADS;
+    // The island (sea, cliff, beach, grass tones, farmland, lake, river, paths, hills): one mesh.
+    this.scenery.add(this.sceneryMesh(mergeGeometries(buildTerrain(QUALITY_PRESETS[this.quality].density, seeded(17), inCityArea)), { cast: false }));
     this.scenery.add(
-      this.flat(14000, 12000, 0x79c766, 0, 0, -1500),
       // Front road of the loop round the city, with a centre line.
       this.flat(sideX * 2 + width, width, 0x8c93a3, 0, 0.6, frontZ),
       this.flat(sideX * 2, 3, 0xfff3c4, 0, 0.8, frontZ),
@@ -642,28 +689,12 @@ export class World3D {
   private buildCountryside(): void {
     const q = QUALITY_PRESETS[this.quality];
     const rand = seeded(7);
-    const shared: BufferGeometry[] = [];
     const place = (out: BufferGeometry[], geo: BufferGeometry, color: number, x: number, y: number, z: number, sx = 1, sy = 1, sz = 1, ry = 0) => {
       geo.scale(sx, sy, sz);
       if (ry) geo.rotateY(ry);
       geo.translate(x, y, z);
       out.push(paint(geo, color));
     };
-    // Far hills.
-    for (let i = 0; i < 14; i++) {
-      const x = -6400 + i * 1000 + rand() * 300;
-      place(shared, new SphereGeometry(1, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), i % 2 ? 0x8fd47a : 0x7cc46a, x, 0, -5200 - rand() * 900, 700 + rand() * 500, 300 + rand() * 400, 500);
-    }
-    // Field patches.
-    const fieldColors = [0xb9e07a, 0x9ad36c, 0xe8d77a, 0x86c95f];
-    for (let i = 0; i < 26; i++) {
-      const x = (rand() - 0.5) * 5200;
-      const z = 900 - rand() * 3400;
-      if (inCityArea(x, z, 150)) continue;
-      place(shared, new BoxGeometry(1, 1, 1), fieldColors[i % fieldColors.length], x, 0.4, z, 260 + rand() * 260, 1, 160 + rand() * 180, rand() * 0.4 - 0.2);
-    }
-    this.scenery.add(this.sceneryMesh(mergeGeometries(shared), { cast: false }));
-
     // Trees and houses, sorted into chunks with a detailed and a simple version.
     const chunks = new Map<string, { cx: number; cz: number; hi: BufferGeometry[]; lo: BufferGeometry[] }>();
     const chunkFor = (x: number, z: number) => {
@@ -673,17 +704,18 @@ export class World3D {
       if (!c) chunks.set(key, (c = { cx: (cx + 0.5) * CHUNK, cz: (cz + 0.5) * CHUNK, hi: [], lo: [] }));
       return c;
     };
-    const count = Math.round(130 * q.density);
+    const count = Math.round(170 * q.density);
     for (let i = 0; i < count; i++) {
       const x = (rand() - 0.5) * 4600;
-      const z = 900 - rand() * 3100;
-      const tree = rand() < 0.65;
+      const z = -300 + (rand() - 0.5) * 4600;
+      const tree = rand() < 0.68;
       const s = 0.7 + rand() * 0.7;
-      const w = 40 + rand() * 30;
+      // Farm houses use the same size as the town's houses (consistent scale everywhere).
+      const w = 30 + rand() * 14;
       const ry = rand() * 0.6 - 0.3;
       const green = rand() < 0.5 ? 0x4fae5a : 0x3e9a4e;
-      // Keep the city, its districts and the airfield clear.
-      if (inCityArea(x, z, 40)) continue;
+      // Only on open land (not in the sea, lake, river or on hill tops), clear of the city.
+      if (inCityArea(x, z, 40) || !onOpenLand(x, z, tree ? 0 : 30)) continue;
       const c = chunkFor(x, z);
       if (tree) {
         place(c.hi, new CylinderGeometry(4, 5, 18, 6), 0x8a5a3c, x, 9 * s, z, s, s, s);
@@ -691,13 +723,14 @@ export class World3D {
         place(c.lo, new ConeGeometry(20, 60, 4), green, x, 30 * s, z, s, s, s);
       } else {
         const colors = [0xffd6a0, 0xffb8a8, 0xbfe0ff, 0xfff0b0];
-        place(c.hi, new BoxGeometry(w, 30, 36), colors[i % colors.length], x, 15, z, 1, 1, 1, ry);
-        const roof = new ConeGeometry(w * 0.78, 24, 4);
-        roof.rotateY(Math.PI / 4);
-        place(c.hi, roof, 0xe0645a, x, 42, z, 1, 1, 36 / w, ry);
-        // Simple version: same walls, a lower-detail roof (still a roof, so it reads as a house).
-        place(c.lo, new BoxGeometry(w, 30, 36), colors[i % colors.length], x, 15, z, 1, 1, 1, ry);
-        place(c.lo, new ConeGeometry(w * 0.78, 24, 4).rotateY(Math.PI / 4), 0xe0645a, x, 42, z, 1, 1, 36 / w, ry);
+        const roofColor = [0xe0645a, 0x5f7fa8, 0x9a6a4a][i % 3];
+        place(c.hi, new BoxGeometry(w, 24, 30), colors[i % colors.length], x, 12, z, 1, 1, 1, ry);
+        place(c.hi, new ConeGeometry(Math.SQRT1_2, 1, 4).rotateY(Math.PI / 4), roofColor, x, 24 + 9, z, w + 6, 18, 36, ry);
+        // Soft shadow on the grass round the house (baked ambient occlusion).
+        place(c.hi, new CircleGeometry(1, 10).rotateX(-Math.PI / 2), 0x5f9f50, x, 0.5, z, w * 0.8, 1, 26);
+        // Simple version: walls and roof only.
+        place(c.lo, new BoxGeometry(w, 24, 30), colors[i % colors.length], x, 12, z, 1, 1, 1, ry);
+        place(c.lo, new ConeGeometry(Math.SQRT1_2, 1, 4).rotateY(Math.PI / 4), roofColor, x, 24 + 9, z, w + 6, 18, 36, ry);
       }
     }
     // Low bushes along the near side of the road.
@@ -705,6 +738,7 @@ export class World3D {
       for (let i = 0; i < 40; i++) {
         const x = -2200 + i * 115 + rand() * 40;
         const z = DISTRICTS.maxZ + 30 + rand() * 40;
+        if (!onOpenLand(x, z)) continue;
         const c = chunkFor(x, z);
         place(c.hi, new SphereGeometry(14, 8, 6), 0x5bb860, x, 8, z, 1, 0.7, 1);
       }
@@ -723,6 +757,8 @@ export class World3D {
   private buildCity(): void {
     const walls: BufferGeometry[] = [];
     const roofs: BufferGeometry[] = [];
+    /** Soft dark patches under buildings: cheap baked ambient occlusion, part of the ground mesh. */
+    const shadows: BufferGeometry[] = [];
     const rand = seeded(3);
     const colors = [0xffc36b, 0xff9f8a, 0x9fd6ff, 0xc3a6ff, 0xffe08a, 0x8fe3c5, 0xffb3d9];
     const R = DOWNTOWN_RADIUS;
@@ -741,6 +777,7 @@ export class World3D {
         const h = Math.min(FLIGHT_ALT - 25, 34 + rand() * 30 + mid * 70);
         const zz = CITY_CENTER_Z + zc;
         const color = colors[n++ % colors.length];
+        shadows.push(paint(new CircleGeometry(1, 10).rotateX(-Math.PI / 2).scale(w * 0.75, 1, d * 0.75).translate(x + w / 2, 1.05, zz), 0xb9b2a1));
         walls.push(wallBlock(x + w / 2, zz, w, d, h, color));
         const roof = new BoxGeometry(w + 6, 8, d + 6);
         roof.translate(x + w / 2, h + 4, zz);
@@ -758,7 +795,11 @@ export class World3D {
     const districts = buildDistricts(QUALITY_PRESETS[this.quality].density, seeded(5));
     walls.push(...tower.walls, ...districts.walls);
     roofs.push(...tower.roofs, ...districts.roofs);
-    this.scenery.add(this.sceneryMesh(mergeGeometries(districts.ground), { cast: false }));
+    for (const pl of districts.placed) {
+      if (pl.kind === 'airfield' || pl.kind === 'park' || pl.kind === 'playground' || pl.kind === 'helipad') continue;
+      shadows.push(paint(new CircleGeometry(pl.r * 0.95, 12).rotateX(-Math.PI / 2).translate(pl.x, 0.5, pl.z), 0x5f9f50));
+    }
+    this.scenery.add(this.sceneryMesh(mergeGeometries([...shadows, ...districts.ground]), { cast: false }));
     // Walls always use real lights: at night the lights dim and the windows glow (emissive map).
     this.wallMat = new MeshLambertMaterial({ vertexColors: true, map: this.windows, emissiveMap: this.nightWindows, emissive: 0x000000 });
     const wallMesh = new Mesh(mergeGeometries(walls), this.wallMat);

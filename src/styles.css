@@ -30,6 +30,19 @@ html[lang='ar'] body { font-family: 'Noto Sans Arabic', 'Noto Sans', system-ui, 
 #game, #ui { position: fixed; inset: 0; }
 /* The game world never mirrors; Phaser centres the canvas with left margins. */
 #game { direction: ltr; }
+/* Miniature look: a soft vignette (lighter in battle, so the edges stay readable)... */
+#game::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(ellipse at 50% 55%, transparent 58%, rgba(16, 28, 48, 0.24) 100%);
+}
+html[data-view='stage'] #game::after { background: radial-gradient(ellipse at 50% 55%, transparent 72%, rgba(16, 28, 48, 0.12) 100%); }
+/* ...and on High, outside battles, a gentle blur at the top and bottom edges (tilt-shift). */
+html[data-quality='high']:not([data-view='stage']) #game::before {
+  content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 1;
+  -webkit-backdrop-filter: blur(2.5px); backdrop-filter: blur(2.5px);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, transparent 24%, transparent 74%, #000 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, transparent 24%, transparent 74%, #000 100%);
+}
 #ui { pointer-events: none; }
 .layer { position: absolute; inset: 0; }
 .layer > * { pointer-events: auto; }

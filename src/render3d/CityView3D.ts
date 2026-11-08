@@ -34,13 +34,38 @@ const GREY = new MeshLambertMaterial({ color: 0x8c93a3 });
 const DARK_BLUE = new MeshLambertMaterial({ color: 0x2f4b7c });
 const ROOF = new MeshLambertMaterial({ color: 0xe0645a });
 const STEEL = new MeshLambertMaterial({ color: 0x6f7a90 });
+const FENCE = new MeshLambertMaterial({ color: 0xff922b });
+/**
+ * Construction fence shown round a plot while its building goes up (shared by every plot). Built on
+ * first use: the modules that provide ModelBuilder import this one, so it cannot run at load time.
+ */
+let fenceGeo: BufferGeometry | null = null;
+function fenceGeometry(): BufferGeometry {
+  if (fenceGeo) return fenceGeo;
+  const b = new ModelBuilder();
+  const half = PLOT_SIZE / 2 - 4;
+  const g = new Group();
+  for (let k = -3; k <= 3; k++) {
+    const t = (k / 3) * half;
+    for (const [x, z] of [[t, -half], [t, half], [-half, t], [half, t]]) b.add(GEO.cyl, FENCE, x, 7, z, 1.6, 14, 1.6);
+  }
+  for (const y of [5, 11]) {
+    for (const s of [-1, 1]) {
+      b.add(GEO.box, FENCE, 0, y, s * half, half * 2, 1.6, 1);
+      b.add(GEO.box, FENCE, s * half, y, 0, 1, 1.6, half * 2);
+    }
+  }
+  b.build(g);
+  fenceGeo = (g.children[0] as Mesh).geometry;
+  return fenceGeo;
+}
 
 export class CityView3D {
   readonly group = new Group();
   private readonly markers = new Map<string, Group>();
   private readonly models = new Map<string, { key: string; root: Group }>();
   private readonly selection: Mesh;
-  private readonly pops: { root: Group; t: number }[] = [];
+  private readonly pops: { root: Group; t: number; fence?: Mesh }[] = [];
   private buildMode = false;
   private selected: string | null = null;
   private time = 0;
@@ -198,7 +223,11 @@ export class CityView3D {
       // Only animate changes after start-up (a first sync just shows the saved city).
       if (have !== undefined || this.time > 0) {
         root.scale.set(1, 0.01, 1);
-        this.pops.push({ root, t: 0 });
+        // Construction: a fence goes up round the plot while the building rises, then comes down.
+        const fence = new Mesh(fenceGeometry(), FENCE);
+        fence.position.set(p.x, 2, p.z);
+        this.group.add(fence);
+        this.pops.push({ root, t: 0, fence });
       }
     }
     this.refreshMarkers();
@@ -208,12 +237,17 @@ export class CityView3D {
     this.time += dt;
     for (let i = this.pops.length - 1; i >= 0; i--) {
       const p = this.pops[i];
-      p.t = Math.min(1, p.t + dt / POP_SECONDS);
+      // With a fence the building waits a moment (construction), then pops up; t runs to 1.6.
+      const span = p.fence ? 1.6 : 1;
+      p.t = Math.min(span, p.t + dt / POP_SECONDS);
+      const g = Math.max(0, Math.min(1, p.fence ? p.t - 0.3 : p.t));
       // Ease out with a small overshoot: buildings "pop" up.
-      const k = 1 + 2.2 * Math.pow(p.t - 1, 3) + 1.2 * Math.pow(p.t - 1, 2);
-      p.root.scale.set(1, Math.max(0.01, k), 1);
-      if (p.t >= 1) {
+      const k = 1 + 2.2 * Math.pow(g - 1, 3) + 1.2 * Math.pow(g - 1, 2);
+      p.root.scale.set(1, Math.max(0.01, g === 0 ? 0.01 : k), 1);
+      if (p.fence) p.fence.scale.y = p.t < 1.3 ? Math.min(1, p.t * 4) : Math.max(0.01, (span - p.t) / 0.3);
+      if (p.t >= span) {
         p.root.scale.set(1, 1, 1);
+        p.fence?.removeFromParent();
         this.pops.splice(i, 1);
       }
     }

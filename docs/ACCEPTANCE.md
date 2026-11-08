@@ -1,4 +1,4 @@
-# Acceptance Status (0.16.0)
+# Acceptance Status (0.17.0)
 
 This checks the prototype against `build-prompt.md`, section 11 (acceptance criteria) and the updated section 3 (scope), on 2026-11-08.
 
@@ -36,6 +36,21 @@ This checks the prototype against `build-prompt.md`, section 11 (acceptance crit
 | Original placeholder art only | **Met** | All models, icon and UI are original shapes drawn in code; no assets from other games. |
 | Service interfaces and stubs (ads, purchases, cloud save, save, analytics, localisation) | **Met** | `src/services`. |
 | Engine | Changed by agreement | Phaser 3 + three.js + Capacitor instead of Unity (chosen 2026-11-07, 3D added 2026-11-08). |
+
+## Visual quality targets (section 9)
+
+| # | Target | Status |
+| --- | --- | --- |
+| 1 | Varied terrain, diorama island edge | **Met** (0.17.0): grass tones, farmland rows, lake, river, paths, hills, beach, cliff and sea |
+| 2 | Plots: build marker and preview; locked plots look different | **Partly**: "+" markers and a selection ring; no locked plots exist yet, no 3D preview (#31) |
+| 3 | Distinct buildings, streets and sidewalks, central landmark, 5+ variants | **Met** (0.16.0) |
+| 4 | Warm sun, soft shadows, AO, grading, tilt-shift feel | **Met** with cheap stand-ins: warm light, soft shadows on High, baked AO patches, vignette, edge blur on High (#31) |
+| 5 | Shield as a thin edge, no dome hiding the city | **Met** (0.14.0) |
+| 6 | Consistent scale | **Met** (0.17.0): farm houses match the town's houses |
+| 7 | Defences on clear pads, animated, range and arc shown when selected | **Met**: pads, aiming barrels, turning radar dish, glowing shield generator, range and sector |
+| 8 | Safe-area HUD on every phone shape | **Met** (emulator check in milestone 18) |
+| 9 | Constant small motion, upgrade animations | **Met**: traffic, buses, pedestrians, birds, flags, lamps, coast ripples; construction fence, pop-up and sparkles (birds, flags and ripples off on Low) |
+| 10 | One consistent toy-like original style | **Met** (review by the 2D/3D artist still advised) |
 
 ## Deliverables (section 12)
 

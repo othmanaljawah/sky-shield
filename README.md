@@ -141,7 +141,7 @@ src/
   render3d/    three.js 3D world: city, countryside, dome (World3D), moving models (StageView3D),
                city-builder camera (CityCamera), Build mode plots and buildings (CityView3D),
                traffic, buses, citizens and day/night (CityLife), the districts round the ring road
-               (CityDistricts) and performance budgets (budgets.ts)
+               (CityDistricts), the island terrain (Terrain) and performance budgets (budgets.ts)
   ui/          DOM overlay: menus, HUD, results (handles right-to-left Arabic)
   app/         AppContext wiring
 tests/         Vitest unit tests

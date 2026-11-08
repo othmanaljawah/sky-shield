@@ -16,6 +16,8 @@ export function applySettings(ctx: AppContext): void {
   root.dataset.colorBlind = String(s.colorBlind);
   // Bigger HUD buttons in easy-assist mode (larger tap targets).
   root.dataset.assist = String(s.assist);
+  // The tilt-shift edge blur (styles.css) is drawn on High only: it costs GPU time on cheap phones.
+  root.dataset.quality = s.quality;
   ctx.world3d.setQuality(s.quality);
 }
 

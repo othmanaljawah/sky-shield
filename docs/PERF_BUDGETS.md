@@ -27,9 +27,9 @@ These are defined in `src/render3d/budgets.ts`. The static-scene numbers are che
 
 | Level | Static triangles | Static draw calls | Frame draw calls (busiest) | Frame triangles (busiest) | Textures |
 | --- | --- | --- | --- | --- | --- |
-| Low | ≤ 15,000 (now 14.8k) | ≤ 40 (now 37) | ≤ 160 (measured 121 before city life) | ≤ 60,000 (measured 45k) | ≤ 3 |
-| Medium | ≤ 25,000 (now 23k) | ≤ 55 (now 45) | ≤ 170 (measured 124 before city life) | ≤ 70,000 (measured 48k) | ≤ 3 |
-| High | ≤ 30,000 (now 25.4k) | ≤ 60 (now 48) | ≤ 340 (measured 250 before city life, includes shadow pass) | ≤ 140,000 (measured 98k) | ≤ 3 |
+| Low | ≤ 15,000 (now 14.4k) | ≤ 40 (now 40) | ≤ 160 (measured 121 before city life) | ≤ 60,000 (measured 45k) | ≤ 3 |
+| Medium | ≤ 25,000 (now 23.5k) | ≤ 55 (now 48) | ≤ 170 (measured 124 before city life) | ≤ 70,000 (measured 48k) | ≤ 3 |
+| High | ≤ 30,000 (now 26.3k) | ≤ 60 (now 50) | ≤ 340 (measured 250 before city life, includes shadow pass) | ≤ 140,000 (measured 98k) | ≤ 3 |
 
 "Busiest" means the boss stage (`w1_s5`) at about 30 threats on screen.
 
@@ -48,6 +48,10 @@ The defence camera now looks down on the whole round map, so more countryside is
 ## Districts (0.16.0)
 
 The districts add about 3,000 triangles (Medium) and **no draw calls**. Their walls join the downtown wall mesh (windows that glow at night), and their roofs, signs, parked vehicles and trees join the roof mesh. Streets, sidewalks and lawns are one ground mesh. Static draw calls actually fell by 2 because the countryside no longer fills the district area. Buses add 2 draw calls (instanced). Low stays inside 15,000 static triangles by drawing district trees as single cones. In the browser on Medium, the busiest stage-4 frame drew 71 calls and 29k triangles. The static numbers in the table above are without the Build mode plots; with them, add 2 calls and about 200 triangles.
+
+## Island and motion (0.17.0)
+
+The island replaces the old flat field in the same single ground mesh. On Medium and High three small extras add a draw call each: birds and flags (instanced) and the coast ripple ring. Low leaves them out and spends its last draw call on the countryside chunks, which now cover the whole island. The tilt-shift edge blur (`backdrop-filter`) is drawn on High only and never in battle; the vignette is a plain CSS gradient. In the browser on Medium, the city view drew 74 calls and 23k triangles. Each long-range launcher's radar dish adds 3 draw calls in battle.
 
 ## Measured frame rate
 

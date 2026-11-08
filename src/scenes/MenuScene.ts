@@ -7,6 +7,8 @@ import { showCity, showMenu, showStageSelect, showWorkshop, type CityCard, type 
 import { syncCityDefenses } from '../app/cityDefenses';
 import { cityDefenseLayout } from '../core/loadout';
 import { colorOf } from './art';
+import { Vector3 } from 'three';
+import { CITY_CENTER_Z } from '../render3d/World3D';
 
 type MenuScreen = 'menu' | 'select' | 'workshop';
 
@@ -15,6 +17,8 @@ const CITY_INTRO = 'city_intro';
 
 export class MenuScene extends Phaser.Scene {
   private startOn: MenuScreen = 'menu';
+  /** Sparkles when something is built, upgraded or placed in the city. */
+  private sparks!: Phaser.GameObjects.Particles.ParticleEmitter;
 
   constructor(private readonly ctx: AppContext) {
     super('Menu');
@@ -29,6 +33,10 @@ export class MenuScene extends Phaser.Scene {
     this.ctx.syncOrientation();
     this.ctx.world3d.setMode('menu');
     this.ctx.world3d.addTo(this);
+    this.sparks = this.add.particles(0, 0, 'spark', {
+      speed: { min: 50, max: 220 }, lifespan: { min: 400, max: 900 }, scale: { start: 1, end: 0 },
+      tint: [0xffd34d, 0xffffff, 0x6be3ff, 0xff6b9a], gravityY: 160, emitting: false, maxParticles: 120,
+    }).setDepth(10);
     this.ctx.ui.clearHud();
     this.ctx.services.audio.setMusic('menu');
     syncCityDefenses(this.ctx);
@@ -100,6 +108,8 @@ export class MenuScene extends Phaser.Scene {
       services.analytics.log('defense_placed', { defenseId, pad: padId ?? 'auto' });
       void profile.persist();
       syncCityDefenses(this.ctx);
+      const pad = content.world.pads.find((q) => q.padId === padId);
+      if (pad) this.sparkle(pad.x, 30, CITY_CENTER_Z + pad.y);
       render();
     };
     const cards = (plotId: string): CityCard[] =>
@@ -122,6 +132,8 @@ export class MenuScene extends Phaser.Scene {
       });
       void profile.persist();
       world3d.cityView?.sync(profile.buildings);
+      const plot = content.city.plots.find((q) => q.plotId === selected);
+      if (plot) this.sparkle(plot.x, 50, plot.z);
       render();
     };
     const render = () =>
@@ -154,6 +166,13 @@ export class MenuScene extends Phaser.Scene {
       else select(hit?.id ?? null);
     };
     render();
+  }
+
+  /** A burst of sparkles over a point of the city (world coordinates). */
+  private sparkle(x: number, y: number, z: number): void {
+    const p = this.ctx.world3d.project(new Vector3(x, y, z));
+    if (p) this.sparks.explode(28, p.x, p.y);
+    this.ctx.services.audio.play('sparkle');
   }
 
   private showSelect(): void {

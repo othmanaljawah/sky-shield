@@ -68,6 +68,14 @@ export const ROADS = {
 
 const CAR_COLORS = [0xff6b6b, 0x4dabf7, 0xffd43b, 0x69db7c, 0xb197fc, 0xffa94d, 0xf783ac, 0x63e6be];
 const BUS_COLORS = [0xffc53d, 0x4dabf7, 0x51cf66];
+const FLAG_COLORS = [0x4dabf7, 0xffc53d, 0x51cf66, 0xff6b6b, 0xb197fc, 0xff922b];
+
+/** Optional extras by quality: birds over the city (outside battles) and waving flags. */
+export interface LifeExtras {
+  birds: number;
+  /** Pole tops for flags (x, z, pole height); empty for none. */
+  flagPoles: [number, number, number][];
+}
 const SHIRT_COLORS = [0xff8787, 0x74c0fc, 0xffe066, 0x8ce99a, 0xd0bfff, 0xffc078, 0xfaa2c1, 0x96f2d7, 0xffffff];
 
 interface Mover {
@@ -88,6 +96,12 @@ export class CityLife {
   private readonly buses: Mover[] = [];
   /** Bus body (coloured per bus) and details (windows and wheels); absent when there are no buses. */
   private readonly busParts: InstancedMesh[] = [];
+  /** Birds circling high over the city (hidden in battles, so nothing is mistaken for a threat). */
+  private readonly birds: { r: number; h: number; a: number; speed: number; phase: number }[] = [];
+  private birdMesh: InstancedMesh | null = null;
+  private flagMesh: InstancedMesh | null = null;
+  private flagPoles: [number, number, number][] = [];
+  private time = 0;
   private readonly carParts: InstancedMesh[] = [];
   private readonly lights: InstancedMesh;
   private readonly bodies: InstancedMesh;
@@ -99,7 +113,10 @@ export class CityLife {
   private readonly pos = new Vector3();
   private readonly scale = new Vector3(1, 1, 1);
 
-  constructor(carCount: number, peopleCount: number, walkRadius: number, centerZ: number, rand: () => number, busCount = 0) {
+  constructor(
+    carCount: number, peopleCount: number, walkRadius: number, private readonly centerZ: number, rand: () => number, busCount = 0,
+    extras: LifeExtras = { birds: 0, flagPoles: [] },
+  ) {
     const { frontZ, sideX, backZ } = ROADS;
     const road = new LoopPath([[-sideX, frontZ], [sideX, frontZ], [sideX, backZ], [-sideX, backZ]]);
     for (let i = 0; i < carCount; i++) {
@@ -156,7 +173,22 @@ export class CityLife {
       this.busParts.push(busBody, busDetail);
     }
 
-    for (const mesh of [...this.carParts, ...this.busParts, this.bodies, this.heads]) {
+    // Birds: a simple V of two thin wings, flapping as they circle.
+    for (let i = 0; i < extras.birds; i++) {
+      this.birds.push({ r: 450 + rand() * 600, h: 230 + rand() * 80, a: rand() * Math.PI * 2, speed: (0.12 + rand() * 0.08) * (i % 2 ? 1 : -1), phase: rand() * 6 });
+    }
+    if (extras.birds > 0) {
+      const wing = (side: number) => new BoxGeometry(14, 1.2, 4).translate(7, 0, 0).rotateZ(side * 0.35).scale(side, 1, 1);
+      this.birdMesh = new InstancedMesh(mergeGeometries([wing(1), wing(-1)]), new MeshLambertMaterial({ color: 0x3c4660 }), extras.birds);
+    }
+    // Flags: a plain coloured cloth on each pole, waving in the wind.
+    this.flagPoles = extras.flagPoles;
+    if (this.flagPoles.length) {
+      this.flagMesh = new InstancedMesh(new BoxGeometry(16, 10, 0.8).translate(8, 0, 0), new MeshLambertMaterial({ color: 0xffffff }), this.flagPoles.length);
+      this.flagPoles.forEach((_, i) => this.flagMesh!.setColorAt(i, new Color(FLAG_COLORS[i % FLAG_COLORS.length])));
+    }
+
+    for (const mesh of [...this.carParts, ...this.busParts, this.bodies, this.heads, ...this.extraMeshes]) {
       mesh.instanceMatrix.setUsage(DynamicDrawUsage);
       mesh.frustumCulled = false; // instances move around; the bounding sphere of the template would cull wrongly
       mesh.castShadow = true;
@@ -167,8 +199,36 @@ export class CityLife {
     this.update(0, 0);
   }
 
+  private get extraMeshes(): InstancedMesh[] {
+    return [this.birdMesh, this.flagMesh].filter((m): m is InstancedMesh => m !== null);
+  }
+
+  /** Birds stay out of battles: nothing in the sky should look like a threat. */
+  setBirdsVisible(on: boolean): void {
+    if (this.birdMesh) this.birdMesh.visible = on;
+  }
+
   /** Moves everyone; `night` (0..1) turns headlights on. */
   update(dt: number, night: number): void {
+    this.time += dt;
+    this.birds.forEach((b, i) => {
+      b.a += b.speed * dt;
+      this.pos.set(Math.cos(b.a) * b.r, b.h + Math.sin(this.time * 0.7 + b.phase) * 8, this.centerZ + Math.sin(b.a) * b.r);
+      // Facing along the circle; wings flap by squashing the V.
+      this.q.setFromAxisAngle(this.up, -b.a + (b.speed > 0 ? 0 : Math.PI));
+      this.scale.set(1, 0.4 + Math.abs(Math.sin(this.time * 6 + b.phase)) * 1.6, 1);
+      this.m.compose(this.pos, this.q, this.scale);
+      this.birdMesh!.setMatrixAt(i, this.m);
+    });
+    this.scale.set(1, 1, 1);
+    this.flagPoles.forEach(([x, z, h], i) => {
+      this.pos.set(x, h - 6, z);
+      this.q.setFromAxisAngle(this.up, 0.6 + Math.sin(this.time * 2.2 + i * 1.7) * 0.35);
+      this.scale.set(1 + Math.sin(this.time * 4.1 + i) * 0.06, 1, 1);
+      this.m.compose(this.pos, this.q, this.scale);
+      this.flagMesh!.setMatrixAt(i, this.m);
+    });
+    this.scale.set(1, 1, 1);
     this.cars.forEach((c, i) => {
       c.d += c.speed * dt;
       const p = c.path.at(c.d);
@@ -196,12 +256,12 @@ export class CityLife {
       this.bodies.setMatrixAt(i, this.m);
       this.heads.setMatrixAt(i, this.m);
     });
-    for (const mesh of [...this.carParts, ...this.busParts, this.bodies, this.heads]) mesh.instanceMatrix.needsUpdate = true;
+    for (const mesh of [...this.carParts, ...this.busParts, this.bodies, this.heads, ...this.extraMeshes]) mesh.instanceMatrix.needsUpdate = true;
     this.lights.visible = night > 0.25;
   }
 
   dispose(): void {
-    for (const mesh of [...this.carParts, ...this.busParts, this.bodies, this.heads]) {
+    for (const mesh of [...this.carParts, ...this.busParts, this.bodies, this.heads, ...this.extraMeshes]) {
       mesh.geometry.dispose();
       (mesh.material as MeshLambertMaterial).dispose();
       mesh.dispose();

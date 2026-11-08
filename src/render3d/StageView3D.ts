@@ -263,6 +263,11 @@ export class StageView3D {
       m.root.scale.setScalar(big ? 1.15 : 1);
       m.color.opacity = d.def.kind === 'shield' && d.cooldown > 0 ? 0.55 : 1;
       m.color.transparent = m.color.opacity < 1;
+      // Life on the launchers: radar dishes turn; a ready shield generator glows softly.
+      const dish = m.root.getObjectByName('dish');
+      if (dish) dish.rotation.y += dt * 2.4;
+      const ready = d.def.kind === 'shield' && d.cooldown <= 0 && d.activeTime <= 0;
+      m.color.emissive.copy(m.color.color).multiplyScalar(ready ? 0.18 + 0.14 * Math.sin(this.time * 4) : d.activeTime > 0 ? 0.35 : 0);
       aimTurret(m.root, d, sim);
     }
 
@@ -450,6 +455,16 @@ export function defenseModel(def: DefenseDef, color: string): { root: Group; col
     base.add(GEO.sphere, mat, 0, 38, 0, 15, 15, 15);
     base.add(GEO.sphereLow, WHITE, -5, 44, 9, 4, 4, 4);
   } else {
+    // A small radar dish on a mast at the back, turning all the time (StageView3D.update).
+    const dish = new Group();
+    dish.name = 'dish';
+    dish.position.set(-22, 30, -12);
+    const d = new ModelBuilder();
+    d.add(GEO.cyl, DARK, 0, -8, 0, 2, 16, 2);
+    d.add(GEO.cone, WHITE, 0, 2, 0, 9, 5, 9, Math.PI);
+    d.add(GEO.sphereLow, GOLD, 0, 4, 0, 2, 2, 2);
+    d.build(dish);
+    root.add(dish);
     // The barrel group turns toward each shot (aimTurret), so it is built separately.
     const barrel = new Group();
     barrel.name = 'barrel';
