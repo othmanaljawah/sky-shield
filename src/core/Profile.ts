@@ -21,6 +21,17 @@ export const HELP_AFTER_LOSSES = 2;
 export const HELP_BONUS_SHIELD = 20;
 
 export type TextSize = 'small' | 'medium' | 'large';
+/** 3D graphics level: scenery detail, level-of-detail distances and sun shadows (render3d/World3D). */
+export type GraphicsQuality = 'low' | 'medium' | 'high';
+const QUALITIES: GraphicsQuality[] = ['low', 'medium', 'high'];
+
+/**
+ * Starting graphics level from what the browser reports about the device. Never picks High
+ * (sun shadows): players opt in. Unknown values count as an average phone.
+ */
+export function pickQuality(cores?: number, memoryGb?: number): GraphicsQuality {
+  return (cores ?? 6) <= 4 || (memoryGb ?? 4) <= 2 ? 'low' : 'medium';
+}
 
 export interface Settings {
   language: Language;
@@ -33,6 +44,7 @@ export interface Settings {
   colorBlind: boolean;
   /** Easy assist: bigger blasts, slower threats, larger tap targets (data/assist.json). */
   assist: boolean;
+  quality: GraphicsQuality;
 }
 
 export const DEFAULT_SETTINGS: Omit<Settings, 'language'> = {
@@ -41,6 +53,7 @@ export const DEFAULT_SETTINGS: Omit<Settings, 'language'> = {
   textSize: 'medium',
   colorBlind: false,
   assist: false,
+  quality: 'medium',
 };
 
 export interface ProfileData {
@@ -162,6 +175,7 @@ export class Profile {
     const s = { ...this.data.settings, ...change };
     s.musicVolume = Math.max(0, Math.min(1, s.musicVolume));
     s.sfxVolume = Math.max(0, Math.min(1, s.sfxVolume));
+    if (!QUALITIES.includes(s.quality)) s.quality = DEFAULT_SETTINGS.quality;
     this.data.settings = s;
   }
 

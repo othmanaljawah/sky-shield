@@ -20,7 +20,7 @@ function sourceFiles(dir: string): string[] {
   });
 }
 
-const NAMESPACES = 'app|menu|lang|hud|pause|result|feedback|hint|tip|stage|threat|defense|ability|select|help|workshop|stat|settings';
+const NAMESPACES = 'app|menu|lang|hud|pause|result|feedback|hint|tip|stage|threat|defense|ability|select|help|workshop|stat|settings|city';
 
 describe('localisation coverage', () => {
   it('every translation key written in the code exists in English and Arabic', async () => {
@@ -35,6 +35,7 @@ describe('localisation coverage', () => {
     for (const r of ['out_of_range', 'reloading']) used.add(`feedback.${r}`);
     for (const l of ['en', 'ar']) used.add(`lang.${l}`);
     for (const s of ['small', 'medium', 'large']) used.add(`settings.text_${s}`);
+    for (const q of ['low', 'medium', 'high']) used.add(`settings.quality_${q}`);
 
     expect(used.size).toBeGreaterThan(40);
     const missing = [...used].filter((k) => !en[k] || !ar[k]);
@@ -70,7 +71,7 @@ describe('settings', () => {
     p.setLanguage('ar');
     await p.persist();
     const again = await Profile.load(save, 'en');
-    expect(again.settings).toEqual({ language: 'ar', musicVolume: 1, sfxVolume: 0, textSize: 'large', colorBlind: true, assist: true });
+    expect(again.settings).toEqual({ language: 'ar', musicVolume: 1, sfxVolume: 0, textSize: 'large', colorBlind: true, assist: true, quality: 'medium' });
   });
 
   it('fills settings missing from older saves', async () => {
@@ -81,7 +82,15 @@ describe('settings', () => {
     raw.settings = { language: 'ar', musicVolume: 0.3, sfxVolume: 0.4 }; // milestone-1 shape
     save.store.set('profile', JSON.stringify(raw));
     const old = await Profile.load(save, 'en');
-    expect(old.settings).toEqual({ language: 'ar', musicVolume: 0.3, sfxVolume: 0.4, textSize: 'medium', colorBlind: false, assist: false });
+    expect(old.settings).toEqual({ language: 'ar', musicVolume: 0.3, sfxVolume: 0.4, textSize: 'medium', colorBlind: false, assist: false, quality: 'medium' });
+  });
+
+  it('ignores an unknown graphics quality', async () => {
+    const p = await Profile.load(new MemorySave(), 'en');
+    p.updateSettings({ quality: 'ultra' as never });
+    expect(p.settings.quality).toBe('medium');
+    p.updateSettings({ quality: 'low' });
+    expect(p.settings.quality).toBe('low');
   });
 });
 

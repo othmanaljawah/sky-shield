@@ -3,7 +3,7 @@ import type { AppContext } from '../app/AppContext';
 import { openSettings } from '../app/settings';
 import { TEST_HOOKS } from '../app/testHooks';
 import { workshopCards } from '../app/workshopView';
-import { showMenu, showStageSelect, showWorkshop } from '../ui/screens';
+import { showCity, showMenu, showStageSelect, showWorkshop } from '../ui/screens';
 
 type MenuScreen = 'menu' | 'select' | 'workshop';
 
@@ -43,6 +43,7 @@ export class MenuScene extends Phaser.Scene {
     showMenu(ui, {
       coins: profile.wallet.balance,
       onPlay: () => (devStage ? this.startStage(devStage) : this.showSelect()),
+      onCity: () => this.showCity(() => this.showMain(devStage)),
       onWorkshop: () => this.showWorkshop(() => this.showMain(devStage)),
       onSettings: () => openSettings(this.ctx, () => this.showMain(devStage)),
       onLanguage: async (lang) => {
@@ -50,6 +51,19 @@ export class MenuScene extends Phaser.Scene {
         await services.loc.setLanguage(lang);
         await profile.persist();
       },
+    });
+  }
+
+  /** Free city-builder camera over the base (Build mode grows from here in milestone 9). */
+  private showCity(onBack: () => void): void {
+    const { ui, world3d } = this.ctx;
+    world3d.setMode('city');
+    showCity(ui, {
+      onBack: () => {
+        world3d.setMode('menu');
+        onBack();
+      },
+      onRecenter: () => world3d.city.reset(),
     });
   }
 

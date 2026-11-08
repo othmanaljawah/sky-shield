@@ -5,15 +5,22 @@
 // the camera square-on, at exactly the distance where one sim unit is one game pixel. So a sim
 // point lands on the same screen spot as in the 2D game, while the ground and the city around
 // it are seen from above at an angle, in real perspective.
+//
+// Three camera modes:
+//  - 'stage': locked to the defence framing (Defense mode); taps aim.
+//  - 'city':  free city-builder camera (pan, pinch zoom, limited rotation), see CityCamera.
+//  - 'menu':  a slow drift behind the title screen.
 
 import {
   AmbientLight, BoxGeometry, BufferGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry, DirectionalLight, DoubleSide,
-  Fog, Group, HemisphereLight, Mesh, MeshBasicMaterial, MeshLambertMaterial, PerspectiveCamera, PlaneGeometry, RepeatWrapping,
-  Float32BufferAttribute, Scene, SphereGeometry, SRGBColorSpace, Vector3, WebGLRenderer,
+  Fog, Group, HemisphereLight, LOD, Mesh, MeshBasicMaterial, MeshLambertMaterial, Object3D, PCFShadowMap, PerspectiveCamera,
+  PlaneGeometry, Quaternion, RepeatWrapping, Float32BufferAttribute, Scene, SphereGeometry, SRGBColorSpace, Vector3, WebGLRenderer,
+  type Material,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type Phaser from 'phaser';
 import type { WorldDef } from '../core/types';
+import { CityCameraState, CityControls } from './CityCamera';
 
 /** How far the play plane leans back from vertical; the camera looks down by the same angle. */
 const TILT = (20 * Math.PI) / 180;
@@ -22,6 +29,8 @@ const SKY = 0x9fd8ff;
 /** City dome size (world units): tall and deep enough to cover every building. */
 export const DOME_HEIGHT = 210;
 const DOME_DEPTH = 290;
+/** Seconds to glide between camera modes (never into 'stage', which must be exact for aiming). */
+const BLEND_SECONDS = 0.7;
 
 /** One lighting set-up, used by the real lights and when baking light into static scenery. */
 const LIGHT = {
@@ -29,7 +38,34 @@ const LIGHT = {
   sunDir: new Vector3(-900, 1400, 900),
 };
 
-export type ViewMode = 'menu' | 'stage';
+export type ViewMode = 'menu' | 'stage' | 'city';
+export type Quality = 'low' | 'medium' | 'high';
+
+/** What each quality level changes. See docs/PERF_BUDGETS.md for the resulting budgets. */
+export const QUALITY_PRESETS: Record<Quality, {
+  /** Share of countryside trees and houses that are built. */
+  density: number;
+  bushes: boolean;
+  clouds: number;
+  /** Camera distance beyond which a countryside chunk switches to its simple model. */
+  lodDistance: number;
+  /** Real-time lighting and sun shadows; otherwise lighting is baked into vertex colours. */
+  shadows: boolean;
+}> = {
+  low: { density: 0.5, bushes: false, clouds: 3, lodDistance: 1700, shadows: false },
+  medium: { density: 1, bushes: true, clouds: 7, lodDistance: 2600, shadows: false },
+  high: { density: 1.35, bushes: true, clouds: 9, lodDistance: 3800, shadows: true },
+};
+
+/** Countryside chunk size (world units): each chunk is one LOD object with two merged meshes. */
+const CHUNK = 1000;
+
+export interface RenderStats {
+  drawCalls: number;
+  triangles: number;
+  textures: number;
+  geometries: number;
+}
 
 export class World3D {
   private renderer: WebGLRenderer | null = null;
@@ -41,21 +77,31 @@ export class World3D {
   /** The city's protective dome (tinted by the stage view). */
   readonly dome: Mesh<SphereGeometry, MeshLambertMaterial>;
   readonly domeRim: Mesh<BufferGeometry, MeshBasicMaterial>;
+  readonly city = new CityCameraState();
+  quality: Quality;
 
+  private readonly sun: DirectionalLight;
+  /** Everything rebuilt when the quality level changes. */
+  private scenery = new Group();
   private readonly basePos = new Vector3();
   private readonly target = new Vector3();
   private readonly normal = new Vector3(0, Math.sin(TILT), Math.cos(TILT));
   private readonly up = new Vector3(0, Math.cos(TILT), -Math.sin(TILT));
-  private readonly clouds: Group[] = [];
+  private clouds: Group[] = [];
+  /** Created once and kept: a texture re-created after start-up drew blank in the shared GL context. */
+  private readonly windows = windowTexture();
+  private controls: CityControls | null = null;
   private mode: ViewMode = 'menu';
   private time = 0;
   private shakeLeft = 0;
   private shakeTotal = 0;
   private shakeAmount = 0;
+  private blend: { t: number; pos: Vector3; quat: Quaternion } | null = null;
 
-  constructor(private readonly world: WorldDef) {
+  constructor(private readonly world: WorldDef, quality: Quality = 'medium') {
     this.def = world;
-    this.scene.fog = new Fog(SKY, 2200, 7000);
+    this.quality = quality;
+    this.scene.fog = new Fog(SKY, 2600, 7600);
 
     // Camera faces the play plane square-on. Visible height at distance d is 2 d tan(fov/2):
     // choose d so that it is exactly world.height sim units (1 unit = 1 game pixel).
@@ -63,22 +109,21 @@ export class World3D {
     this.camera = new PerspectiveCamera(FOV, world.width / world.height, 10, 9000);
     this.target.copy(this.planePoint(world.width / 2, world.height / 2));
     this.basePos.copy(this.target).addScaledVector(this.normal, dist);
-    this.placeCamera(0, 0);
+    this.placeStageCamera(0, 0);
 
     this.plane.rotation.x = -TILT;
     this.scene.add(this.plane);
 
-    // Real lights only shade the few moving models; static scenery has lighting baked in (bake()).
     this.scene.add(new HemisphereLight(LIGHT.sky, LIGHT.ground, LIGHT.hemi));
     this.scene.add(new AmbientLight(0xffffff, LIGHT.ambient));
-    const sun = new DirectionalLight(LIGHT.sun, LIGHT.sunIntensity);
-    sun.position.copy(LIGHT.sunDir);
-    this.scene.add(sun);
-
-    this.buildGround();
-    this.buildCountryside();
-    this.buildCity();
-    this.buildClouds();
+    this.sun = new DirectionalLight(LIGHT.sun, LIGHT.sunIntensity);
+    this.sun.target.position.set(0, 0, -300);
+    this.sun.position.copy(this.sun.target.position).add(LIGHT.sunDir);
+    const sc = this.sun.shadow.camera;
+    sc.left = -1700; sc.right = 1700; sc.top = 1300; sc.bottom = -1300; sc.near = 100; sc.far = 4500;
+    this.sun.shadow.mapSize.set(2048, 2048);
+    this.sun.shadow.bias = -0.0008;
+    this.scene.add(this.sun, this.sun.target);
 
     // Dome: a flattened half-sphere over the city block.
     const r = world.base.width / 2 + 40;
@@ -95,6 +140,8 @@ export class World3D {
     this.domeRim.scale.set(r, 1, DOME_DEPTH);
     this.domeRim.position.set(this.dome.position.x, 3, this.dome.position.z);
     this.scene.add(this.domeRim);
+
+    this.buildScenery();
   }
 
   /** Sim coordinates -> world position on the play plane. */
@@ -107,16 +154,45 @@ export class World3D {
     return x - this.world.width / 2;
   }
 
+  get shadowsOn(): boolean {
+    return QUALITY_PRESETS[this.quality].shadows;
+  }
+
   setMode(mode: ViewMode): void {
+    // Glide between the title drift and the city view; the defence view is always exact.
+    this.blend = mode === 'stage' || mode === this.mode ? null : { t: 0, pos: this.camera.position.clone(), quat: this.camera.quaternion.clone() };
     this.mode = mode;
     this.time = 0;
     this.shakeLeft = 0;
-    this.placeCamera(0, 0);
+    this.controls?.setEnabled(mode === 'city');
+    if (mode === 'stage') this.placeStageCamera(0, 0);
+    else if (mode === 'city') this.city.apply(this.camera);
+    else this.placeStageCamera(0, 0);
+    if (this.blend) this.applyBlend(0);
+  }
+
+  /** Switches the quality level: rebuilds the scenery and turns sun shadows on or off. */
+  setQuality(q: Quality): void {
+    if (q === this.quality) return;
+    this.quality = q;
+    this.buildScenery();
+    this.applyShadowSetting();
   }
 
   shake(seconds: number, amount: number): void {
     this.shakeLeft = this.shakeTotal = seconds;
     this.shakeAmount = amount;
+  }
+
+  /** Draw calls, triangles and GPU resources of the last frame (shown with ?debug). */
+  stats(): RenderStats {
+    const info = this.renderer?.info;
+    return {
+      drawCalls: info?.render.calls ?? 0,
+      triangles: info?.render.triangles ?? 0,
+      textures: info?.memory.textures ?? 0,
+      geometries: info?.memory.geometries ?? 0,
+    };
   }
 
   /**
@@ -130,7 +206,11 @@ export class World3D {
     r.autoClear = false;
     r.outputColorSpace = SRGBColorSpace;
     r.setClearColor(SKY);
+    r.shadowMap.type = PCFShadowMap;
     this.renderer = r;
+    this.applyShadowSetting();
+    this.controls = new CityControls(game.canvas, this.city, this.camera);
+    this.controls.setEnabled(this.mode === 'city');
   }
 
   /** Adds the 3D world as the bottom layer of a Phaser scene; Phaser's 2D effects draw over it. */
@@ -163,16 +243,29 @@ export class World3D {
     if (this.mode === 'menu') {
       // Slow, gentle drift so the title screen feels alive.
       const t = this.time * 0.12;
-      this.placeCamera(Math.sin(t) * 140, Math.sin(t * 0.7) * 30);
+      this.placeStageCamera(Math.sin(t) * 140, Math.sin(t * 0.7) * 30);
+    } else if (this.mode === 'city') {
+      this.city.apply(this.camera);
     } else if (this.shakeLeft > 0) {
       this.shakeLeft = Math.max(0, this.shakeLeft - dt);
       const k = (this.shakeLeft / this.shakeTotal) * this.shakeAmount * this.world.width;
-      this.placeCamera((Math.random() - 0.5) * k, (Math.random() - 0.5) * k);
-      if (this.shakeLeft === 0) this.placeCamera(0, 0);
+      this.placeStageCamera((Math.random() - 0.5) * k, (Math.random() - 0.5) * k);
+      if (this.shakeLeft === 0) this.placeStageCamera(0, 0);
     }
+    if (this.blend) this.applyBlend(dt);
   }
 
-  private placeCamera(dx: number, dy: number): void {
+  /** Eases from the camera pose saved in setMode toward the pose the current mode just set. */
+  private applyBlend(dt: number): void {
+    const b = this.blend!;
+    b.t = Math.min(1, b.t + dt / BLEND_SECONDS);
+    const k = b.t * b.t * (3 - 2 * b.t);
+    this.camera.position.lerpVectors(b.pos, this.camera.position, k);
+    this.camera.quaternion.slerpQuaternions(b.quat, this.camera.quaternion, k);
+    if (b.t >= 1) this.blend = null;
+  }
+
+  private placeStageCamera(dx: number, dy: number): void {
     this.camera.position.copy(this.basePos);
     this.camera.position.x += dx;
     this.camera.position.addScaledVector(this.up, dy);
@@ -183,44 +276,81 @@ export class World3D {
     this.camera.lookAt(look);
   }
 
-  // ---------- static scenery (built once, merged into a few meshes) ----------
-
-  private buildGround(): void {
-    const ground = new Mesh(new PlaneGeometry(14000, 9000), new MeshBasicMaterial({ color: 0x79c766 }));
-    ground.rotation.x = -Math.PI / 2;
-    ground.position.z = -2500;
-    this.scene.add(ground);
-
-    // Paved city square under the dome and a road along the defence line.
-    const base = this.world.base;
-    const pave = new Mesh(new PlaneGeometry(base.width + 120, 620), new MeshBasicMaterial({ color: 0xd9d3c4 }));
-    pave.rotation.x = -Math.PI / 2;
-    pave.position.set(this.worldX(base.x), 0.5, -270);
-    this.scene.add(pave);
-    const road = new Mesh(new PlaneGeometry(this.world.width + 800, 70), new MeshBasicMaterial({ color: 0x8c93a3 }));
-    road.rotation.x = -Math.PI / 2;
-    road.position.set(0, 0.6, 20);
-    this.scene.add(road);
-    const stripe = new Mesh(new PlaneGeometry(this.world.width + 800, 4), new MeshBasicMaterial({ color: 0xfff3c4 }));
-    stripe.rotation.x = -Math.PI / 2;
-    stripe.position.set(0, 0.8, 20);
-    this.scene.add(stripe);
+  private applyShadowSetting(): void {
+    const on = this.shadowsOn;
+    this.sun.castShadow = on;
+    if (this.renderer) this.renderer.shadowMap.enabled = on;
+    // Materials compile differently with shadows on, so ask three.js to rebuild their shaders.
+    this.scene.traverse((o) => {
+      const m = (o as Mesh).material as Material | Material[] | undefined;
+      if (m) (Array.isArray(m) ? m : [m]).forEach((x) => (x.needsUpdate = true));
+    });
   }
 
-  /** Hills, fields, little houses and trees outside the dome. All shapes go into one coloured mesh. */
+  // ---------- static scenery (merged into a few meshes per quality level) ----------
+
+  private buildScenery(): void {
+    disposeTree(this.scenery);
+    this.scene.remove(this.scenery);
+    for (const c of this.clouds) this.scene.remove(c);
+    this.scenery = new Group();
+    this.scene.add(this.scenery);
+    this.buildGround();
+    this.buildCountryside();
+    this.buildCity();
+    this.buildClouds();
+  }
+
+  /** Lit (real lights + shadows, High) or baked (unlit, cheaper) material for vertex-coloured meshes. */
+  private sceneryMesh(geo: BufferGeometry, opts: { map?: CanvasTexture | null; cast?: boolean } = {}): Mesh {
+    const lit = this.shadowsOn;
+    const map = opts.map ?? null;
+    const mesh = lit
+      ? new Mesh(geo, new MeshLambertMaterial({ vertexColors: true, map }))
+      : new Mesh(bake(geo), new MeshBasicMaterial({ vertexColors: true, map }));
+    mesh.castShadow = lit && (opts.cast ?? true);
+    mesh.receiveShadow = lit;
+    return mesh;
+  }
+
+  private flat(w: number, d: number, color: number, x: number, y: number, z: number): Mesh {
+    const lit = this.shadowsOn;
+    const m = new Mesh(new PlaneGeometry(w, d), lit ? new MeshLambertMaterial({ color }) : new MeshBasicMaterial({ color }));
+    m.rotation.x = -Math.PI / 2;
+    m.position.set(x, y, z);
+    m.receiveShadow = lit;
+    return m;
+  }
+
+  private buildGround(): void {
+    const base = this.world.base;
+    this.scenery.add(
+      this.flat(14000, 9000, 0x79c766, 0, 0, -2500),
+      // Paved city square under the dome and a road along the defence line.
+      this.flat(base.width + 120, 620, 0xd9d3c4, this.worldX(base.x), 0.5, -270),
+      this.flat(this.world.width + 800, 70, 0x8c93a3, 0, 0.6, 20),
+      this.flat(this.world.width + 800, 4, 0xfff3c4, 0, 0.8, 20),
+    );
+  }
+
+  /**
+   * Hills, fields, little houses and trees outside the dome. Trees and houses are grouped into
+   * chunks; each chunk is a level-of-detail object with a full model and a simple one for distance.
+   */
   private buildCountryside(): void {
-    const parts: BufferGeometry[] = [];
+    const q = QUALITY_PRESETS[this.quality];
     const rand = seeded(7);
-    const add = (geo: BufferGeometry, color: number, x: number, y: number, z: number, sx = 1, sy = 1, sz = 1, ry = 0) => {
+    const shared: BufferGeometry[] = [];
+    const place = (out: BufferGeometry[], geo: BufferGeometry, color: number, x: number, y: number, z: number, sx = 1, sy = 1, sz = 1, ry = 0) => {
       geo.scale(sx, sy, sz);
       if (ry) geo.rotateY(ry);
       geo.translate(x, y, z);
-      parts.push(paint(geo, color));
+      out.push(paint(geo, color));
     };
     // Far hills.
     for (let i = 0; i < 14; i++) {
       const x = -6400 + i * 1000 + rand() * 300;
-      add(new SphereGeometry(1, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), i % 2 ? 0x8fd47a : 0x7cc46a, x, 0, -5200 - rand() * 900, 700 + rand() * 500, 300 + rand() * 400, 500);
+      place(shared, new SphereGeometry(1, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), i % 2 ? 0x8fd47a : 0x7cc46a, x, 0, -5200 - rand() * 900, 700 + rand() * 500, 300 + rand() * 400, 500);
     }
     // Field patches.
     const fieldColors = [0xb9e07a, 0x9ad36c, 0xe8d77a, 0x86c95f];
@@ -228,34 +358,60 @@ export class World3D {
       const x = (rand() - 0.5) * 5200;
       const z = -300 - rand() * 2200;
       if (Math.abs(x - this.worldX(this.world.base.x)) < 420 && z > -700) continue;
-      add(new BoxGeometry(1, 1, 1), fieldColors[i % fieldColors.length], x, 0.4, z, 260 + rand() * 260, 1, 160 + rand() * 180, rand() * 0.4 - 0.2);
+      place(shared, new BoxGeometry(1, 1, 1), fieldColors[i % fieldColors.length], x, 0.4, z, 260 + rand() * 260, 1, 160 + rand() * 180, rand() * 0.4 - 0.2);
     }
-    // Trees and houses scattered left and right of the city, behind the defence line.
+    this.scenery.add(this.sceneryMesh(mergeGeometries(shared), { cast: false }));
+
+    // Trees and houses, sorted into chunks with a detailed and a simple version.
+    const chunks = new Map<string, { cx: number; cz: number; hi: BufferGeometry[]; lo: BufferGeometry[] }>();
+    const chunkFor = (x: number, z: number) => {
+      const cx = Math.floor(x / CHUNK), cz = Math.floor(z / CHUNK);
+      const key = `${cx},${cz}`;
+      let c = chunks.get(key);
+      if (!c) chunks.set(key, (c = { cx: (cx + 0.5) * CHUNK, cz: (cz + 0.5) * CHUNK, hi: [], lo: [] }));
+      return c;
+    };
     const bx = this.worldX(this.world.base.x);
-    for (let i = 0; i < 90; i++) {
-      const x = (rand() - 0.5) * 4000;
-      const z = -80 - rand() * 1800;
+    const count = Math.round(130 * q.density);
+    for (let i = 0; i < count; i++) {
+      const x = (rand() - 0.5) * 4600;
+      const z = -80 - rand() * 2100;
+      const tree = rand() < 0.65;
+      const s = 0.7 + rand() * 0.7;
+      const w = 40 + rand() * 30;
+      const ry = rand() * 0.6 - 0.3;
+      const green = rand() < 0.5 ? 0x4fae5a : 0x3e9a4e;
       if (Math.abs(x - bx) < this.world.base.width / 2 + 120 && z > -720) continue;
-      if (rand() < 0.65) {
-        const s = 0.7 + rand() * 0.7;
-        add(new CylinderGeometry(4, 5, 18, 6), 0x8a5a3c, x, 9 * s, z, s, s, s);
-        add(new ConeGeometry(20, 46, 7), rand() < 0.5 ? 0x4fae5a : 0x3e9a4e, x, (18 + 23) * s, z, s, s, s);
+      const c = chunkFor(x, z);
+      if (tree) {
+        place(c.hi, new CylinderGeometry(4, 5, 18, 6), 0x8a5a3c, x, 9 * s, z, s, s, s);
+        place(c.hi, new ConeGeometry(20, 46, 7), green, x, (18 + 23) * s, z, s, s, s);
+        place(c.lo, new ConeGeometry(20, 60, 4), green, x, 30 * s, z, s, s, s);
       } else {
         const colors = [0xffd6a0, 0xffb8a8, 0xbfe0ff, 0xfff0b0];
-        const w = 40 + rand() * 30;
-        const ry = rand() * 0.6 - 0.3;
-        add(new BoxGeometry(w, 30, 36), colors[i % colors.length], x, 15, z, 1, 1, 1, ry);
+        place(c.hi, new BoxGeometry(w, 30, 36), colors[i % colors.length], x, 15, z, 1, 1, 1, ry);
         const roof = new ConeGeometry(w * 0.78, 24, 4);
         roof.rotateY(Math.PI / 4);
-        add(roof, 0xe0645a, x, 42, z, 1, 1, 36 / w, ry);
+        place(c.hi, roof, 0xe0645a, x, 42, z, 1, 1, 36 / w, ry);
+        place(c.lo, new BoxGeometry(w, 42, 36), 0xe0a48a, x, 21, z, 1, 1, 1, ry);
       }
     }
     // Low bushes along the near side of the road.
-    for (let i = 0; i < 40; i++) {
-      add(new SphereGeometry(14, 8, 6), 0x5bb860, -2200 + i * 115 + rand() * 40, 8, 90 + rand() * 40, 1, 0.7, 1);
+    if (q.bushes) {
+      for (let i = 0; i < 40; i++) {
+        const x = -2200 + i * 115 + rand() * 40;
+        const c = chunkFor(x, 100);
+        place(c.hi, new SphereGeometry(14, 8, 6), 0x5bb860, x, 8, 90 + rand() * 40, 1, 0.7, 1);
+      }
     }
-    const mesh = new Mesh(bake(mergeGeometries(parts)), new MeshBasicMaterial({ vertexColors: true }));
-    this.scene.add(mesh);
+    for (const c of chunks.values()) {
+      const lod = new LOD();
+      lod.position.set(c.cx, 0, c.cz);
+      const local = (parts: BufferGeometry[]) => mergeGeometries(parts).translate(-c.cx, 0, -c.cz);
+      lod.addLevel(this.sceneryMesh(local(c.hi)), 0);
+      if (c.lo.length) lod.addLevel(this.sceneryMesh(local(c.lo)), q.lodDistance);
+      this.scenery.add(lod);
+    }
   }
 
   /** The city under the dome: colourful towers with lit windows, kept behind the defence line. */
@@ -297,28 +453,40 @@ export class World3D {
         x += w + 8;
       }
     }
-    const wallMat = new MeshBasicMaterial({ vertexColors: true, map: windowTexture() });
-    this.scene.add(new Mesh(bake(mergeGeometries(walls)), wallMat));
-    this.scene.add(new Mesh(bake(mergeGeometries(roofs)), new MeshBasicMaterial({ vertexColors: true })));
+    this.scenery.add(this.sceneryMesh(mergeGeometries(walls), { map: this.windows }));
+    this.scenery.add(this.sceneryMesh(mergeGeometries(roofs)));
   }
 
   private buildClouds(): void {
     const mat = new MeshBasicMaterial({ color: 0xf4f8ff });
     const rand = seeded(11);
-    for (let i = 0; i < 7; i++) {
-      const g = new Group();
+    this.clouds = [];
+    for (let i = 0; i < QUALITY_PRESETS[this.quality].clouds; i++) {
+      // Four puffs merged into one mesh: one draw call per cloud.
+      const puffs: BufferGeometry[] = [];
       for (let k = 0; k < 4; k++) {
-        const puff = new Mesh(new SphereGeometry(1, 10, 8), mat);
         const s = 50 + rand() * 50;
-        puff.scale.set(s * 1.4, s * 0.7, s);
-        puff.position.set(k * 70 - 100, rand() * 30, rand() * 30);
-        g.add(puff);
+        puffs.push(new SphereGeometry(1, 10, 8).scale(s * 1.4, s * 0.7, s).translate(k * 70 - 100, rand() * 30, rand() * 30));
       }
-      g.position.set(-2400 + i * 760 + rand() * 300, 700 + rand() * 300, -1500 - rand() * 1600);
+      const g = new Group();
+      g.add(new Mesh(mergeGeometries(puffs), mat));
+      g.position.set(-2400 + i * 640 + rand() * 300, 700 + rand() * 300, -1500 - rand() * 1600);
       this.clouds.push(g);
-      this.scene.add(g);
+      this.scenery.add(g);
     }
   }
+}
+
+/** Frees GPU memory of a scenery group before it is rebuilt. */
+function disposeTree(root: Object3D): void {
+  root.traverse((o) => {
+    const m = o as Mesh;
+    if (!m.isMesh) return;
+    m.geometry.dispose();
+    const mats = Array.isArray(m.material) ? m.material : [m.material];
+    // Textures are shared and kept (see World3D.windows); only materials and geometry are freed.
+    for (const mat of mats) mat.dispose();
+  });
 }
 
 /** Adds a constant vertex colour so many shapes can share one material and one draw call. */
@@ -362,8 +530,9 @@ function shade(color: number, k: number): number {
   return new Color(color).multiplyScalar(k).getHex();
 }
 
-/** Light walls with bright window panes; multiplied by each building's colour. */
-function windowTexture(): CanvasTexture {
+/** Light walls with bright window panes; multiplied by each building's colour. Null outside a browser (unit tests). */
+function windowTexture(): CanvasTexture | null {
+  if (typeof document === 'undefined') return null;
   const c = document.createElement('canvas');
   c.width = c.height = 64;
   const g = c.getContext('2d')!;

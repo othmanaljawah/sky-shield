@@ -1,0 +1,52 @@
+# 3D Performance Budgets
+
+Targets from the build prompt: **stable 30 fps on low-end Android, 60 fps on mid-range**. The game has three graphics levels (Settings → Graphics). On first launch it picks one automatically: **Low** on phones reporting 4 CPU cores or fewer, or 2 GB of memory or less; otherwise **Medium**. High is never chosen automatically.
+
+## What each level changes
+
+| | Low | Medium | High |
+| --- | --- | --- | --- |
+| Countryside trees and houses | 50% | 100% | 135% |
+| Bushes along the road | off | on | on |
+| Clouds | 3 | 7 | 9 |
+| Simple-model (LOD) distance for countryside chunks | 1,700 | 2,600 | 3,800 |
+| Lighting on static scenery | baked into vertex colours (unlit) | baked | real lights |
+| Sun shadows | off | off | on (2048² shadow map) |
+
+## How the scene stays cheap
+
+- **Static scenery is merged.** The city, fields, hills and countryside are combined into a few meshes, with one colour per vertex, so they share a handful of materials.
+- **Level of detail.** The countryside is split into 1,000-unit chunks. Each chunk has a full model (trees with trunks, houses with roofs, bushes) and a simple one (single cone or box). The simple one is drawn past the LOD distance.
+- **Moving models are merged per colour.** Each threat or launcher is 2 to 5 draw calls instead of 7 to 12 separate parts. This took the busiest High-quality frame from 690 to 250 draw calls.
+- **Textures:** one 64×64 window texture for the 3D world, plus Phaser's small 2D effect textures. No texture atlas is needed yet.
+- **One WebGL2 context** is shared by Phaser and three.js, and there is no MSAA.
+
+## Budgets
+
+These are defined in `src/render3d/budgets.ts`. The static-scene numbers are checked by unit tests (`tests/milestone8.test.ts`). The frame numbers are measured with `?debug`, which shows draw calls and triangles live.
+
+| Level | Static triangles | Static draw calls | Frame draw calls (busiest) | Frame triangles (busiest) | Textures |
+| --- | --- | --- | --- | --- | --- |
+| Low | ≤ 15,000 (now 9.5k) | ≤ 30 (now 26) | ≤ 150 (measured 121) | ≤ 60,000 (measured 45k) | ≤ 3 |
+| Medium | ≤ 25,000 (now 17k) | ≤ 45 (now 38) | ≤ 160 (measured 124) | ≤ 70,000 (measured 48k) | ≤ 3 |
+| High | ≤ 30,000 (now 19.5k) | ≤ 50 (now 41) | ≤ 320 (measured 250, includes shadow pass) | ≤ 140,000 (measured 98k) | ≤ 3 |
+
+"Busiest" means the boss stage (`w1_s5`) at about 30 threats on screen.
+
+## Measured frame rate
+
+Boss stage played by the scripted player on the emulated budget phone (Android 15, 2 cores, 2 GB, 720×1600, host GPU), 2026-11-08:
+
+| Level | Average fps | Frames slower than 33 ms |
+| --- | --- | --- |
+| Low | 54 | 3.5% |
+| Medium | 50 | 5.3% |
+| High | 38 | 11% |
+
+The emulator uses the PC's graphics card, so these numbers say little about a real budget phone's GPU. **Repeat this table on the cheapest real test phone** (see KNOWN_ISSUES #21).
+
+## How to measure
+
+1. Build with test hooks: `VITE_TEST_HOOKS=1 npm run android:apk` (or run `npm run dev` in a browser).
+2. Open the game with `?debug` (browser), or read `window.game.world3d.stats()` over Chrome DevTools (`chrome://inspect`) on a phone.
+3. The debug line in a stage shows: fps · threats · draw calls · triangles · textures · quality.

@@ -193,7 +193,13 @@ export class StageScene extends Phaser.Scene {
     // Music builds with how busy the sky is.
     const onScreen = this.sim.threats.filter((t) => t.y > 0).length;
     this.ctx.services.audio.setIntensity(this.ended ? 0 : Math.min(1, onScreen / 14));
-    this.debugText?.setText(`${this.game.loop.actualFps.toFixed(0)} fps · ${this.sim.threats.length} threats`);
+    if (this.debugText) {
+      const r = this.ctx.world3d.stats();
+      this.debugText.setText(
+        `${this.game.loop.actualFps.toFixed(0)} fps · ${this.sim.threats.length} threats · ` +
+        `${r.drawCalls} calls · ${(r.triangles / 1000).toFixed(1)}k tris · ${r.textures} tex · ${this.ctx.world3d.quality}`,
+      );
+    }
   }
 
   private get colorBlind(): boolean {

@@ -10,10 +10,11 @@ const STAR = '★';
 const LOCK = '\u{1F512}';
 const WRENCH = '\u{1F527}';
 const GEAR = '⚙️';
+const CITY = '\u{1F3D9}\u{FE0F}';
 
 export function showMenu(
   ui: UiRoot,
-  opts: { coins: number; onPlay: () => void; onWorkshop: () => void; onSettings: () => void; onLanguage: (l: Language) => void },
+  opts: { coins: number; onPlay: () => void; onCity: () => void; onWorkshop: () => void; onSettings: () => void; onLanguage: (l: Language) => void },
 ): void {
   const t = ui.loc.t.bind(ui.loc);
   ui.show(() =>
@@ -23,6 +24,7 @@ export function showMenu(
       h('button', { class: 'btn primary big', onclick: opts.onPlay }, t('menu.play')),
       h('div', { class: 'row' },
         h('div', { class: 'coins' }, `${COIN} `, t('menu.coins', { coins: opts.coins })),
+        h('button', { class: 'btn small', onclick: opts.onCity }, `${CITY} `, t('menu.city')),
         h('button', { class: 'btn small', onclick: opts.onWorkshop }, `${WRENCH} `, t('workshop.title')),
         h('button', { class: 'btn small', onclick: opts.onSettings }, `${GEAR} `, t('settings.title')),
       ),
@@ -155,6 +157,7 @@ export interface SettingsView {
   textSize: 'small' | 'medium' | 'large';
   colorBlind: boolean;
   assist: boolean;
+  quality: 'low' | 'medium' | 'high';
 }
 
 export function showSettings(
@@ -252,6 +255,8 @@ export function showSettings(
         group('settings.text_size', ['small', 'medium', 'large'] as const, s.textSize, (v) => t(`settings.text_${v}`), (v) => opts.onChange({ textSize: v })),
         ...toggle('s-assist', 'settings.assist', 'settings.assist_note', s.assist, (v) => opts.onChange({ assist: v })),
         ...toggle('s-cb', 'settings.color_blind', 'settings.color_blind_note', s.colorBlind, (v) => opts.onChange({ colorBlind: v })),
+        group('settings.quality', ['low', 'medium', 'high'] as const, s.quality, (v) => t(`settings.quality_${v}`), (v) => opts.onChange({ quality: v })),
+        h('p', { class: 'note' }, t('settings.quality_note')),
       ),
       h('div', { class: 'panel settings-panel' },
         h('h3', { class: 'section-title' }, t('settings.playtest')),
@@ -331,6 +336,24 @@ export function showWorkshop(
           );
         }),
       ),
+    ),
+  );
+}
+
+/**
+ * City view: the free city-builder camera. The screen itself lets touches through to the game
+ * canvas (pan, pinch, twist); only the top bar and its buttons take touches.
+ */
+export function showCity(ui: UiRoot, opts: { onBack: () => void; onRecenter: () => void }): void {
+  const t = ui.loc.t.bind(ui.loc);
+  ui.show(() =>
+    h('div', { class: 'screen city-view' },
+      h('div', { class: 'city-bar' },
+        h('button', { class: 'btn small', onclick: opts.onBack }, t('select.back')),
+        h('h2', {}, `${CITY} `, t('city.title')),
+        h('button', { class: 'btn small', onclick: opts.onRecenter }, t('city.recenter')),
+      ),
+      h('p', { class: 'city-help' }, t('city.help')),
     ),
   );
 }

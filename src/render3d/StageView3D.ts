@@ -3,8 +3,9 @@
 
 import {
   BoxGeometry, BufferGeometry, Color, ConeGeometry, CylinderGeometry, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial, Object3D, SphereGeometry,
-  TorusGeometry,
+  TorusGeometry, type Material,
 } from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { DefenseState, StageSim } from '../core/StageSim';
 import type { DefenseDef, ThreatDef } from '../core/types';
 import { colorOf } from '../scenes/art';
@@ -29,13 +30,12 @@ const SLATE = new MeshLambertMaterial({ color: 0x4a5a78 });
 const DARK = new MeshLambertMaterial({ color: 0x3c4660 });
 const GOLD = new MeshBasicMaterial({ color: 0xffd34d });
 const FLAME = new MeshBasicMaterial({ color: 0xffd34d });
+const COCKPIT = new MeshLambertMaterial({ color: 0xdff6ff, transparent: true, opacity: 0.85 });
 
 interface ThreatModel {
   root: Group;
   /** The model's main coloured material (own instance, so it can flash and change colour). */
   body: MeshLambertMaterial;
-  /** Optional spinning parts (drone rotors). */
-  spin?: Object3D[];
   kind: string;
 }
 
@@ -108,7 +108,7 @@ export class StageView3D {
         m.root.rotation.set(0, 0, Math.atan2(-t.vy, t.vx));
         m.root.children[0].rotation.x += dt * 6; // slow roll
       } else if (t.def.behavior === 'swarm') {
-        for (const r of m.spin ?? []) r.rotation.z += dt * 25;
+        m.root.rotation.z = Math.sin(this.time * 7 + t.id) * 0.18; // little hover wobble
       } else {
         m.root.rotation.y = Math.sin(this.time * 1.3 + t.id) * 0.25;
       }
@@ -224,67 +224,88 @@ function aimTurret(root: Group, d: DefenseState, sim: StageSim): void {
   barrel.rotation.z += (-target - barrel.rotation.z) * 0.25;
 }
 
+/**
+ * Collects a model's parts and merges them into one mesh per material, so each model costs only
+ * a few draw calls (one per colour) instead of one per part. That matters with 20+ threats on
+ * screen, and twice over when sun shadows are on.
+ */
+class ModelBuilder {
+  private readonly parts = new Map<Material, BufferGeometry[]>();
+
+  /** Adds a scaled, rotated (x then y then z, in radians) and moved copy of a shared shape. */
+  add(geo: BufferGeometry, mat: Material, x: number, y: number, z: number, sx: number, sy: number, sz: number, rx = 0, ry = 0, rz = 0): void {
+    const g = geo.clone().scale(sx, sy, sz);
+    if (rx) g.rotateX(rx);
+    if (ry) g.rotateY(ry);
+    if (rz) g.rotateZ(rz);
+    g.translate(x, y, z);
+    const list = this.parts.get(mat) ?? [];
+    list.push(g);
+    this.parts.set(mat, list);
+  }
+
+  /** Builds the merged meshes into `parent`. */
+  build(parent: Object3D): void {
+    for (const [mat, list] of this.parts) {
+      const mesh = new Mesh(mergeGeometries(list), mat);
+      mesh.castShadow = true; // only drawn when sun shadows are on (High quality)
+      parent.add(mesh);
+      list.forEach((g) => g.dispose());
+    }
+    this.parts.clear();
+  }
+}
+
 function threatModel(def: ThreatDef, color: string): ThreatModel {
   const root = new Group();
   const body = new MeshLambertMaterial({ color: new Color(color) });
   const r = def.radius * THREAT_ART_SCALE;
-  const part = (geo: BufferGeometry, mat: MeshLambertMaterial | MeshBasicMaterial, x: number, y: number, z: number, sx: number, sy: number, sz: number, parent: Object3D = root) => {
-    const m = new Mesh(geo, mat);
-    m.position.set(x, y, z);
-    m.scale.set(sx, sy, sz);
-    parent.add(m);
-    return m;
-  };
+  const b = new ModelBuilder();
   const model: ThreatModel = { root, body, kind: def.threatId };
 
   if (def.behavior === 'straight') {
-    // Rounded rocket pointing along +x, with a little flame.
+    // Rounded rocket pointing along +x, with fins and a little flame. Built in an inner group that rolls.
     const s = r / 14;
     const inner = new Group();
     root.add(inner);
-    const tube = part(GEO.cyl, WHITE, 0, 0, 0, 6 * s, 26 * s, 6 * s, inner);
-    tube.rotation.z = Math.PI / 2;
-    const nose = part(GEO.cone, body, 17 * s, 0, 0, 6 * s, 10 * s, 6 * s, inner);
-    nose.rotation.z = -Math.PI / 2;
+    b.add(GEO.cyl, WHITE, 0, 0, 0, 6 * s, 26 * s, 6 * s, 0, 0, Math.PI / 2);
+    b.add(GEO.cone, body, 17 * s, 0, 0, 6 * s, 10 * s, 6 * s, 0, 0, -Math.PI / 2);
     for (let i = 0; i < 4; i++) {
-      const fin = new Group();
-      fin.rotation.x = (i * Math.PI) / 2;
-      inner.add(fin);
-      part(GEO.box, body, -10 * s, 7 * s, 0, 8 * s, 8 * s, 1.5 * s, fin);
+      // Fin: a thin box above the tube, turned around the tube's axis.
+      const fin = GEO.box.clone().scale(8 * s, 8 * s, 1.5 * s).translate(-10 * s, 7 * s, 0).rotateX((i * Math.PI) / 2);
+      b.add(fin, body, 0, 0, 0, 1, 1, 1);
+      fin.dispose();
     }
-    part(GEO.sphereLow, FLAME, -16 * s, 0, 0, 5 * s, 4 * s, 4 * s, inner);
+    b.add(GEO.sphereLow, FLAME, -16 * s, 0, 0, 5 * s, 4 * s, 4 * s);
+    b.build(inner);
   } else if (def.behavior === 'swarm') {
-    // Little round drone with four rotors, tipped toward the camera so the rotors show.
+    // Little round drone with four rotor rings, tipped toward the camera so the rotors show.
     const s = r / 10;
     const tilt = new Group();
     tilt.rotation.x = 1.0;
     root.add(tilt);
-    part(GEO.sphere, body, 0, 0, 0, 6 * s, 4.5 * s, 6 * s, tilt);
-    part(GEO.sphereLow, WHITE, 0, 2.5 * s, 3 * s, 2.2 * s, 2.2 * s, 2.2 * s, tilt);
-    model.spin = [];
+    b.add(GEO.sphere, body, 0, 0, 0, 6 * s, 4.5 * s, 6 * s);
+    b.add(GEO.sphereLow, WHITE, 0, 2.5 * s, 3 * s, 2.2 * s, 2.2 * s, 2.2 * s);
     for (const [x, z] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) {
-      part(GEO.box, DARK, x * 4 * s, 0, z * 4 * s, 1.5 * s, 1.2 * s, 1.5 * s, tilt).lookAt(0, 0, 0);
-      const rotor = part(GEO.ring, DARK, x * 8 * s, 1.5 * s, z * 8 * s, 4.5 * s, 4.5 * s, 4.5 * s, tilt);
-      rotor.rotation.x = Math.PI / 2;
-      model.spin.push(rotor);
+      b.add(GEO.box, DARK, x * 4.5 * s, 0, z * 4.5 * s, 9 * s, 1.2 * s, 1.5 * s, 0, Math.atan2(-z, x));
+      b.add(GEO.ring, DARK, x * 8 * s, 1.5 * s, z * 8 * s, 4.5 * s, 4.5 * s, 4.5 * s, Math.PI / 2);
     }
+    b.build(tilt);
   } else if (def.launches) {
     // Boss carrier: wide rounded body, wings, a cockpit bubble and a row of hatch lights.
-    part(GEO.sphere, body, 0, 0, 0, r * 1.25, r * 0.5, r * 0.6);
-    part(GEO.sphere, new MeshLambertMaterial({ color: 0xdff6ff, transparent: true, opacity: 0.85 }), 0, r * 0.35, r * 0.1, r * 0.35, r * 0.25, r * 0.3);
+    b.add(GEO.sphere, body, 0, 0, 0, r * 1.25, r * 0.5, r * 0.6);
+    b.add(GEO.sphere, COCKPIT, 0, r * 0.35, r * 0.1, r * 0.35, r * 0.25, r * 0.3);
     for (const side of [-1, 1]) {
-      const wing = part(GEO.box, DARK, side * r * 1.1, -r * 0.05, 0, r * 0.9, r * 0.08, r * 0.45);
-      wing.rotation.z = side * 0.25;
-      part(GEO.sphereLow, FLAME, side * r * 1.5, -r * 0.1, 0, r * 0.12, r * 0.12, r * 0.12);
+      b.add(GEO.box, DARK, side * r * 1.1, -r * 0.05, 0, r * 0.9, r * 0.08, r * 0.45, 0, 0, side * 0.25);
+      b.add(GEO.sphereLow, FLAME, side * r * 1.5, -r * 0.1, 0, r * 0.12, r * 0.12, r * 0.12);
     }
-    for (let i = -2; i <= 2; i++) part(GEO.sphereLow, GOLD, i * r * 0.32, -r * 0.18, r * 0.5, r * 0.08, r * 0.08, r * 0.08);
+    for (let i = -2; i <= 2; i++) b.add(GEO.sphereLow, GOLD, i * r * 0.32, -r * 0.18, r * 0.5, r * 0.08, r * 0.08, r * 0.08);
+    b.build(root);
   } else {
     // Big, slow, round shell with light bands.
-    part(GEO.sphere, body, 0, 0, 0, r * 0.95, r * 0.75, r * 0.75);
-    for (const x of [-0.35, 0.2]) {
-      const band = part(GEO.ring, WHITE, x * r, 0, 0, r * 0.7, r * 0.7, r * 0.5);
-      band.rotation.y = Math.PI / 2;
-    }
+    b.add(GEO.sphere, body, 0, 0, 0, r * 0.95, r * 0.75, r * 0.75);
+    for (const x of [-0.35, 0.2]) b.add(GEO.ring, WHITE, x * r, 0, 0, r * 0.7, r * 0.7, r * 0.5, 0, Math.PI / 2);
+    b.build(root);
   }
   return model;
 }
@@ -292,31 +313,29 @@ function threatModel(def: ThreatDef, color: string): ThreatModel {
 function defenseModel(def: DefenseDef, color: string): { root: Group; color: MeshLambertMaterial } {
   const root = new Group();
   const mat = new MeshLambertMaterial({ color: new Color(color) });
-  const add = (geo: BufferGeometry, m: MeshLambertMaterial, x: number, y: number, z: number, sx: number, sy: number, sz: number, parent: Object3D = root) => {
-    const mesh = new Mesh(geo, m);
-    mesh.position.set(x, y, z);
-    mesh.scale.set(sx, sy, sz);
-    parent.add(mesh);
-    return mesh;
-  };
+  const base = new ModelBuilder();
   // Shared chunky base with wheels.
-  add(GEO.box, SLATE, 0, 10, 0, 56, 14, 40);
-  for (const x of [-20, 20]) for (const z of [-16, 16]) add(GEO.cyl, DARK, x, 6, z, 7, 4, 7).rotation.x = Math.PI / 2;
+  base.add(GEO.box, SLATE, 0, 10, 0, 56, 14, 40);
+  for (const x of [-20, 20]) for (const z of [-16, 16]) base.add(GEO.cyl, DARK, x, 6, z, 7, 4, 7, Math.PI / 2);
   if (def.kind === 'shield') {
-    add(GEO.cyl, SLATE, 0, 22, 0, 10, 12, 10);
-    add(GEO.sphere, mat, 0, 38, 0, 15, 15, 15);
-    add(GEO.sphereLow, WHITE, -5, 44, 9, 4, 4, 4);
+    base.add(GEO.cyl, SLATE, 0, 22, 0, 10, 12, 10);
+    base.add(GEO.sphere, mat, 0, 38, 0, 15, 15, 15);
+    base.add(GEO.sphereLow, WHITE, -5, 44, 9, 4, 4, 4);
   } else {
+    // The barrel group turns toward each shot (aimTurret), so it is built separately.
     const barrel = new Group();
     barrel.name = 'barrel';
     barrel.position.y = 18;
     root.add(barrel);
-    add(GEO.sphere, mat, 0, 0, 0, 13, 10, 13, barrel);
+    const top = new ModelBuilder();
+    top.add(GEO.sphere, mat, 0, 0, 0, 13, 10, 13);
     const tubeW = def.defenseId === 'long_range_aa' ? 9 : 6;
-    add(GEO.cyl, mat, -6, 18, 0, tubeW, 30, tubeW, barrel);
-    add(GEO.cyl, mat, 6, 18, 0, tubeW, 30, tubeW, barrel);
-    add(GEO.cyl, WHITE, -6, 30, 0, tubeW * 0.7, 4, tubeW * 0.7, barrel);
-    add(GEO.cyl, WHITE, 6, 30, 0, tubeW * 0.7, 4, tubeW * 0.7, barrel);
+    for (const x of [-6, 6]) {
+      top.add(GEO.cyl, mat, x, 18, 0, tubeW, 30, tubeW);
+      top.add(GEO.cyl, WHITE, x, 30, 0, tubeW * 0.7, 4, tubeW * 0.7);
+    }
+    top.build(barrel);
   }
+  base.build(root);
   return { root, color: mat };
 }

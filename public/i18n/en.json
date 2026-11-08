@@ -101,5 +101,14 @@
   "settings.export_failed": "Could not save the file. Please try again.",
   "settings.reset": "Reset everything",
   "settings.reset_confirm": "Tap again to reset",
-  "settings.reset_warning": "This deletes all progress, coins, settings and play data on this device. Export first if you need the data."
+  "settings.reset_warning": "This deletes all progress, coins, settings and play data on this device. Export first if you need the data.",
+  "menu.city": "My city",
+  "city.title": "My city",
+  "city.recenter": "Recenter",
+  "city.help": "Drag to move · Pinch to zoom · Twist with two fingers to turn",
+  "settings.quality": "Graphics",
+  "settings.quality_low": "Low",
+  "settings.quality_medium": "Medium",
+  "settings.quality_high": "High",
+  "settings.quality_note": "Low runs best on older phones. High adds sun shadows and more trees and houses."
 }

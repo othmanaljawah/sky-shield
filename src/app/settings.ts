@@ -16,6 +16,7 @@ export function applySettings(ctx: AppContext): void {
   root.dataset.colorBlind = String(s.colorBlind);
   // Bigger HUD buttons in easy-assist mode (larger tap targets).
   root.dataset.assist = String(s.assist);
+  ctx.world3d.setQuality(s.quality);
 }
 
 export function openSettings(ctx: AppContext, onBack: () => void): void {
@@ -52,5 +53,7 @@ export async function exportPlayData(ctx: AppContext): Promise<string> {
 export async function resetEverything(ctx: AppContext): Promise<void> {
   await ctx.services.save.remove('profile');
   ctx.services.analytics.reset();
+  // Let the next tester's first launch pick the graphics level again (see main.ts).
+  localStorage.removeItem('bdp.autoQuality');
   location.reload();
 }

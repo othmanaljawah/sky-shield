@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.8.0 (milestone 8: camera and graphics quality) — 2026-11-08
+Start of the updated spec (3D city-builder view). Gameplay is unchanged.
+- **City view ("My city" on the main menu)** with a city-builder camera:
+  - One finger drags the ground; mouse drag works too.
+  - Two-finger pinch zooms, as does the mouse wheel.
+  - Two-finger twist turns the view, limited to ±40°.
+  - "Recenter" returns to the start view.
+  - Limits keep the city in view. The camera glides between the title screen and the city view.
+  - During stages (Defense mode) the camera stays locked on the base, so every touch still aims.
+  - Build mode (milestone 9) will grow from this screen.
+- **Graphics quality: Low / Medium / High** in Settings, saved with the profile. It applies instantly.
+  - High adds real lighting and sun shadows, plus more trees and houses.
+  - Low halves the countryside and drops bushes and most clouds.
+  - First launch picks Low on weaker phones (4 cores or fewer, or 2 GB or less), otherwise Medium.
+- **Level of detail:** countryside is built in chunks, each with a full and a simple model.
+- **Fewer draw calls:** each threat and launcher model is merged per colour (2 to 5 draw calls instead of 7 to 12). Each cloud is one mesh. The busiest High frame dropped from 690 to 250 draw calls.
+- **Performance budgets** documented in `docs/PERF_BUDGETS.md` and checked by unit tests for the static scene. `?debug` now shows draw calls, triangles, textures and quality.
+- Emulated budget phone, boss stage: Low 54 fps, Medium 50 fps, High 38 fps.
+- Fixed: changing quality while the game ran turned the city's walls black. The window texture is now created once and reused.
+- Drone rotors no longer "spin": spinning a ring around its own axis was invisible and cost 4 extra draw calls per drone. Drones now wobble gently instead.
+- 77 unit tests, up from 67.
+
 ## 0.7.0 (3D view) — 2026-11-08
 - **The game is now drawn in 3D** with three.js: a low-poly city of colourful towers under a glass dome, with fields, houses, trees, hills and drifting clouds, seen from above at an angle. The title screen camera drifts slowly over the city.
 - **New 3D models** (original, toy-like): rockets with fins and a flame, four-rotor drones with spinning rotors, a round banded heavy shell, the Big Carrier with wings, cockpit and lights, and launcher trucks whose barrels turn toward their shots.

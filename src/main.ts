@@ -8,7 +8,7 @@ import './styles.css';
 import Phaser from 'phaser';
 import type { AppContext } from './app/AppContext';
 import { loadContent } from './core/content';
-import { Profile } from './core/Profile';
+import { pickQuality, Profile } from './core/Profile';
 import { Shop } from './core/Shop';
 import type { Language } from './services/interfaces';
 import { LocalAnalyticsService } from './services/LocalAnalyticsService';
@@ -33,11 +33,20 @@ async function fetchJson<T>(path: string): Promise<T> {
   return res.json() as Promise<T>;
 }
 
+const AUTO_QUALITY_KEY = 'bdp.autoQuality';
+
 async function start(): Promise<void> {
   const save = new LocalSaveService();
   const content = await loadContent((p) => fetchJson(p));
   const deviceLang: Language = navigator.language?.toLowerCase().startsWith('ar') ? 'ar' : 'en';
   const profile = await Profile.load(save, deviceLang, content.economy);
+  // First launch only: start weaker phones on Low graphics. Players can change it in Settings.
+  if (!localStorage.getItem(AUTO_QUALITY_KEY)) {
+    const nav = navigator as Navigator & { deviceMemory?: number };
+    profile.updateSettings({ quality: pickQuality(nav.hardwareConcurrency, nav.deviceMemory) });
+    localStorage.setItem(AUTO_QUALITY_KEY, profile.settings.quality);
+    await profile.persist();
+  }
 
   const loc = new LocalizationService((p) => fetchJson(p));
   await loc.init(profile.settings.language);
@@ -49,7 +58,7 @@ async function start(): Promise<void> {
     profile,
     shop: new Shop(content, profile),
     ui,
-    world3d: new World3D(content.world),
+    world3d: new World3D(content.world, profile.settings.quality),
     services: {
       loc,
       save,

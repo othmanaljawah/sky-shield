@@ -137,7 +137,8 @@ src/
   core/        game rules only, no rendering (StageSim, Wallet, Profile, content loader)
   services/    service interfaces + local/stub implementations (save, analytics, ads, purchases, cloud, localisation)
   scenes/      Phaser scenes: pass taps to core/, draw 2D effects (sparks, aim markers, health bars)
-  render3d/    three.js 3D world: city, countryside, dome (World3D) and the moving models (StageView3D)
+  render3d/    three.js 3D world: city, countryside, dome (World3D), moving models (StageView3D),
+               city-builder camera (CityCamera) and performance budgets (budgets.ts)
   ui/          DOM overlay: menus, HUD, results (handles right-to-left Arabic)
   app/         AppContext wiring
 tests/         Vitest unit tests
@@ -147,7 +148,12 @@ How the 3D view works:
 - Gameplay still runs in the flat 1600×900 coordinates of `StageSim`, so rules, balance, taps and tests are unchanged.
 - Those coordinates sit on a tilted "play plane" that faces the camera square-on, at the distance where 1 game unit = 1 screen pixel. Threats and taps land on the same screen spots as in the old 2D version; the ground and city around the plane are seen from above at 20°, in perspective.
 - Buildings are kept behind the plane, so they never hide a threat.
-- three.js draws inside Phaser's WebGL2 context (one canvas). Static scenery is merged into a few meshes with lighting baked into vertex colours; only moving models use real lights.
+- three.js draws inside Phaser's WebGL2 context (one canvas). Static scenery is merged into a few meshes with lighting baked into vertex colours; only moving models use real lights (on High, everything is lit and casts sun shadows).
+- Camera modes:
+  - **Defense mode** (in a stage): locked on the base, every touch aims.
+  - **City view** ("My city"): one-finger pan, pinch zoom, limited twist rotation.
+  - **Title screen**: a slow drift.
+- Graphics quality (Low/Medium/High), level of detail and the measured budgets: see [docs/PERF_BUDGETS.md](docs/PERF_BUDGETS.md).
 
 Rules:
 - Game rules live in `src/core` and never in UI code.
@@ -197,7 +203,7 @@ Prices live in `defenses.json`: each level's `price` is the cost to reach that l
 
 ## Settings, audio and accessibility
 
-- **Settings** (menu ⚙️ or pause menu): language, music and sound-effects volume, text size (S/M/L) and colour-blind friendly colours. They are saved with the player profile.
+- **Settings** (menu ⚙️ or pause menu): language, music and sound-effects volume, text size (S/M/L), colour-blind friendly colours and graphics quality (Low/Medium/High; the first launch picks Low or Medium from the phone's cores and memory). They are saved with the player profile.
 - **Audio** goes through `IAudioService`.
   - The current `WebAudioService` synthesises placeholder sounds and music, with no files.
   - To use produced audio later, write another implementation of the same interface; game code calls only `play('pop')`, `setMusic('stage')` and so on.
