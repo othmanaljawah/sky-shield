@@ -5,7 +5,8 @@
 // a ray from the camera to that flight height, so a tap lands exactly where the player sees a threat.
 //
 // Three camera modes:
-//  - 'stage': the defence view (Defense mode), framed so the whole view circle fits any screen.
+//  - 'stage': the defence view (Defense mode), framed so the whole view circle fits any screen;
+//             the player can turn it all the way round, zoom it and swing it to a threat (BattleView).
 //  - 'city':  free city-builder camera (pan, pinch zoom, limited rotation), see CityCamera.
 //  - 'menu':  a slow drift behind the title screen.
 
@@ -18,7 +19,8 @@ import {
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type Phaser from 'phaser';
 import type { CityDef, WorldDef } from '../core/types';
-import { CityCameraState, CityControls } from './CityCamera';
+import { CityCameraState, CityControls, wrapAngle } from './CityCamera';
+import { BattleControls } from './BattleControls';
 import { CityView3D } from './CityView3D';
 import { CityLife, nightAmount, ROADS } from './CityLife';
 
@@ -29,6 +31,11 @@ const STAGE_PITCH = (56 * Math.PI) / 180;
 export const CITY_CENTER_Z = -300;
 /** Height at which threats fly and interceptors burst (world units). */
 export const FLIGHT_ALT = 160;
+/** Battle zoom limits: below 1 shows more than the view circle, above 1 moves closer. */
+export const BATTLE_ZOOM = { min: 0.75, max: 1.8 };
+/** How fast the battle camera eases toward a new angle, zoom or focus (per second). */
+const BATTLE_EASE = 7;
+
 /** Landscape and portrait game-canvas sizes (Phaser's drawing buffer). */
 export const SCREEN_SIZES = { landscape: { width: 1600, height: 900 }, portrait: { width: 900, height: 1600 } };
 const SKY = 0x9fd8ff;
@@ -122,9 +129,16 @@ export class World3D {
   private readonly sky = new Color(SKY);
   /** Everything rebuilt when the quality level changes. */
   private scenery = new Group();
-  /** Defence camera pose: looks at stageTarget from stageTarget + stageOffset. */
+  /** Defence camera pose at angle 0 and zoom 1: looks at stageTarget from stageTarget + stageOffset. */
   private readonly stageTarget = new Vector3();
   private readonly stageOffset = new Vector3();
+  /** How far stageTarget sits from the city centre toward the top of the screen (framing). */
+  private stageShift = 0;
+  /**
+   * The player's battle view: angle round the city (radians), zoom, and a focus point (map
+   * offset of the pivot). Each eases toward its target so turns and swings are smooth.
+   */
+  readonly battle = { yaw: 0, zoom: 1, fx: 0, fy: 0, toYaw: 0, toZoom: 1, toFx: 0, toFy: 0 };
   private readonly raycaster = new Raycaster();
   private readonly ndc = new Vector2();
   private readonly tmp = new Vector3();
@@ -177,6 +191,8 @@ export class World3D {
     this.dome.scale.set(r, DOME_HEIGHT, r);
     this.dome.position.set(0, 0, CITY_CENTER_Z);
     this.dome.renderOrder = 2;
+    // Hidden at rest: battles show it only while the energy shield is on or the city is hit.
+    this.dome.visible = false;
     this.scene.add(this.dome);
     const rimGeo = new CylinderGeometry(1, 1, 6, 48, 1, true);
     this.domeRim = new Mesh(rimGeo, new MeshBasicMaterial({ color: 0xbff4ff, transparent: true, opacity: 0.8, depthWrite: false }));
@@ -209,9 +225,10 @@ export class World3D {
     }
     const p = new Vector3();
     const place = (dist: number, shift: number) => {
+      this.stageShift = shift;
       this.stageTarget.set(0, FLIGHT_ALT * 0.5, CITY_CENTER_Z + shift);
       this.stageOffset.set(0, Math.sin(STAGE_PITCH) * dist, Math.cos(STAGE_PITCH) * dist);
-      this.placeStageCamera(0, 0);
+      this.placeStageCamera(0, 0, 0, false);
     };
     const bounds = () => {
       let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
@@ -291,10 +308,68 @@ export class World3D {
     this.shakeLeft = 0;
     this.controls?.setEnabled(mode === 'city');
     this.cityView?.setBuildMode(mode === 'city');
-    if (mode === 'stage') this.applyNight(0);
+    if (mode === 'stage') {
+      this.applyNight(0);
+      this.resetBattleView(true);
+    }
     if (mode === 'city') this.city.apply(this.camera);
     else this.placeStageCamera(0, 0);
     if (this.blend) this.applyBlend(0);
+  }
+
+  // ---------- battle view (turn, zoom, focus) ----------
+
+  /** Turns the battle view round the city (radians; positive turns the scene clockwise on screen). */
+  turnBattle(delta: number): void {
+    if (Number.isFinite(delta)) this.battle.toYaw += delta;
+  }
+
+  /** Zooms the battle view; factor > 1 moves closer. */
+  zoomBattle(factor: number): void {
+    if (!(factor > 0) || !Number.isFinite(factor)) return;
+    const b = this.battle;
+    b.toZoom = Math.min(BATTLE_ZOOM.max, Math.max(BATTLE_ZOOM.min, b.toZoom * factor));
+    if (b.toZoom <= 1) b.toFx = b.toFy = 0; // zoomed out: everything fits, no need to look off-centre
+  }
+
+  /**
+   * Swings the battle view so a map point (an incoming threat) is at the top of the screen, on
+   * the far side of the city. Zoomed in, the view also slides toward it so it is on screen.
+   */
+  focusBattle(x: number, y: number): void {
+    const b = this.battle;
+    const phi = Math.atan2(y, x);
+    const yaw = Math.atan2(-Math.cos(phi), -Math.sin(phi));
+    b.toYaw = b.yaw + wrapAngle(yaw - b.yaw);
+    const slide = Math.max(0, 1 - 1 / b.toZoom) * Math.min(Math.hypot(x, y), this.def.viewRadius);
+    b.toFx = Math.cos(phi) * slide;
+    b.toFy = Math.sin(phi) * slide;
+  }
+
+  /** Back to the starting battle view (angle 0, whole circle in view). */
+  resetBattleView(instant = false): void {
+    const b = this.battle;
+    b.toYaw = instant ? 0 : b.yaw + wrapAngle(-b.yaw);
+    b.toZoom = 1;
+    b.toFx = b.toFy = 0;
+    if (instant) Object.assign(b, { yaw: 0, zoom: 1, fx: 0, fy: 0 });
+  }
+
+  /** Screen-up direction of the battle view as a map angle (radians; 0 = east, π/2 = south). */
+  get battleUpAngle(): number {
+    const yaw = this.battle.yaw;
+    return Math.atan2(-Math.cos(yaw), -Math.sin(yaw));
+  }
+
+  private easeBattle(dt: number): boolean {
+    const b = this.battle;
+    const k = 1 - Math.exp(-BATTLE_EASE * dt);
+    const before = b.yaw + b.zoom + b.fx + b.fy;
+    b.yaw += (b.toYaw - b.yaw) * k;
+    b.zoom += (b.toZoom - b.zoom) * k;
+    b.fx += (b.toFx - b.fx) * k;
+    b.fy += (b.toFy - b.fy) * k;
+    return Math.abs(b.yaw + b.zoom + b.fx + b.fy - before) > 1e-7;
   }
 
   /** Switches the quality level: rebuilds the scenery and turns sun shadows on or off. */
@@ -339,6 +414,14 @@ export class World3D {
       this.onPlotTap?.(this.cityView?.plotAt(ground.x, ground.z) ?? null);
     });
     this.controls.setEnabled(this.mode === 'city');
+    this.battleControls = new BattleControls(game.canvas, this);
+  }
+
+  /** Two-finger turn and pinch, wheel and keys for the battle view (null in unit tests). */
+  battleControls: BattleControls | null = null;
+
+  get mode3d(): ViewMode {
+    return this.mode;
   }
 
   /** Adds the 3D world as the bottom layer of a Phaser scene; Phaser's 2D effects draw over it. */
@@ -380,11 +463,16 @@ export class World3D {
       this.placeStageCamera(0, 0, Math.sin(this.time * 0.12) * 0.35);
     } else if (this.mode === 'city') {
       this.city.apply(this.camera);
-    } else if (this.shakeLeft > 0) {
-      this.shakeLeft = Math.max(0, this.shakeLeft - dt);
-      const k = (this.shakeLeft / this.shakeTotal) * this.shakeAmount * this.def.viewRadius * 2;
-      this.placeStageCamera((Math.random() - 0.5) * k, (Math.random() - 0.5) * k);
-      if (this.shakeLeft === 0) this.placeStageCamera(0, 0);
+    } else {
+      const moved = this.easeBattle(dt);
+      if (this.shakeLeft > 0) {
+        this.shakeLeft = Math.max(0, this.shakeLeft - dt);
+        const k = (this.shakeLeft / this.shakeTotal) * this.shakeAmount * this.def.viewRadius * 2;
+        this.placeStageCamera((Math.random() - 0.5) * k, (Math.random() - 0.5) * k);
+      } else if (moved || this.shakeTotal > 0) {
+        this.shakeTotal = 0;
+        this.placeStageCamera(0, 0);
+      }
     }
     if (this.blend) this.applyBlend(dt);
   }
@@ -399,15 +487,25 @@ export class World3D {
     if (b.t >= 1) this.blend = null;
   }
 
-  /** Defence camera pose, optionally shaken (dx, dy world units) or turned round the city (yaw radians). */
-  private placeStageCamera(dx: number, dy: number, yaw = 0): void {
-    const off = this.tmp.copy(this.stageOffset);
-    if (yaw) off.applyAxisAngle(UP, yaw);
-    this.camera.position.copy(this.stageTarget).add(off);
+  /**
+   * Defence camera pose, optionally shaken (dx, dy world units) or turned further round the city
+   * (extraYaw radians). In battle the player's angle, zoom and focus apply too (useBattle).
+   */
+  private placeStageCamera(dx: number, dy: number, extraYaw = 0, useBattle = this.mode === 'stage'): void {
+    const b = this.battle;
+    const yaw = (useBattle ? b.yaw : 0) + extraYaw;
+    const zoom = useBattle ? b.zoom : 1;
+    // Pivot: the framing point turns with the view; the focus slides it toward a threat.
+    const pivot = this.tmp2.set(0, 0, this.stageShift).applyAxisAngle(UP, yaw);
+    pivot.x += useBattle ? b.fx : 0;
+    pivot.z += CITY_CENTER_Z + (useBattle ? b.fy : 0);
+    pivot.y = this.stageTarget.y;
+    const off = this.tmp.copy(this.stageOffset).multiplyScalar(1 / zoom).applyAxisAngle(UP, yaw);
+    this.camera.position.copy(pivot).add(off);
     this.camera.position.x += dx;
     this.camera.position.y += dy;
     this.camera.up.copy(UP);
-    this.camera.lookAt(this.stageTarget.x + dx, this.stageTarget.y + dy, this.stageTarget.z);
+    this.camera.lookAt(pivot.x + dx, pivot.y + dy, pivot.z);
     this.camera.updateMatrixWorld();
   }
 

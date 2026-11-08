@@ -211,6 +211,23 @@ html[lang='ar'] body { font-family: 'Noto Sans Arabic', 'Noto Sans', system-ui, 
 html[dir='rtl'] .bar { transform: scaleX(-1); } /* bar drains toward the reading start */
 .wave { background: var(--panel); border-radius: 999px; padding: 0.35rem 0.9rem; font-weight: 700; font-size: 0.95rem; }
 .hud-top .btn.icon { margin-inline-start: auto; }
+.hud-top .view-btn { font-size: 1.3rem; padding: 0; }
+.hud-top .view-btn + .view-btn { margin-inline-start: -0.3rem; }
+.hud-top .view-btn:first-of-type { margin-inline-start: auto; }
+.hud-top .view-btn ~ .btn.icon:not(.view-btn) { margin-inline-start: 0; }
+.view-btn.on { background: #dff8ff; box-shadow: 0 0 0 3px #fff, 0 0 12px rgba(127, 227, 255, 0.9); }
+/* Coverage legend under the top bar, only while the overlay is on. */
+.coverage-legend {
+  position: absolute; top: calc(max(10px, env(safe-area-inset-top)) + 62px); inset-inline-end: max(12px, env(safe-area-inset-right));
+  display: flex; gap: 0.7rem; background: var(--panel); border-radius: 999px; padding: 0.25rem 0.8rem;
+  font-size: 0.8rem; font-weight: 700; pointer-events: none;
+}
+.coverage-legend[hidden] { display: none; }
+.coverage-legend .legend-item { display: flex; align-items: center; gap: 0.3rem; }
+.coverage-legend .swatch { width: 12px; height: 12px; border-radius: 3px; }
+/* Portrait: above the launcher row, clear of the radar in the top corner. */
+html[data-orientation='portrait'] .coverage-legend { top: auto; bottom: calc(max(10px, env(safe-area-inset-bottom)) + 66px); inset-inline: 12px; justify-content: center; }
+
 /* Round radar of the whole battle map, in the bottom corner opposite the launcher dock. */
 .radar {
   position: absolute; bottom: max(10px, env(safe-area-inset-bottom));

@@ -1,4 +1,4 @@
-# Acceptance Status (0.13.0)
+# Acceptance Status (0.14.0)
 
 This checks the prototype against `build-prompt.md`, section 11 (acceptance criteria) and the updated section 3 (scope), on 2026-11-08.
 
@@ -27,9 +27,9 @@ This checks the prototype against `build-prompt.md`, section 11 (acceptance crit
 
 | Item | Status | Notes |
 | --- | --- | --- |
-| Tilted top-down 3D camera with pan, pinch zoom and full 360° orbit, plus "focus on threat" | **Partly** | "My city": one-finger pan, pinch, two-finger twist (±40°), recenter; tested with real touch on the emulator. Full 360° orbit (city and battle) and the focus-on-threat button: milestone 14. |
+| Tilted top-down 3D camera with pan, pinch zoom and full 360° orbit, plus "focus on threat" | **Met** (real-touch check of the battle twist pending) | "My city": one-finger pan, pinch, full twist, recenter. Battle: two-finger twist (all round) and pinch while one finger aims; 🎯 swings to the most urgent threat. |
 | Build mode and Defense mode | **Partly** | Build mode: plots, build and upgrade (0.9.0). Defense mode: the camera frames the whole view circle round the base and the radar is active. Defences stand on launch pads and move between them during a stage; choosing their pads in Build mode is milestone 15 (#24). |
-| 360° defence: threats from all sides, range / firing arc / blind spot, radar ring, edge arrows, coverage overlay, directions shown before each wave | **Partly** | 0.13.0: 8 directions; pads; range, sector and blind spot per launcher, shaded when selected; round radar with the next wave's directions; edge arrows for threats outside the view and for the next wave. Coverage overlay toggle: milestone 14. |
+| 360° defence: threats from all sides, range / firing arc / blind spot, radar ring, edge arrows, coverage overlay, directions shown before each wave | **Partly** | 0.13.0: 8 directions; pads; range, sector and blind spot per launcher, shaded when selected; round radar with the next wave's directions; edge arrows for threats outside the view and for the next wave. Coverage overlay toggle (0.14.0): strong / weak / not covered. The radar turns with the view. |
 | City scene: grid plots, power station, water plant, homes, vehicles, citizens, day/night | **Met** (richer city: milestone 16) | Buildings have light, capped effects in battles. Cars, citizens and a 150 s day/night cycle; battles stay in daylight. |
 | 3D performance: budgets documented, level-of-detail models, low/medium/high quality | **Met** (real-device numbers pending) | docs/PERF_BUDGETS.md; budgets checked by unit tests; LOD countryside chunks; Graphics setting. |
 | Portrait and landscape layouts, both tested | **Met** (0.13.0 checked in the browser; emulator pass in milestone 18) | Both layouts play the same stage data; the same view circle fills the short side of the screen. Analytics compare the layouts so the playtest can choose. |

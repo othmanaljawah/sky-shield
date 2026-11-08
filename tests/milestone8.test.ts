@@ -16,7 +16,7 @@ describe('city camera', () => {
     expect({ x: c.x, z: c.z, distance: c.distance, yaw: c.yaw }).toEqual(CITY_CAMERA_HOME);
   });
 
-  it('keeps pan, zoom and rotation inside the limits', () => {
+  it('keeps pan and zoom inside the limits, and turns all the way round', () => {
     const L = CITY_CAMERA_LIMITS;
     const c = new CityCameraState();
     c.pan(1e6, -1e6);
@@ -28,10 +28,13 @@ describe('city camera', () => {
     c.zoom(0); // a broken pinch must not break the camera
     c.zoom(Number.NaN);
     expect(c.distance).toBe(L.maxDistance);
-    c.rotate(10);
-    expect(c.yaw).toBe(L.maxYaw);
-    c.rotate(-20);
-    expect(c.yaw).toBe(-L.maxYaw);
+    // Rotation goes all the way round and wraps.
+    c.rotate(Math.PI * 1.5);
+    expect(c.yaw).toBeCloseTo(-Math.PI / 2, 9);
+    c.rotate(Math.PI / 2);
+    expect(c.yaw).toBeCloseTo(0, 9);
+    c.rotate(Number.NaN);
+    expect(c.yaw).toBeCloseTo(0, 9);
   });
 
   it('looks down at the city at the city-builder angle', () => {

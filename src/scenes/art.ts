@@ -8,6 +8,9 @@ export function colorOf(def: { color: string; colorBlindColor?: string }, colorB
   return colorBlind && def.colorBlindColor ? def.colorBlindColor : def.color;
 }
 
+/** Coverage overlay colours (Okabe-Ito, safe for colour-blind players): 2+ launchers, 1, none. */
+export const COVERAGE_COLORS = { strong: '#009E73', weak: '#F0E442', none: '#D55E00' };
+
 /** Textures for 2D effects: the sparks of destroyed threats. */
 export function generateTextures(scene: Phaser.Scene): void {
   const g = scene.make.graphics({}, false);

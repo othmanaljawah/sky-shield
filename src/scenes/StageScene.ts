@@ -68,6 +68,8 @@ export class StageScene extends Phaser.Scene {
   /** Part of the canvas not covered by the HUD (measured lazily; reset when the screen changes). */
   private freeRect: ScreenRect | null = null;
   private clock = 0;
+  /** Coverage overlay switched on by the player (HUD toggle). */
+  private coverageOn = false;
 
   constructor(private readonly ctx: AppContext) {
     super('Stage');
@@ -101,6 +103,7 @@ export class StageScene extends Phaser.Scene {
     this.press = null;
     this.usage = {};
     this.freeRect = null;
+    this.coverageOn = false;
   }
 
   create(): void {
@@ -227,6 +230,11 @@ export class StageScene extends Phaser.Scene {
 
   update(_time: number, deltaMs: number): void {
     const dt = Math.min(deltaMs / 1000, MAX_DT);
+    // A second finger turns or zooms the view: stop firing and dragging with the first one.
+    if (this.ctx.world3d.battleControls?.gesture) {
+      this.hold = null;
+      this.press = null;
+    }
     if (!this.paused) {
       if (this.hold && !this.ended) this.sim.fireAt(this.hold.x, this.hold.y, true);
       this.sim.update(dt);
@@ -291,7 +299,9 @@ export class StageScene extends Phaser.Scene {
           angle: bearingToAngle(world.lanes[w.lane].angle), color: colorOf(this.content.threats[w.threat], cb), soon: w.secondsLeft > 0,
         })),
         slowed: this.sim.threatTimeScale < 1,
+        rotation: this.ctx.world3d.battle.yaw,
       },
+      coverage: this.coverageOn,
     };
   }
 
@@ -301,7 +311,7 @@ export class StageScene extends Phaser.Scene {
   }
 
   private onPointerDown(gx: number, gy: number): void {
-    if (this.paused || this.ended) return;
+    if (this.paused || this.ended || this.ctx.world3d.battleControls?.gesture) return;
     // Launchers are picked by where they appear on screen.
     const reach = LAUNCHER_TAP_RADIUS * (this.sim.assist?.tapRadiusScale ?? 1);
     let hit: { uid: number; kind: string } | null = null;
@@ -328,7 +338,35 @@ export class StageScene extends Phaser.Scene {
     if (this.paused || this.ended) return;
     const [kind, id] = key.split(':');
     if (kind === 'a') this.sim.useAbility(id);
+    else if (kind === 'v') this.onViewButton(id);
     else this.sim.select(Number(id));
+  }
+
+  /** View buttons: focus on the most urgent threat, or show what the launchers cover. */
+  private onViewButton(id: string): void {
+    this.countUse(id); // reported with the result as used_focus / used_coverage
+    if (id === 'coverage') {
+      this.coverageOn = !this.coverageOn;
+      this.view.showCoverage = this.coverageOn;
+      return;
+    }
+    const w3d = this.ctx.world3d;
+    const world = this.content.world;
+    // Most urgent = soonest to reach the city.
+    const eta = (t: { x: number; y: number; vx: number; vy: number }) => (StageSim.distance(t) - world.baseRadius) / Math.max(1, Math.hypot(t.vx, t.vy));
+    const t = [...this.sim.threats].sort((a, b) => eta(a) - eta(b))[0];
+    if (t) {
+      w3d.focusBattle(t.x, t.y);
+      return;
+    }
+    // Nothing in the air yet: look toward where the next wave comes from, else back to the full view.
+    const next = this.sim.laneWarnings()[0];
+    if (next) {
+      const a = bearingToAngle(world.lanes[next.lane].angle);
+      w3d.focusBattle(Math.cos(a) * world.viewRadius, Math.sin(a) * world.viewRadius);
+    } else {
+      w3d.resetBattleView();
+    }
   }
 
   private countUse(id: string): void {

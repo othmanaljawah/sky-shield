@@ -47,7 +47,7 @@
   "stage.w1_s4.name": "Heavy Shells",
   "stage.w1_s5.name": "The Big Carrier",
   "hint.w1_s2": "Threats can now come from any side! Arrows at the edge of the screen and marks on the radar show where the next wave comes from. Drag a launcher to another pad to face that side. The short-range launcher is great against drone swarms; the long-range launcher is best for rockets. Tap the buttons to switch.",
-  "hint.w1_s3": "When the sky gets busy, tap Slow. Threats slow down for a few seconds, but your launchers keep working at full speed.",
+  "hint.w1_s3": "When the sky gets busy, tap Slow. Threats slow down for a few seconds, but your launchers keep working at full speed. Tip: turn and zoom the view with two fingers, or tap 🎯 to look at the most urgent threat.",
   "hint.w1_s4": "Heavy Shells are tough: hit them again and again with the long-range launcher. Tap Shield just before one lands to protect the city.",
   "hint.w1_s5": "A Big Carrier is coming! It drops small drones as it flies. Keep hitting it with long-range fire and clear the drones with short-range.",
   "tip.w1_s1": "Aim where the rocket is going, not where it is now.",
@@ -125,5 +125,10 @@
   "building.homes.effect": "+{value}% coins for every win",
   "result.city_bonus": "City bonus +{coins}",
   "app.rotate_back": "Turn your phone back the way it was to keep playing this stage.",
-  "feedback.blind_spot": "Blind spot"
+  "feedback.blind_spot": "Blind spot",
+  "hud.focus": "Focus on the most urgent threat",
+  "hud.coverage": "Show what your launchers cover",
+  "hud.coverage_strong": "Strong",
+  "hud.coverage_weak": "Weak",
+  "hud.coverage_none": "Not covered"
 }

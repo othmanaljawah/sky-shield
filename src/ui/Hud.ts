@@ -3,6 +3,7 @@
 
 import type { ThreatBehavior } from '../core/types';
 import { h, type UiRoot } from './UiRoot';
+import { COVERAGE_COLORS } from '../scenes/art';
 
 export interface HudButton {
   /** Stable key, e.g. "d:3" for a defence or "a:slow_time" for an ability. */
@@ -48,7 +49,11 @@ export interface HudState {
     view: number;
     lanes: RadarLane[];
     slowed: boolean;
+    /** Battle camera angle (radians): the radar turns with the view so its top is the screen's top. */
+    rotation: number;
   };
+  /** Coverage overlay on (shows the legend and lights the toggle). */
+  coverage: boolean;
 }
 
 export class Hud {
@@ -57,6 +62,9 @@ export class Hud {
   private readonly buttonBar: HTMLElement;
   private readonly radar: HTMLCanvasElement;
   private readonly radarCtx: CanvasRenderingContext2D;
+  private readonly coverageBtn: HTMLElement;
+  private readonly legend: HTMLElement;
+  private lastCoverage: boolean | null = null;
   private buttons = new Map<string, { btn: HTMLElement; fill: HTMLElement; state: string }>();
   private lastWave = -1;
   private lastShield = -1;
@@ -70,6 +78,12 @@ export class Hud {
     this.buttonBar = h('div', { class: 'defense-bar' });
     this.radar = h('canvas', { class: 'radar', role: 'img', 'aria-label': t('hud.radar') });
     this.radarCtx = this.radar.getContext('2d')!;
+    // View buttons: swing the camera to the most urgent threat, and show what the launchers cover.
+    const press = (key: string) => (e: Event) => { e.stopPropagation(); this.onButton(key); };
+    this.coverageBtn = h('button', { class: 'btn icon view-btn', 'aria-label': t('hud.coverage'), title: t('hud.coverage'), 'aria-pressed': 'false', onpointerdown: press('v:coverage') }, '◍');
+    const swatch = (color: string, key: string) => h('span', { class: 'legend-item' }, h('span', { class: 'swatch', style: { background: color } }), t(key));
+    this.legend = h('div', { class: 'coverage-legend', hidden: true },
+      swatch(COVERAGE_COLORS.strong, 'hud.coverage_strong'), swatch(COVERAGE_COLORS.weak, 'hud.coverage_weak'), swatch(COVERAGE_COLORS.none, 'hud.coverage_none'));
     ui.hudLayer.replaceChildren(
       h('div', { class: 'hud-top' },
         h('div', { class: 'shield' },
@@ -77,8 +91,11 @@ export class Hud {
           h('div', { class: 'bar', role: 'progressbar', 'aria-label': t('hud.shield') }, this.shieldFill),
         ),
         this.waveLabel,
+        h('button', { class: 'btn icon view-btn', 'aria-label': t('hud.focus'), title: t('hud.focus'), onpointerdown: press('v:focus') }, '🎯'),
+        this.coverageBtn,
         h('button', { class: 'btn icon', 'aria-label': t('hud.pause'), onclick: () => this.onPause() }, 'II'),
       ),
+      this.legend,
       this.buttonBar,
       this.radar,
     );
@@ -106,6 +123,12 @@ export class Hud {
       entry.btn.classList.toggle('active', b.active);
       entry.btn.classList.toggle('ready', b.ready >= 1 && !b.active);
       entry.fill.style.transform = `scaleX(${1 - Math.round(b.ready * 50) / 50})`;
+    }
+    if (s.coverage !== this.lastCoverage) {
+      this.lastCoverage = s.coverage;
+      this.coverageBtn.classList.toggle('on', s.coverage);
+      this.coverageBtn.setAttribute('aria-pressed', String(s.coverage));
+      this.legend.hidden = !s.coverage;
     }
     this.pulse += dt;
     // The radar is a small minimap: 30 redraws a second is plenty.
@@ -176,12 +199,13 @@ export class Hud {
     g.fill();
 
     // Directions of the next wave: marks on the rim (pulsing until the wave starts).
+    const cos = Math.cos(r.rotation), sin = Math.sin(r.rotation);
     for (const l of r.lanes) {
       g.globalAlpha = l.soon ? glow : 0.9;
       g.strokeStyle = l.color;
       g.lineWidth = 4;
       g.beginPath();
-      g.arc(cx, cy, R - 2, l.angle - 0.28, l.angle + 0.28);
+      g.arc(cx, cy, R - 2, l.angle + r.rotation - 0.28, l.angle + r.rotation + 0.28);
       g.stroke();
     }
     g.lineWidth = 1;
@@ -190,8 +214,9 @@ export class Hud {
     for (const b of r.blips) {
       const d = Math.hypot(b.x, b.y);
       const k = d > 1 ? 1 / d : 1;
-      const x = cx + b.x * k * R;
-      const y = cy + b.y * k * R;
+      // Turned with the camera, so a blip at the radar's top is at the top of the screen.
+      const x = cx + (b.x * cos - b.y * sin) * k * R;
+      const y = cy + (b.x * sin + b.y * cos) * k * R;
       g.globalAlpha = d > r.view ? glow : 1;
       g.fillStyle = b.color;
       g.beginPath();

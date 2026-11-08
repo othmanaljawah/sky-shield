@@ -153,8 +153,8 @@ How the battle and the 3D view work:
 - **The 3D view:** map (x, y) is the ground (x, z) around the city centre, and threats fly at one height (`FLIGHT_ALT`). A tap is turned into a map point where the ray from the camera crosses that height, so it lands exactly where the player sees a threat. Downtown buildings stay below that height, so they never hide a threat.
 - three.js draws inside Phaser's WebGL2 context (one canvas). Static scenery is merged into a few meshes with lighting baked into vertex colours; only moving models use real lights (on High, everything is lit and casts sun shadows).
 - Camera modes:
-  - **Defense mode** (in a stage): framed so the whole view circle fits the screen in both layouts; touches aim or move launchers.
-  - **City view** ("My city"): one-finger pan, pinch zoom, limited twist rotation.
+  - **Defense mode** (in a stage): starts framed so the whole view circle fits the screen in both layouts. One finger aims or moves launchers; two fingers turn (all the way round) and zoom; 🎯 swings to the most urgent threat (`World3D.focusBattle`, `render3d/BattleControls.ts`).
+  - **City view** ("My city"): one-finger pan, pinch zoom, full twist rotation.
   - **Title screen**: a slow turn around the city.
 - Graphics quality (Low/Medium/High), level of detail and the measured budgets: see [docs/PERF_BUDGETS.md](docs/PERF_BUDGETS.md).
 
@@ -242,7 +242,7 @@ All events are stored on the device only (`LocalAnalyticsService`). Each device 
 | Event | Data |
 | --- | --- |
 | `stage_start` | stageId; `assisted` (adaptive help); `easyAssist` (setting); `orientation`; city effects `cityShield`, `cityRechargePercent`, `cityCoinPercent` |
-| `stage_win`, `stage_fail` | stageId, timeSeconds, shieldRemaining, stars, assisted, `orientation`, `cityBonusCoins` (wins), `used_<defence or ability>` counts |
+| `stage_win`, `stage_fail` | stageId, timeSeconds, shieldRemaining, stars, assisted, `orientation`, `cityBonusCoins` (wins), `used_<defence or ability>` counts, plus `used_moved` (launcher moves), `used_focus` and `used_coverage` |
 | `building_built`, `building_upgraded` | buildingId, plotId, level, price, balanceAfter |
 | `quit_during_stage` | stageId, timeSeconds, wave, reason (`menu` or `app_hidden`), `orientation` |
 | `defense_bought`, `defense_upgraded` | defenseId, level, price, source (`coins` or `earned`) |
@@ -256,7 +256,10 @@ To get the data out, use **Settings → Playtest → Export play data**. `npm ru
 - **Fire:** tap the sky to fire the selected launcher; hold to keep firing there.
 - **Switch launcher:** tap a launcher button at the bottom, or tap the launcher itself.
 - **Move a launcher:** press it and drag it to another pad (free pads light up). It turns to face away from the city there.
-- **Energy Shield:** tap the Shield button to turn on the dome.
+- **Turn and zoom the view:** two fingers (twist to turn, pinch to zoom). Desktop: mouse wheel, Q / E, arrow keys.
+- **🎯 Focus:** swings the view to the most urgent threat.
+- **◍ Coverage:** shows which zones round the city are covered strongly, weakly or not at all.
+- **Energy Shield:** tap the Shield button to raise the dome. At rest the shield is only a thin glowing edge round the city.
 - **Slow Time:** tap the Slow button.
 - **Radar** (round, in a bottom corner): the whole map, wider than the screen. Threats show as soon as they appear; marks on the rim show where the next wave comes from.
 - **Arrows** at the screen edge point at threats outside the view and at the next wave's directions. The shaded area around the selected launcher is what it can hit.

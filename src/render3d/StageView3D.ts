@@ -2,17 +2,24 @@
 // Original, toy-like shapes; nothing resembles real-world equipment.
 
 import {
-  BoxGeometry, BufferGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial, Object3D,
+  BoxGeometry, BufferGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial, Object3D,
   RingGeometry, SphereGeometry, TorusGeometry, type Material,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { DefenseState, InterceptorState, StageSim } from '../core/StageSim';
 import type { DefenseDef, InterceptorLevel, ThreatDef } from '../core/types';
-import { colorOf } from '../scenes/art';
+import { colorOf, COVERAGE_COLORS } from '../scenes/art';
 import { CITY_CENTER_Z, DOME_HEIGHT, FLIGHT_ALT, type World3D } from './World3D';
 
 /** Threats are drawn larger than their hit radius so they read clearly on small phones. */
 const THREAT_ART_SCALE = 2;
+/** The shield's resting edge glow. */
+const RIM_COLOR = 0x9fe8ff;
+const RIM_OPACITY = 0.8;
+/** Coverage overlay grid: rings from the base edge outward, and slices round the circle. */
+const COVERAGE_RING = 45;
+const COVERAGE_SLICES = 72;
+
 /** Height of a launcher's barrel top, where interceptors start their climb. */
 export const LAUNCH_HEIGHT = 34;
 
@@ -63,6 +70,11 @@ export class StageView3D {
   private readonly reach = new Mesh(new BufferGeometry(), new MeshBasicMaterial({ transparent: true, opacity: 0.13, depthWrite: false, side: DoubleSide }));
   private readonly reachEdge = new Mesh(new BufferGeometry(), new MeshBasicMaterial({ transparent: true, opacity: 0.6, depthWrite: false, side: DoubleSide }));
   private reachKey = '';
+  /** Coverage overlay: map cells round the city coloured by how many launchers reach them. */
+  private readonly coverage = new Mesh(new BufferGeometry(), new MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.45, depthWrite: false, side: DoubleSide }));
+  private coverageKey = '';
+  /** Whether the player switched the coverage overlay on. */
+  showCoverage = false;
   private domeFlash = 0;
   private time = 0;
 
@@ -80,14 +92,31 @@ export class StageView3D {
     }
     this.reach.rotation.x = this.reachEdge.rotation.x = -Math.PI / 2;
     this.reach.renderOrder = this.reachEdge.renderOrder = 3;
-    this.group.add(this.reach, this.reachEdge);
+    this.coverage.renderOrder = 2;
+    this.coverage.visible = false;
+    this.group.add(this.reach, this.reachEdge, this.coverage);
   }
 
   dispose(): void {
     this.group.removeFromParent();
     this.reach.geometry.dispose();
     this.reachEdge.geometry.dispose();
+    this.coverage.geometry.dispose();
     this.world.dome.scale.y = DOME_HEIGHT;
+    this.world.dome.visible = false;
+    this.world.domeRim.material.opacity = RIM_OPACITY;
+    this.world.domeRim.material.color.setHex(RIM_COLOR);
+  }
+
+  /** Rebuilds the coverage overlay when a launcher moved or changed level (cheap otherwise). */
+  private updateCoverage(sim: StageSim): void {
+    this.coverage.visible = this.showCoverage;
+    if (!this.showCoverage) return;
+    const key = sim.defenses.map((d) => `${d.uid}:${d.pad}:${d.level}`).join('|');
+    if (key === this.coverageKey) return;
+    this.coverageKey = key;
+    this.coverage.geometry.dispose();
+    this.coverage.geometry = coverageGeometry(sim);
   }
 
   /** Shows the range and firing sector of the launcher being pressed, or else the selected one. */
@@ -238,17 +267,56 @@ export class StageView3D {
     }
 
     this.updateReach(sim, pressedUid);
+    this.updateCoverage(sim);
 
-    // City dome: brighter when the energy shield is on, flashes when hit.
-    this.domeFlash = Math.max(0, this.domeFlash - dt * 3);
+    // Shield: a thin glowing edge round the city. The dome itself shows only while the energy
+    // shield is on, or for a moment when the city is hit, so it never hides the city.
+    this.domeFlash = Math.max(0, this.domeFlash - dt * 2.5);
     const energy = sim.defenses.some((d) => d.activeTime > 0);
     const dome = this.world.dome;
-    const color = this.domeFlash > 0 && !energy ? 0xffb36b : energy ? 0x7fe3ff : 0x9fe8ff;
-    dome.material.color.setHex(color);
-    dome.material.opacity = (energy ? 0.42 : 0.14 + 0.18 * sim.shieldFraction) + this.domeFlash * 0.4;
-    dome.scale.y = energy ? DOME_HEIGHT * 1.15 : DOME_HEIGHT;
-    this.world.domeRim.material.color.setHex(color);
+    const color = this.domeFlash > 0 && !energy ? 0xffb36b : energy ? 0x7fe3ff : RIM_COLOR;
+    dome.visible = energy || this.domeFlash > 0;
+    if (dome.visible) {
+      dome.material.color.setHex(color);
+      dome.material.opacity = energy ? 0.36 + this.domeFlash * 0.2 : this.domeFlash * 0.42;
+      dome.scale.y = energy ? DOME_HEIGHT * 1.1 : DOME_HEIGHT;
+    }
+    const rim = this.world.domeRim.material;
+    rim.color.setHex(color);
+    rim.opacity = Math.min(1, 0.35 + 0.35 * sim.shieldFraction + this.domeFlash * 0.4 + (energy ? 0.3 : 0));
   }
+}
+
+/**
+ * Coverage overlay at flight height (just under the threats): each cell of a polar grid round the
+ * city is coloured by how many launchers can hit its centre: 2+ strong, 1 weak, 0 not covered.
+ */
+export function coverageGeometry(sim: StageSim): BufferGeometry {
+  const { baseRadius, viewRadius } = sim.content.world;
+  const colors = [new Color(COVERAGE_COLORS.none), new Color(COVERAGE_COLORS.weak), new Color(COVERAGE_COLORS.strong)];
+  const pos: number[] = [];
+  const col: number[] = [];
+  const y = FLIGHT_ALT - 4;
+  const launchers = sim.defenses.filter((d) => d.def.kind === 'interceptor');
+  for (let r0 = baseRadius; r0 < viewRadius; r0 += COVERAGE_RING) {
+    const r1 = Math.min(viewRadius, r0 + COVERAGE_RING);
+    for (let i = 0; i < COVERAGE_SLICES; i++) {
+      const a0 = (i / COVERAGE_SLICES) * Math.PI * 2;
+      const a1 = ((i + 1) / COVERAGE_SLICES) * Math.PI * 2;
+      const rm = (r0 + r1) / 2, am = (a0 + a1) / 2;
+      const n = launchers.filter((d) => sim.coverage(d, Math.cos(am) * rm, Math.sin(am) * rm) === 'ok').length;
+      const c = colors[Math.min(2, n)];
+      const p = (r: number, a: number) => [Math.cos(a) * r, y, CITY_CENTER_Z + Math.sin(a) * r];
+      for (const v of [p(r0, a0), p(r1, a0), p(r1, a1), p(r0, a0), p(r1, a1), p(r0, a1)]) {
+        pos.push(...v);
+        col.push(c.r, c.g, c.b);
+      }
+    }
+  }
+  const g = new BufferGeometry();
+  g.setAttribute('position', new Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new Float32BufferAttribute(col, 3));
+  return g;
 }
 
 /**
@@ -258,7 +326,7 @@ export class StageView3D {
 function reachGeometry(d: DefenseState, s: InterceptorLevel, edge: boolean): BufferGeometry {
   const arc = ((d.def.arcDegrees ?? 360) * Math.PI) / 180;
   const full = arc >= Math.PI * 2 - 1e-6;
-  // After the turn, a ring angle θ points at map angle -θ.
+  // After the turn, a ring angle Î¸ points at map angle -Î¸.
   const start = full ? 0 : -d.facing - arc / 2;
   const inner = edge ? s.range - 6 : d.def.minRange ?? 0;
   return new RingGeometry(Math.max(0.1, inner), s.range, full ? 64 : Math.max(8, Math.round(arc * 12)), 1, start, full ? Math.PI * 2 : arc);

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.14.0 (milestone 14: the 3D defence view) — 2026-11-08
+- **Turn the battle view all the way round** with a two-finger twist, and **zoom** with a pinch. One finger still aims, fires and drags launchers; while two fingers are down, firing stops. Desktop: mouse wheel to zoom; Q / E or the arrow keys to turn and zoom.
+- **Focus on threat (🎯):** swings the camera so the most urgent threat (the one that reaches the city soonest) is at the top of the screen. When zoomed in, it also slides the view toward the threat. With nothing in the air, it looks toward the next wave.
+- **Coverage overlay (◍):** colours the area round the city by how many launchers can hit it: strong (2 or more), weak (1) or not covered. It updates when a launcher moves. The colours are safe for colour-blind players, and a legend shows while it is on.
+- **The radar turns with the camera**, so its top is always the top of the screen.
+- **No dome over the city.** The shield is a thin glowing edge that brightens with the shield level. The dome appears only while the Energy Shield is on, or for a moment when the city is hit.
+- **"My city" turns all the way round too** (the ±40° limit is gone).
+- Every stage starts from the full, unturned view. Stage 3's hint mentions turning and focus.
+- Analytics: `used_focus` and `used_coverage` counts are now in stage results, next to `used_moved` (launcher moves).
+- New tests: focus from every side in both layouts, taps after turning, zoom limits, reset per stage, coverage colours, and no dome at rest.
+
 ## 0.13.0 (milestone 13: defence from every direction) — 2026-11-08
 - **Threats now come from all sides (360°).** The battle is a round map seen from above, with the city at the centre. Threats appear on 8 compass directions and fly straight at the city.
 - **Launch pads round the city.** Defences stand on 8 pads. Drag a launcher to another pad; free pads light up while you drag. A move costs half a second of fire.

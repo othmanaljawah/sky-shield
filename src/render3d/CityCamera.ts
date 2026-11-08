@@ -1,6 +1,6 @@
 // City-builder camera: tilted top-down view with one-finger pan, two-finger pinch zoom and a
-// limited twist rotation (mouse: drag to pan, wheel to zoom). Used outside battles; during a
-// stage the camera is locked to the defence framing so every touch can aim.
+// full 360° twist rotation (mouse: drag to pan, wheel to zoom). Used outside battles; the battle
+// camera (World3D, BattleControls) turns and zooms with two fingers while one finger aims.
 
 import { Plane, Raycaster, Vector2, Vector3, type PerspectiveCamera } from 'three';
 
@@ -8,8 +8,6 @@ import { Plane, Raycaster, Vector2, Vector3, type PerspectiveCamera } from 'thre
 export const CITY_CAMERA_LIMITS = {
   minDistance: 520,
   maxDistance: 2600,
-  /** Rotation either side of the default "facing north" view. */
-  maxYaw: (40 * Math.PI) / 180,
   /** Camera looks down at this angle (city-builder style). */
   pitch: (38 * Math.PI) / 180,
   minX: -1500,
@@ -48,9 +46,10 @@ export class CityCameraState {
     this.distance = clamp(this.distance / factor, L.minDistance, L.maxDistance);
   }
 
+  /** Turns all the way round (threats can come from any side); the angle wraps to (-π, π]. */
   rotate(delta: number): void {
-    const L = CITY_CAMERA_LIMITS;
-    this.yaw = clamp(this.yaw + delta, -L.maxYaw, L.maxYaw);
+    if (!Number.isFinite(delta)) return;
+    this.yaw = wrapAngle(this.yaw + delta);
   }
 
   /** Writes position and orientation into a three.js camera. */
@@ -160,8 +159,9 @@ function clamp(v: number, lo: number, hi: number): number {
   return Math.min(hi, Math.max(lo, v));
 }
 
-function wrapAngle(a: number): number {
-  while (a > Math.PI) a -= 2 * Math.PI;
-  while (a < -Math.PI) a += 2 * Math.PI;
+export function wrapAngle(a: number): number {
+  a %= 2 * Math.PI;
+  if (a > Math.PI) a -= 2 * Math.PI;
+  if (a <= -Math.PI) a += 2 * Math.PI;
   return a;
 }
