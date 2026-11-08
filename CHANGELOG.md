@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.10.0 (milestone 10: living city) — 2026-11-08
+- **Roads around the city block:** side roads and a back street join the front road into a loop, with street lamps along them.
+- **Traffic:** small cartoon cars in eight colours drive the loop in both directions, on the right-hand lane. Their headlights come on at night.
+  - During battles they keep off the front road, where the launchers stand.
+- **Citizens** stroll round the paved square with a little bounce in their step.
+- **Day and night** in the city view and on the title screen. One cycle lasts 150 s: half of it is full day, then dusk, night and dawn, with smooth changes.
+  - At night the sky darkens, lights dim and windows glow warm yellow.
+  - Street lamps light up and the dome glows a little brighter.
+  - **Battles are always in daylight**, so threats stay easy to see.
+- **Cost is low on every quality level:**
+  - All cars and all people are drawn with 6 instanced meshes in total.
+  - Low has 6 cars and 12 people, Medium 10 and 24, High 14 and 36.
+  - The world's draw-call budgets rose by 10 for roads, lamps and life, and are still checked by tests.
+- Emulated budget phone, boss stage, Medium, full city and city life: 53 fps, 5.1% slow frames.
+- 94 unit tests, up from 88.
+
 ## 0.9.0 (milestone 9: Build mode) — 2026-11-08
 - **Build mode in "My city":** 8 plots around the domed downtown. Tap a plot to open a panel, then build or upgrade with coins. Each tap is told apart from a drag, so panning still works.
   - On first visit, a short intro explains what the buildings do.

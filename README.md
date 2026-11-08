@@ -138,7 +138,8 @@ src/
   services/    service interfaces + local/stub implementations (save, analytics, ads, purchases, cloud, localisation)
   scenes/      Phaser scenes: pass taps to core/, draw 2D effects (sparks, aim markers, health bars)
   render3d/    three.js 3D world: city, countryside, dome (World3D), moving models (StageView3D),
-               city-builder camera (CityCamera) and performance budgets (budgets.ts)
+               city-builder camera (CityCamera), Build mode plots and buildings (CityView3D),
+               traffic, citizens and day/night (CityLife) and performance budgets (budgets.ts)
   ui/          DOM overlay: menus, HUD, results (handles right-to-left Arabic)
   app/         AppContext wiring
 tests/         Vitest unit tests
@@ -246,7 +247,7 @@ To get the data out, use **Settings → Playtest → Export play data**. `npm ru
 - **Energy Shield:** tap the Shield button to turn on the dome.
 - **Slow Time:** tap the Slow button.
 - **Radar** (top bar): shows threats before they appear on screen.
-- **My city (Build mode):** tap a plot to build or upgrade; drag to move, pinch to zoom, twist with two fingers to turn.
+- **My city (Build mode):** tap a plot to build or upgrade; drag to move, pinch to zoom, twist with two fingers to turn. Cars, citizens and a day/night cycle (150 s) bring the city to life; battles are always in daylight.
 
 ## Add a threat or defence (data only)
 

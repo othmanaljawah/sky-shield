@@ -21,7 +21,8 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type Phaser from 'phaser';
 import type { CityDef, WorldDef } from '../core/types';
 import { CityCameraState, CityControls } from './CityCamera';
-import { CityView3D, PLOT_SIZE } from './CityView3D';
+import { CityView3D } from './CityView3D';
+import { CityLife, nightAmount, ROADS } from './CityLife';
 
 /** How far the play plane leans back from vertical; the camera looks down by the same angle. */
 const TILT = (20 * Math.PI) / 180;
@@ -52,15 +53,23 @@ export const QUALITY_PRESETS: Record<Quality, {
   lodDistance: number;
   /** Real-time lighting and sun shadows; otherwise lighting is baked into vertex colours. */
   shadows: boolean;
+  /** City life: cars on the road loop and citizens on the square. */
+  cars: number;
+  people: number;
 }> = {
-  low: { density: 0.5, bushes: false, clouds: 3, lodDistance: 1700, shadows: false },
-  medium: { density: 1, bushes: true, clouds: 7, lodDistance: 2600, shadows: false },
-  high: { density: 1.35, bushes: true, clouds: 9, lodDistance: 3800, shadows: true },
+  low: { density: 0.5, bushes: false, clouds: 3, lodDistance: 1700, shadows: false, cars: 6, people: 12 },
+  medium: { density: 1, bushes: true, clouds: 7, lodDistance: 2600, shadows: false, cars: 10, people: 24 },
+  high: { density: 1.35, bushes: true, clouds: 9, lodDistance: 3800, shadows: true, cars: 14, people: 36 },
 };
 
+/** Night look: sky colour and the tint multiplied into unlit (baked) scenery at full night. */
+const NIGHT_SKY = 0x1c2a4f;
+const NIGHT_TINT = new Color(0.22, 0.26, 0.46);
+const WINDOW_GLOW = 0xffd479;
+
 /** Countryside keeps this area around the city free for the Build mode plots (data/buildings.json). */
-const CITY_CLEAR_X = 520 + PLOT_SIZE;
-const CITY_CLEAR_Z = -390 - PLOT_SIZE;
+const CITY_CLEAR_X = ROADS.sideX + 50;
+const CITY_CLEAR_Z = ROADS.backZ - 50;
 
 /** Countryside chunk size (world units): each chunk is one LOD object with two merged meshes. */
 const CHUNK = 1000;
@@ -86,6 +95,20 @@ export class World3D {
   quality: Quality;
 
   private readonly sun: DirectionalLight;
+  private readonly hemi: HemisphereLight;
+  private readonly ambient: AmbientLight;
+  /** Unlit scenery materials, darkened at night (lit ones darken with the lights). */
+  private tintables: { mat: MeshBasicMaterial; base: Color }[] = [];
+  private wallMat: MeshLambertMaterial | null = null;
+  private lampMat: MeshBasicMaterial | null = null;
+  private life: CityLife | null = null;
+  /** Day/night clock (seconds); it runs outside stages only. */
+  private clock = 0;
+  /** Current darkness 0..1 (see nightAmount); forced to 0 during stages so threats stay easy to see. */
+  night = 0;
+  /** Debug/test override for the time of day (0..1), or null for the clock. */
+  nightOverride: number | null = null;
+  private readonly nightWindows = nightWindowTexture();
   /** Everything rebuilt when the quality level changes. */
   private scenery = new Group();
   private readonly basePos = new Vector3();
@@ -127,8 +150,9 @@ export class World3D {
     this.plane.rotation.x = -TILT;
     this.scene.add(this.plane);
 
-    this.scene.add(new HemisphereLight(LIGHT.sky, LIGHT.ground, LIGHT.hemi));
-    this.scene.add(new AmbientLight(0xffffff, LIGHT.ambient));
+    this.hemi = new HemisphereLight(LIGHT.sky, LIGHT.ground, LIGHT.hemi);
+    this.ambient = new AmbientLight(0xffffff, LIGHT.ambient);
+    this.scene.add(this.hemi, this.ambient);
     this.sun = new DirectionalLight(LIGHT.sun, LIGHT.sunIntensity);
     this.sun.target.position.set(0, 0, -300);
     this.sun.position.copy(this.sun.target.position).add(LIGHT.sunDir);
@@ -179,6 +203,8 @@ export class World3D {
     this.shakeLeft = 0;
     this.controls?.setEnabled(mode === 'city');
     this.cityView?.setBuildMode(mode === 'city');
+    this.life?.setStageMode(mode === 'stage');
+    if (mode === 'stage') this.applyNight(0);
     if (mode === 'stage') this.placeStageCamera(0, 0);
     else if (mode === 'city') this.city.apply(this.camera);
     else this.placeStageCamera(0, 0);
@@ -219,7 +245,7 @@ export class World3D {
     const r = new WebGLRenderer({ canvas: game.canvas, context: pr.gl as WebGL2RenderingContext, antialias: false });
     r.autoClear = false;
     r.outputColorSpace = SRGBColorSpace;
-    r.setClearColor(SKY);
+    r.setClearColor(this.skyColor());
     r.shadowMap.type = PCFShadowMap;
     this.renderer = r;
     this.applyShadowSetting();
@@ -253,6 +279,10 @@ export class World3D {
   update(dt: number): void {
     this.time += dt;
     this.cityView?.update(dt);
+    if (this.mode !== 'stage') this.clock += dt;
+    const night = this.mode === 'stage' ? 0 : this.nightOverride ?? nightAmount(this.clock);
+    if (Math.abs(night - this.night) > 0.002 || (night === 0 && this.night !== 0)) this.applyNight(night);
+    this.life?.update(dt, this.night);
     for (const [i, c] of this.clouds.entries()) {
       c.position.x += dt * (12 + i * 3);
       if (c.position.x > 2600) c.position.x = -2600;
@@ -304,18 +334,78 @@ export class World3D {
     });
   }
 
+  // ---------- day and night ----------
+
+  private skyColor(): Color {
+    return new Color(SKY).lerp(new Color(NIGHT_SKY), this.night);
+  }
+
+  /** Registers an unlit material so night can darken it; returns it for chaining. */
+  private tintable(mat: MeshBasicMaterial): MeshBasicMaterial {
+    this.tintables.push({ mat, base: mat.color.clone() });
+    return mat;
+  }
+
+  /** Sets the look for a darkness level (0 = day, 1 = night). */
+  private applyNight(n: number, force = false): void {
+    if (!force && n === this.night) return;
+    this.night = n;
+    const tint = new Color(1, 1, 1).lerp(NIGHT_TINT, n);
+    for (const { mat, base } of this.tintables) mat.color.copy(base).multiply(tint);
+    this.hemi.intensity = LIGHT.hemi * (1 - 0.8 * n);
+    this.ambient.intensity = LIGHT.ambient * (1 - 0.4 * n);
+    this.sun.intensity = LIGHT.sunIntensity * (1 - 0.9 * n);
+    const sky = this.skyColor();
+    (this.scene.fog as Fog).color.copy(sky);
+    this.renderer?.setClearColor(sky);
+    if (this.wallMat) this.wallMat.emissive.setHex(WINDOW_GLOW).multiplyScalar(n);
+    if (this.lampMat) this.lampMat.color.setHex(0x8a8f99).lerp(new Color(0xffe08a), n);
+    this.dome.material.emissive.setHex(0x2a5a70).lerp(new Color(0x3f8fc0), n);
+  }
+
+  /** Roads around the city block (where the cars drive) with street lamps that light up at night. */
+  private buildRoads(): void {
+    const { sideX, backZ, frontZ, width } = ROADS;
+    const len = frontZ - backZ;
+    this.scenery.add(
+      this.flat(width, len, 0x8c93a3, -sideX, 0.65, (frontZ + backZ) / 2),
+      this.flat(width, len, 0x8c93a3, sideX, 0.65, (frontZ + backZ) / 2),
+      this.flat(sideX * 2 + width, width, 0x8c93a3, 0, 0.65, backZ),
+    );
+    // Lamp posts along the side and back roads (kept off the front road, where the launchers stand).
+    const poles: BufferGeometry[] = [];
+    const heads: BufferGeometry[] = [];
+    const lamp = (x: number, z: number) => {
+      poles.push(paint(new CylinderGeometry(1.5, 2, 34, 6).translate(x, 17, z), 0x6f7a90));
+      heads.push(new SphereGeometry(5, 8, 6).translate(x, 36, z));
+    };
+    for (let z = -120; z > backZ; z -= 170) { lamp(-sideX - width / 2 - 6, z); lamp(sideX + width / 2 + 6, z); }
+    for (let x = -sideX + 140; x < sideX - 60; x += 200) lamp(x, backZ - width / 2 - 6);
+    this.scenery.add(this.sceneryMesh(mergeGeometries(poles), { cast: false }));
+    this.lampMat = new MeshBasicMaterial({ color: 0x8a8f99 });
+    this.scenery.add(new Mesh(mergeGeometries(heads), this.lampMat));
+  }
+
   // ---------- static scenery (merged into a few meshes per quality level) ----------
 
   private buildScenery(): void {
     disposeTree(this.scenery);
     this.scene.remove(this.scenery);
     for (const c of this.clouds) this.scene.remove(c);
+    this.life?.dispose();
+    this.tintables = [];
     this.scenery = new Group();
     this.scene.add(this.scenery);
     this.buildGround();
+    this.buildRoads();
     this.buildCountryside();
     this.buildCity();
     this.buildClouds();
+    const q = QUALITY_PRESETS[this.quality];
+    this.life = new CityLife(q.cars, q.people, this.world.base.width / 2 + 48, seeded(21));
+    this.life.setStageMode(this.mode === 'stage');
+    this.scenery.add(this.life.group);
+    this.applyNight(this.night, true);
   }
 
   /** Lit (real lights + shadows, High) or baked (unlit, cheaper) material for vertex-coloured meshes. */
@@ -324,7 +414,7 @@ export class World3D {
     const map = opts.map ?? null;
     const mesh = lit
       ? new Mesh(geo, new MeshLambertMaterial({ vertexColors: true, map }))
-      : new Mesh(bake(geo), new MeshBasicMaterial({ vertexColors: true, map }));
+      : new Mesh(bake(geo), this.tintable(new MeshBasicMaterial({ vertexColors: true, map })));
     mesh.castShadow = lit && (opts.cast ?? true);
     mesh.receiveShadow = lit;
     return mesh;
@@ -332,7 +422,7 @@ export class World3D {
 
   private flat(w: number, d: number, color: number, x: number, y: number, z: number): Mesh {
     const lit = this.shadowsOn;
-    const m = new Mesh(new PlaneGeometry(w, d), lit ? new MeshLambertMaterial({ color }) : new MeshBasicMaterial({ color }));
+    const m = new Mesh(new PlaneGeometry(w, d), lit ? new MeshLambertMaterial({ color }) : this.tintable(new MeshBasicMaterial({ color })));
     m.rotation.x = -Math.PI / 2;
     m.position.set(x, y, z);
     m.receiveShadow = lit;
@@ -374,7 +464,7 @@ export class World3D {
     for (let i = 0; i < 26; i++) {
       const x = (rand() - 0.5) * 5200;
       const z = -300 - rand() * 2200;
-      if (Math.abs(x - this.worldX(this.world.base.x)) < CITY_CLEAR_X && z > -700) continue;
+      if (Math.abs(x - this.worldX(this.world.base.x)) < CITY_CLEAR_X && z > CITY_CLEAR_Z - 120) continue;
       place(shared, new BoxGeometry(1, 1, 1), fieldColors[i % fieldColors.length], x, 0.4, z, 260 + rand() * 260, 1, 160 + rand() * 180, rand() * 0.4 - 0.2);
     }
     this.scenery.add(this.sceneryMesh(mergeGeometries(shared), { cast: false }));
@@ -472,12 +562,16 @@ export class World3D {
         x += w + 8;
       }
     }
-    this.scenery.add(this.sceneryMesh(mergeGeometries(walls), { map: this.windows }));
+    // Walls always use real lights: at night the lights dim and the windows glow (emissive map).
+    this.wallMat = new MeshLambertMaterial({ vertexColors: true, map: this.windows, emissiveMap: this.nightWindows, emissive: 0x000000 });
+    const wallMesh = new Mesh(mergeGeometries(walls), this.wallMat);
+    wallMesh.castShadow = wallMesh.receiveShadow = this.shadowsOn;
+    this.scenery.add(wallMesh);
     this.scenery.add(this.sceneryMesh(mergeGeometries(roofs)));
   }
 
   private buildClouds(): void {
-    const mat = new MeshBasicMaterial({ color: 0xf4f8ff });
+    const mat = this.tintable(new MeshBasicMaterial({ color: 0xf4f8ff }));
     const rand = seeded(11);
     this.clouds = [];
     for (let i = 0; i < QUALITY_PRESETS[this.quality].clouds; i++) {
@@ -560,6 +654,22 @@ function windowTexture(): CanvasTexture | null {
   g.fillStyle = '#ffffff';
   g.fillRect(12, 14, 40, 34);
   g.fillStyle = '#bfe6ff';
+  g.fillRect(16, 18, 32, 26);
+  const tex = new CanvasTexture(c);
+  tex.wrapS = tex.wrapT = RepeatWrapping;
+  tex.colorSpace = SRGBColorSpace;
+  return tex;
+}
+
+/** Emissive map for night: black walls and warm window panes (same layout as windowTexture). */
+function nightWindowTexture(): CanvasTexture | null {
+  if (typeof document === 'undefined') return null;
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#000000';
+  g.fillRect(0, 0, 64, 64);
+  g.fillStyle = '#ffffff';
   g.fillRect(16, 18, 32, 26);
   const tex = new CanvasTexture(c);
   tex.wrapS = tex.wrapT = RepeatWrapping;

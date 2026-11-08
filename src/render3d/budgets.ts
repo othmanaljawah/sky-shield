@@ -8,7 +8,8 @@ import type { Quality } from './World3D';
 export interface SceneBudget {
   /** Triangles in the static scene, all LOD chunks at full detail (worst case). */
   staticTriangles: number;
-  /** Meshes in the static scene = draw calls before any moving models. */
+  /** Meshes in the world before any threats: scenery, roads, and city life (cars and people are
+   * instanced, so their count adds no draw calls). Raised by 10 in 0.10.0 for roads, lamps and life. */
   staticDrawCalls: number;
   /** Whole frame, measured with ?debug on the boss stage at its busiest. */
   frameDrawCalls: number;
@@ -18,10 +19,10 @@ export interface SceneBudget {
 }
 
 export const PERF_BUDGETS: Record<Quality, SceneBudget> = {
-  low: { staticTriangles: 15_000, staticDrawCalls: 30, frameDrawCalls: 150, frameTriangles: 60_000, textures: 3 },
-  medium: { staticTriangles: 25_000, staticDrawCalls: 45, frameDrawCalls: 160, frameTriangles: 70_000, textures: 3 },
+  low: { staticTriangles: 15_000, staticDrawCalls: 40, frameDrawCalls: 160, frameTriangles: 60_000, textures: 3 },
+  medium: { staticTriangles: 25_000, staticDrawCalls: 55, frameDrawCalls: 170, frameTriangles: 70_000, textures: 3 },
   // High also draws shadow casters a second time into the shadow map.
-  high: { staticTriangles: 30_000, staticDrawCalls: 50, frameDrawCalls: 320, frameTriangles: 140_000, textures: 3 },
+  high: { staticTriangles: 30_000, staticDrawCalls: 60, frameDrawCalls: 340, frameTriangles: 140_000, textures: 3 },
 };
 
 export interface SceneCount {

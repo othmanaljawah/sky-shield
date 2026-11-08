@@ -27,15 +27,19 @@ These are defined in `src/render3d/budgets.ts`. The static-scene numbers are che
 
 | Level | Static triangles | Static draw calls | Frame draw calls (busiest) | Frame triangles (busiest) | Textures |
 | --- | --- | --- | --- | --- | --- |
-| Low | ≤ 15,000 (now 9.5k) | ≤ 30 (now 26) | ≤ 150 (measured 121) | ≤ 60,000 (measured 45k) | ≤ 3 |
-| Medium | ≤ 25,000 (now 17k) | ≤ 45 (now 38) | ≤ 160 (measured 124) | ≤ 70,000 (measured 48k) | ≤ 3 |
-| High | ≤ 30,000 (now 19.5k) | ≤ 50 (now 41) | ≤ 320 (measured 250, includes shadow pass) | ≤ 140,000 (measured 98k) | ≤ 3 |
+| Low | ≤ 15,000 (now 9.5k) | ≤ 40 (now 36) | ≤ 160 (measured 121 before city life) | ≤ 60,000 (measured 45k) | ≤ 3 |
+| Medium | ≤ 25,000 (now 17k) | ≤ 55 (now 48) | ≤ 170 (measured 124 before city life) | ≤ 70,000 (measured 48k) | ≤ 3 |
+| High | ≤ 30,000 (now 19.5k) | ≤ 60 (now 51) | ≤ 340 (measured 250 before city life, includes shadow pass) | ≤ 140,000 (measured 98k) | ≤ 3 |
 
 "Busiest" means the boss stage (`w1_s5`) at about 30 threats on screen.
 
 ## Build mode (0.9.0)
 
 The plots add 2 draw calls (all pads merged). Each building adds 2 to 6, merged per colour. The "+" markers (2 each) and the selection ring are drawn only in the city view. With a full city, the city view draws about 36 calls and 11k triangles on Medium. The battle view stays inside the frame budgets.
+
+## City life (0.10.0)
+
+Cars and citizens are instanced: 6 draw calls for all of them, whatever their number (Low 6 cars and 12 people, Medium 10 and 24, High 14 and 36). Roads and street lamps add 5 more. The static draw-call budgets rose by 10 to cover this. Day and night only change colours and light strengths: no extra draw calls and no new shaders. The one exception is the window glow, an emissive map created at start-up.
 
 ## Measured frame rate
 
@@ -47,6 +51,7 @@ Boss stage played by the scripted player on the emulated budget phone (Android 1
 | Medium | 50 | 5.3% |
 | High | 38 | 11% |
 | Medium, full city (0.9.0) | 54 | 3.8% |
+| Medium, full city + city life (0.10.0) | 53 | 5.1% |
 
 The emulator uses the PC's graphics card, so these numbers say little about a real budget phone's GPU. **Repeat this table on the cheapest real test phone** (see KNOWN_ISSUES #21).
 

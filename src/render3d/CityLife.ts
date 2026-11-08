@@ -1,0 +1,178 @@
+// Life in the city scene: cars driving a loop of roads around the city block, citizens strolling
+// round the paved square, and the day/night clock. Cartoon and calm; nobody is ever in danger.
+//
+// Everything is instanced (one draw call per part type for all cars or all people), so a busy
+// street costs a handful of draw calls on any quality level.
+
+import {
+  BoxGeometry, Color, CylinderGeometry, DynamicDrawUsage, Group, InstancedMesh, Matrix4, MeshBasicMaterial, MeshLambertMaterial,
+  Quaternion, SphereGeometry, Vector3,
+} from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+
+/** One full day and night, in seconds. */
+export const DAY_CYCLE_SECONDS = 150;
+
+/**
+ * How dark it is at a time of day: 0 = full day, 1 = full night.
+ * Half of the cycle is day, then dusk, night and dawn, with smooth changes.
+ */
+export function nightAmount(timeSeconds: number): number {
+  const p = (((timeSeconds % DAY_CYCLE_SECONDS) + DAY_CYCLE_SECONDS) % DAY_CYCLE_SECONDS) / DAY_CYCLE_SECONDS;
+  const smooth = (x: number) => x * x * (3 - 2 * x);
+  if (p < 0.5) return 0;
+  if (p < 0.62) return smooth((p - 0.5) / 0.12);
+  if (p < 0.88) return 1;
+  return 1 - smooth((p - 0.88) / 0.12);
+}
+
+/** A closed path of straight segments on the ground (x, z) with a total length. */
+export class LoopPath {
+  readonly length: number;
+  private readonly cumulative: number[] = [0];
+
+  constructor(readonly points: [number, number][]) {
+    let total = 0;
+    for (let i = 0; i < points.length; i++) {
+      const [ax, az] = points[i];
+      const [bx, bz] = points[(i + 1) % points.length];
+      total += Math.hypot(bx - ax, bz - az);
+      this.cumulative.push(total);
+    }
+    this.length = total;
+  }
+
+  /** Position and heading (radians around +y; 0 = facing +x) at a distance along the loop. */
+  at(distance: number): { x: number; z: number; heading: number } {
+    const d = ((distance % this.length) + this.length) % this.length;
+    let i = 0;
+    while (i < this.points.length - 1 && this.cumulative[i + 1] < d) i++;
+    const [ax, az] = this.points[i];
+    const [bx, bz] = this.points[(i + 1) % this.points.length];
+    const seg = this.cumulative[i + 1] - this.cumulative[i];
+    const k = seg > 0 ? (d - this.cumulative[i]) / seg : 0;
+    return { x: ax + (bx - ax) * k, z: az + (bz - az) * k, heading: Math.atan2(-(bz - az), bx - ax) };
+  }
+}
+
+/** Road layout around the city block (world units; defence line at z = 0, city at negative z). */
+export const ROADS = {
+  /** The main road along the defence line (already drawn by World3D). */
+  frontZ: 20,
+  sideX: 680,
+  backZ: -640,
+  width: 44,
+};
+
+const CAR_COLORS = [0xff6b6b, 0x4dabf7, 0xffd43b, 0x69db7c, 0xb197fc, 0xffa94d, 0xf783ac, 0x63e6be];
+const SHIRT_COLORS = [0xff8787, 0x74c0fc, 0xffe066, 0x8ce99a, 0xd0bfff, 0xffc078, 0xfaa2c1, 0x96f2d7, 0xffffff];
+
+interface Mover {
+  path: LoopPath;
+  /** Distance along the path. */
+  d: number;
+  speed: number;
+  /** Sideways offset from the path centre (drive on the right / walk side by side). */
+  side: number;
+  /** Per-person bobbing phase. */
+  phase: number;
+}
+
+export class CityLife {
+  readonly group = new Group();
+  private readonly cars: Mover[] = [];
+  private readonly people: Mover[] = [];
+  private readonly carParts: InstancedMesh[] = [];
+  private readonly lights: InstancedMesh;
+  private readonly bodies: InstancedMesh;
+  private readonly heads: InstancedMesh;
+  private readonly headlightMat = new MeshBasicMaterial({ color: 0xfff3b0 });
+  private stage = false;
+  private readonly m = new Matrix4();
+  private readonly q = new Quaternion();
+  private readonly up = new Vector3(0, 1, 0);
+  private readonly pos = new Vector3();
+  private readonly scale = new Vector3(1, 1, 1);
+  private readonly zero = new Vector3(0, 0, 0);
+
+  constructor(carCount: number, peopleCount: number, squareHalfWidth: number, rand: () => number) {
+    const { frontZ, sideX, backZ } = ROADS;
+    const road = new LoopPath([[-sideX, frontZ], [sideX, frontZ], [sideX, backZ], [-sideX, backZ]]);
+    for (let i = 0; i < carCount; i++) {
+      // Half the cars drive the loop the other way round (on the other lane).
+      const reverse = i % 2 === 1;
+      const path = reverse ? new LoopPath([...road.points].reverse()) : road;
+      this.cars.push({ path, d: (i / carCount) * path.length + rand() * 60, speed: 70 + rand() * 40, side: 10, phase: 0 });
+    }
+    // Citizens stroll round the paved square under and around the dome.
+    const w = squareHalfWidth;
+    const walk = new LoopPath([[-w, -70], [-w, -560], [w, -560], [w, -70]]);
+    for (let i = 0; i < peopleCount; i++) {
+      const path = i % 3 === 0 ? new LoopPath([...walk.points].reverse()) : walk;
+      this.people.push({ path, d: rand() * path.length, speed: 9 + rand() * 7, side: (rand() - 0.5) * 16, phase: rand() * 6 });
+    }
+
+    // Car parts: coloured body, white cabin, dark wheels; headlights glow at night.
+    const body = new InstancedMesh(new BoxGeometry(30, 10, 16), new MeshLambertMaterial({ color: 0xffffff }), Math.max(1, carCount));
+    const cabin = new InstancedMesh(new BoxGeometry(16, 8, 14).translate(-2, 9, 0), new MeshLambertMaterial({ color: 0xe8f4ff }), Math.max(1, carCount));
+    const axle = (x: number) => new CylinderGeometry(4, 4, 18, 8).rotateX(Math.PI / 2).translate(x, -5, 0);
+    const wheels = new InstancedMesh(mergeGeometries([axle(9), axle(-9)]), new MeshLambertMaterial({ color: 0x30343f }), Math.max(1, carCount));
+    this.lights = new InstancedMesh(new BoxGeometry(2, 3, 12).translate(15.5, 1, 0), this.headlightMat, Math.max(1, carCount));
+    this.carParts.push(body, cabin, wheels, this.lights);
+    this.cars.forEach((_, i) => body.setColorAt(i, new Color(CAR_COLORS[i % CAR_COLORS.length])));
+
+    // People: a rounded coloured body and a head.
+    this.bodies = new InstancedMesh(new CylinderGeometry(3, 4, 10, 6).translate(0, 5, 0), new MeshLambertMaterial({ color: 0xffffff }), Math.max(1, peopleCount));
+    this.heads = new InstancedMesh(new SphereGeometry(3, 8, 6).translate(0, 13, 0), new MeshLambertMaterial({ color: 0xf1c27d }), Math.max(1, peopleCount));
+    this.people.forEach((_, i) => this.bodies.setColorAt(i, new Color(SHIRT_COLORS[i % SHIRT_COLORS.length])));
+
+    for (const mesh of [...this.carParts, this.bodies, this.heads]) {
+      mesh.instanceMatrix.setUsage(DynamicDrawUsage);
+      mesh.frustumCulled = false; // instances move around; the bounding sphere of the template would cull wrongly
+      mesh.castShadow = true;
+      this.group.add(mesh);
+    }
+    for (const p of this.carParts) p.count = carCount;
+    this.bodies.count = this.heads.count = peopleCount;
+    this.update(0, 0);
+  }
+
+  /** In a stage, cars keep off the front road where the launchers stand. */
+  setStageMode(on: boolean): void {
+    this.stage = on;
+  }
+
+  /** Moves everyone; `night` (0..1) turns headlights on. */
+  update(dt: number, night: number): void {
+    this.cars.forEach((c, i) => {
+      c.d += c.speed * dt;
+      const p = c.path.at(c.d);
+      // Right-hand traffic: offset to the right of the direction of travel.
+      this.pos.set(p.x + Math.sin(p.heading) * c.side, 9, p.z + Math.cos(p.heading) * c.side);
+      this.q.setFromAxisAngle(this.up, p.heading);
+      const hidden = this.stage && p.z > -60;
+      this.m.compose(this.pos, this.q, hidden ? this.zero : this.scale);
+      for (const part of this.carParts) part.setMatrixAt(i, this.m);
+    });
+    this.people.forEach((h, i) => {
+      h.d += h.speed * dt;
+      h.phase += dt * 9;
+      const p = h.path.at(h.d);
+      this.pos.set(p.x + Math.sin(p.heading) * h.side, 2 + Math.abs(Math.sin(h.phase)) * 1.5, p.z + Math.cos(p.heading) * h.side);
+      this.q.setFromAxisAngle(this.up, p.heading);
+      this.m.compose(this.pos, this.q, this.scale);
+      this.bodies.setMatrixAt(i, this.m);
+      this.heads.setMatrixAt(i, this.m);
+    });
+    for (const mesh of [...this.carParts, this.bodies, this.heads]) mesh.instanceMatrix.needsUpdate = true;
+    this.lights.visible = night > 0.25;
+  }
+
+  dispose(): void {
+    for (const mesh of [...this.carParts, this.bodies, this.heads]) {
+      mesh.geometry.dispose();
+      (mesh.material as MeshLambertMaterial).dispose();
+      mesh.dispose();
+    }
+  }
+}
