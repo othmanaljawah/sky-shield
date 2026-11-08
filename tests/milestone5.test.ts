@@ -123,13 +123,14 @@ describe('replay rewards', () => {
 });
 
 describe('loadout', () => {
-  it('uses the stage loadout first, at owned levels, then adds other owned defences at free spots', async () => {
+  it('uses the stage loadout first, at owned levels, then adds other owned defences on free pads', async () => {
     const c = await loadRealContent();
     const levels: Record<string, number> = { long_range_aa: 3, energy_shield: 1 };
     const l = buildLoadout(c, c.stages.w1_s2, (id) => levels[id] ?? 0);
-    expect(l.slice(0, 2).map((x) => [x.defenseId, x.level])).toEqual([['long_range_aa', 3], ['short_range_aa', 1]]);
-    expect(l.map((x) => x.defenseId)).toContain('energy_shield');
-    for (const a of l) for (const b of l) if (a !== b) expect(Math.abs(a.x - b.x)).toBeGreaterThanOrEqual(90);
+    expect(l.slice(0, 2).map((x) => [x.defenseId, x.level, x.pad])).toEqual([['long_range_aa', 3, 'n'], ['short_range_aa', 1, 'e']]);
+    const shield = l.find((x) => x.defenseId === 'energy_shield');
+    expect(shield?.pad).toBe('s'); // opposite the first launcher, so extras spread round the city
+    expect(new Set(l.map((x) => x.pad)).size).toBe(l.length);
   });
 });
 
@@ -138,34 +139,42 @@ describe('repositioning launchers', () => {
   const sim = (c: GameContent, stage: StageDef) =>
     new StageSim(c, stage, stage.loadout.map((l) => ({ ...l, level: 1 })), seededRng(1));
 
-  it('moves along the ground, keeps a gap, and briefly cannot fire', async () => {
+  it('jumps to the free pad nearest the finger, turns to face outward, and briefly cannot fire', async () => {
     const c = await loadRealContent();
     const s = sim(c, c.stages.w1_s2);
     const [long, short] = s.defenses;
-    expect(s.moveDefense(long.uid, 400)).toBe(true);
-    expect(long.x).toBe(400);
+    const south = c.world.pads.find((p) => p.padId === 's')!;
+    expect(s.moveDefense(long.uid, south.x + 30, south.y - 20)).toBe(true);
+    expect([long.pad, long.x, long.y]).toEqual(['s', south.x, south.y]);
+    expect(long.facing).toBeCloseTo(Math.PI / 2, 6); // facing south (map y points south)
     expect(long.cooldown).toBeGreaterThan(0);
-    s.moveDefense(long.uid, short.x); // try to stack on the other launcher
-    expect(Math.abs(long.x - short.x)).toBeGreaterThanOrEqual(90);
-    s.moveDefense(long.uid, -500);
-    expect(long.x).toBeGreaterThanOrEqual(80);
+    expect(s.events.at(-1)).toMatchObject({ type: 'defense_moved', defenseUid: long.uid, pad: 's' });
+    // A finger still nearest its own pad keeps it there (no flicking between neighbouring pads).
+    expect(s.moveDefense(long.uid, south.x - 40, south.y)).toBe(false);
+    expect(long.pad).toBe('s');
+    // Pads hold one defence: dragging onto the short-range launcher's pad does nothing.
+    expect(s.moveDefense(long.uid, short.x, short.y)).toBe(false);
+    expect(long.pad).toBe('s');
+    // Too far from every pad (out in the fields): stays put.
+    expect(s.moveDefense(long.uid, 0, 900)).toBe(false);
   });
 
-  it('cannot slide through another defence', async () => {
+  it('only covers the side it faces: moving changes what it can hit', async () => {
     const c = await loadRealContent();
-    const stage = c.stages.w1_s4; // long 620, short 800, shield 980
-    const s = sim(c, stage);
+    const s = sim(c, c.stages.w1_s1);
     const long = s.defenses[0];
-    s.moveDefense(long.uid, 1200);
-    expect(long.x).toBeLessThan(800);
+    const eastThreat = { x: 520, y: 0 };
+    expect(s.coverage(long, eastThreat.x, eastThreat.y)).toBe('blind_spot');
+    s.moveDefenseToPad(long.uid, 'e');
+    expect(s.coverage(long, eastThreat.x, eastThreat.y)).toBe('ok');
   });
 
   it('is refused where a stage does not allow it', async () => {
     const c = await loadRealContent();
     const s = sim(c, { ...c.stages.w1_s2, allowReposition: false });
-    const x = s.defenses[0].x;
-    expect(s.moveDefense(s.defenses[0].uid, 300)).toBe(false);
-    expect(s.defenses[0].x).toBe(x);
+    const pad = s.defenses[0].pad;
+    expect(s.moveDefenseToPad(s.defenses[0].uid, 's')).toBe(false);
+    expect(s.defenses[0].pad).toBe(pad);
   });
 });
 

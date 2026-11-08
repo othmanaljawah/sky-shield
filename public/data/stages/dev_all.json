@@ -4,24 +4,89 @@
   "name_key": "stage.dev_all.name",
   "baseShield": 100,
   "loadout": [
-    { "defenseId": "long_range_aa", "x": 620 },
-    { "defenseId": "short_range_aa", "x": 800 },
-    { "defenseId": "energy_shield", "x": 980 }
+    {
+      "defenseId": "long_range_aa",
+      "pad": "n"
+    },
+    {
+      "defenseId": "short_range_aa",
+      "pad": "s"
+    },
+    {
+      "defenseId": "energy_shield",
+      "pad": "w"
+    }
   ],
-  "abilities": ["slow_time"],
-  "starThresholds": { "oneStar": "win", "twoStars": "baseShieldAbove60", "threeStars": "baseShieldAbove90" },
+  "abilities": [
+    "slow_time"
+  ],
+  "starThresholds": {
+    "oneStar": "win",
+    "twoStars": "baseShieldAbove60",
+    "threeStars": "baseShieldAbove90"
+  },
   "waves": [
-    { "delaySeconds": 2, "spawns": [{ "threat": "fast_rocket", "count": 4, "intervalSeconds": 2, "lane": "north", "speedScale": 0.8 }] },
-    { "delaySeconds": 3, "spawns": [{ "threat": "drone_swarm", "count": 14, "intervalSeconds": 0.35, "lane": "east" }] },
-    { "delaySeconds": 4, "spawns": [{ "threat": "heavy_shell", "count": 2, "intervalSeconds": 5, "lane": "north" }] },
+    {
+      "delaySeconds": 2,
+      "spawns": [
+        {
+          "threat": "fast_rocket",
+          "count": 4,
+          "intervalSeconds": 2,
+          "lane": "north",
+          "speedScale": 0.8
+        }
+      ]
+    },
+    {
+      "delaySeconds": 3,
+      "spawns": [
+        {
+          "threat": "drone_swarm",
+          "count": 14,
+          "intervalSeconds": 0.35,
+          "lane": "east"
+        }
+      ]
+    },
     {
       "delaySeconds": 4,
       "spawns": [
-        { "threat": "drone_swarm", "count": 12, "intervalSeconds": 0.4, "lane": "west" },
-        { "threat": "fast_rocket", "count": 3, "intervalSeconds": 2.5, "lane": "east", "speedScale": 0.85 },
-        { "threat": "heavy_shell", "count": 1, "intervalSeconds": 1, "lane": "north" }
+        {
+          "threat": "heavy_shell",
+          "count": 2,
+          "intervalSeconds": 5,
+          "lane": "north"
+        }
+      ]
+    },
+    {
+      "delaySeconds": 4,
+      "spawns": [
+        {
+          "threat": "drone_swarm",
+          "count": 12,
+          "intervalSeconds": 0.4,
+          "lane": "west"
+        },
+        {
+          "threat": "fast_rocket",
+          "count": 3,
+          "intervalSeconds": 2.5,
+          "lane": "east",
+          "speedScale": 0.85
+        },
+        {
+          "threat": "heavy_shell",
+          "count": 1,
+          "intervalSeconds": 1,
+          "lane": "south"
+        }
       ]
     }
   ],
-  "rewardCoins": { "base": 0, "perStar": 0 }
+  "rewardCoins": {
+    "base": 0,
+    "perStar": 0
+  }
 }

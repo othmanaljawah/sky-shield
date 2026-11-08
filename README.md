@@ -129,7 +129,7 @@ One-time setup (your accounts):
 ```
 public/
   data/              game content (JSON) — edit these to add stages, threats, defences
-    world1.json      world size, base, spawn lanes, ordered stage list
+    world1.json      battle map (base, view and spawn radii), launch pads, threat directions, stage list
     threats.json     threat types
     defenses.json    defence types and their 5 upgrade levels
     stages/*.json    one file per stage
@@ -146,15 +146,16 @@ src/
 tests/         Vitest unit tests
 ```
 
-How the 3D view works:
-- Gameplay still runs in the flat 1600×900 coordinates of `StageSim`, so rules, balance, taps and tests are unchanged.
-- Those coordinates sit on a tilted "play plane" that faces the camera square-on, at the distance where 1 game unit = 1 screen pixel. Threats and taps land on the same screen spots as in the old 2D version; the ground and city around the plane are seen from above at 20°, in perspective.
-- Buildings are kept behind the plane, so they never hide a threat.
+How the battle and the 3D view work:
+- **The battle is a round map seen from above** (`StageSim`): the city sits at the centre, threats come from every side (8 compass directions), and defences stand on 8 launch pads around the city.
+- **Each launcher has a range, a firing sector and a blind spot.** The sector faces away from the city, so the pad a launcher stands on decides which sides it covers. Short-range covers all round; long-range covers a 150° sector and cannot hit anything closer than 90 units. Moving a launcher to another pad costs half a second of fire.
+- **No surprise attacks:** before each wave, arrows at the edge of the view and marks on the radar show every direction it will come from.
+- **The 3D view:** map (x, y) is the ground (x, z) around the city centre, and threats fly at one height (`FLIGHT_ALT`). A tap is turned into a map point where the ray from the camera crosses that height, so it lands exactly where the player sees a threat. Downtown buildings stay below that height, so they never hide a threat.
 - three.js draws inside Phaser's WebGL2 context (one canvas). Static scenery is merged into a few meshes with lighting baked into vertex colours; only moving models use real lights (on High, everything is lit and casts sun shadows).
 - Camera modes:
-  - **Defense mode** (in a stage): locked on the base, every touch aims.
+  - **Defense mode** (in a stage): framed so the whole view circle fits the screen in both layouts; touches aim or move launchers.
   - **City view** ("My city"): one-finger pan, pinch zoom, limited twist rotation.
-  - **Title screen**: a slow drift.
+  - **Title screen**: a slow turn around the city.
 - Graphics quality (Low/Medium/High), level of detail and the measured budgets: see [docs/PERF_BUDGETS.md](docs/PERF_BUDGETS.md).
 
 Rules:
@@ -166,13 +167,14 @@ Rules:
 
 1. Copy `public/data/stages/w1_s1.json` to a new file, e.g. `w1_s2.json`, and set `"stageId": "w1_s2"`.
 2. Edit `loadout`, `waves`, `starThresholds` and `rewardCoins`.
-   - `delaySeconds` is the wait after the previous wave finished spawning.
+   - `loadout` puts each defence on a starting pad: `{ "defenseId": "long_range_aa", "pad": "n" }`. Pads are `n`, `ne`, `e`, `se`, `s`, `sw`, `w`, `nw` (in `world1.json`); one defence per pad.
+   - `delaySeconds` is the wait after the previous wave finished spawning. During it, the next wave's directions are shown.
    - Spawn groups inside one wave run at the same time.
+   - `lane` is the compass direction a group comes from: `north`, `northeast`, `east` … `northwest` (bearing and spread in `world1.json`).
    - `speedScale` is optional (default 1) and slows down or speeds up that group.
-   - Lanes are defined in `world1.json`.
 3. Add `"w1_s2"` to the `stages` list in `public/data/world1.json`.
 4. Add `stage.w1_s2.name` (and `hint.w1_s2` if the stage has a hint) to **both** `en.json` and `ar.json`.
-5. Run `npm test`. It fails with a clear message if a stage refers to an unknown threat, defence, lane or translation key.
+5. Run `npm test`. It fails with a clear message if a stage refers to an unknown threat, defence, pad, lane or translation key.
 
 Optional stage fields:
 
@@ -207,21 +209,18 @@ Prices live in `defenses.json`: each level's `price` is the cost to reach that l
 
 Both layouts are playable; the playtest decides which to keep (spec section 3).
 
-- **Landscape** uses the stages as written: a 1600×900 play area.
-- **Portrait** uses a 900×1600 play area derived automatically by `toPortrait()` in `src/core/orientation.ts`:
-  - Across the screen, x positions are squeezed by 900/1600 (launchers, lanes, swarm spread).
-  - Up the screen, flight distance grows by about 1.65×, and threat speed, interceptor speed and range grow by the same factor. Flight times and the share of sky each launcher covers stay the same, and objects are the same size on screen.
+- **Both layouts play exactly the same stage data.** The battle map is round, so only the camera changes: `World3D.frameStage()` fits the same view circle (`viewRadius`) into the part of the screen the HUD leaves free. It fills the short side in both shapes, so threats look the same size and take the same time to arrive.
+- The canvas is 1600×900 in landscape and 900×1600 in portrait. In portrait the launcher buttons form a row along the bottom and the radar sits in a top corner.
 - `src/app/orientation.ts` switches Phaser's game size and the 3D camera when the screen turns, outside stages only. A stage keeps the layout it started in; turning the phone pauses it and shows a "turn back" cover.
 - Analytics events carry `orientation`, and `npm run summarize` compares the two.
 
-If portrait needs its own tuning later, give `toPortrait()` per-stage overrides rather than duplicating every stage file.
 ## Build mode (data only)
 
 "My city" on the main menu is the Build mode: tap a plot to build or upgrade. Rules are in `src/core/City.ts`, and content in `public/data/buildings.json`:
 
 | Field | What it does |
 | --- | --- |
-| `plots` | Plot ids and ground positions (world units; the city centre is x = 0, the defence line z = 0, the city lies at negative z). Keep plots behind the defence line so buildings never hide a threat. |
+| `plots` | Plot ids and ground positions (world units; the city centre is at x = 0, z = -300). Keep plots clear of the launch pads (`world1.json`, measured from the city centre). |
 | `caps` | Highest total for each effect: `bonusShield` (shield points), `shieldRechargePercent`, `coinBonusPercent`. Validation rejects any level above its cap. |
 | `buildings` | Each type: `effect` (one of the three above), `color`, `name_key`, `effect_key` (text with `{value}`), and `levels` with `price` and `value`. Each type can be built once. |
 
@@ -256,10 +255,11 @@ To get the data out, use **Settings → Playtest → Export play data**. `npm ru
 
 - **Fire:** tap the sky to fire the selected launcher; hold to keep firing there.
 - **Switch launcher:** tap a launcher button at the bottom, or tap the launcher itself.
-- **Move a launcher:** press it and slide it left or right along the ground.
+- **Move a launcher:** press it and drag it to another pad (free pads light up). It turns to face away from the city there.
 - **Energy Shield:** tap the Shield button to turn on the dome.
 - **Slow Time:** tap the Slow button.
-- **Radar** (top bar): shows threats before they appear on screen.
+- **Radar** (round, in a bottom corner): the whole map, wider than the screen. Threats show as soon as they appear; marks on the rim show where the next wave comes from.
+- **Arrows** at the screen edge point at threats outside the view and at the next wave's directions. The shaded area around the selected launcher is what it can hit.
 - **My city (Build mode):** tap a plot to build or upgrade; drag to move, pinch to zoom, twist with two fingers to turn. Cars, citizens and a day/night cycle (150 s) bring the city to life; battles are always in daylight.
 
 ## Add a threat or defence (data only)
@@ -272,6 +272,7 @@ To get the data out, use **Settings → Playtest → Export play data**. `npm ru
 - **Ability:** add an entry to `abilities.json` and list its id in a stage's `abilities`.
 - **Defence:** add an entry to `defenses.json`.
   - `kind` is `interceptor` or `shield`.
+  - Interceptors: optional `arcDegrees` (firing sector, default 360 = all round) and `minRange` (blind spot around the launcher, default 0).
   - Give it 5 `levels`, numbered 1 to 5 in order.
   - Add its `name_key` and `short_key` (the HUD label) to both translation files.
 

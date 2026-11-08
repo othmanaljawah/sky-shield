@@ -27,9 +27,9 @@ These are defined in `src/render3d/budgets.ts`. The static-scene numbers are che
 
 | Level | Static triangles | Static draw calls | Frame draw calls (busiest) | Frame triangles (busiest) | Textures |
 | --- | --- | --- | --- | --- | --- |
-| Low | ≤ 15,000 (now 9.5k) | ≤ 40 (now 36) | ≤ 160 (measured 121 before city life) | ≤ 60,000 (measured 45k) | ≤ 3 |
-| Medium | ≤ 25,000 (now 17k) | ≤ 55 (now 48) | ≤ 170 (measured 124 before city life) | ≤ 70,000 (measured 48k) | ≤ 3 |
-| High | ≤ 30,000 (now 19.5k) | ≤ 60 (now 51) | ≤ 340 (measured 250 before city life, includes shadow pass) | ≤ 140,000 (measured 98k) | ≤ 3 |
+| Low | ≤ 15,000 (now 12k) | ≤ 40 (now 40) | ≤ 160 (measured 121 before city life) | ≤ 60,000 (measured 45k) | ≤ 3 |
+| Medium | ≤ 25,000 (now 19.5k) | ≤ 55 (now 47) | ≤ 170 (measured 124 before city life) | ≤ 70,000 (measured 48k) | ≤ 3 |
+| High | ≤ 30,000 (now 22k) | ≤ 60 (now 50) | ≤ 340 (measured 250 before city life, includes shadow pass) | ≤ 140,000 (measured 98k) | ≤ 3 |
 
 "Busiest" means the boss stage (`w1_s5`) at about 30 threats on screen.
 
@@ -40,6 +40,10 @@ The plots add 2 draw calls (all pads merged). Each building adds 2 to 6, merged 
 ## City life (0.10.0)
 
 Cars and citizens are instanced: 6 draw calls for all of them, whatever their number (Low 6 cars and 12 people, Medium 10 and 24, High 14 and 36). Roads and street lamps add 5 more. The static draw-call budgets rose by 10 to cover this. Day and night only change colours and light strengths: no extra draw calls and no new shaders. The one exception is the window glow, an emissive map created at start-up.
+
+## 360° battle view (0.13.0)
+
+The defence camera now looks down on the whole round map, so more countryside is in view (trees and houses were spread to the south of the city too). The 8 launch pads and the round square are one merged mesh. Low is now exactly at its static draw-call budget (40); anything added to Low must replace something. In the browser on Medium, the boss stage drew about 55–65 calls and 17–23k triangles with 13 threats in the air. The emulator measurements below are from 0.12.0; they are repeated in milestone 18.
 
 ## Measured frame rate
 

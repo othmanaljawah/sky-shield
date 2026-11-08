@@ -82,7 +82,11 @@ html[lang='ar'] body { font-family: 'Noto Sans Arabic', 'Noto Sans', system-ui, 
   margin: 0; font-size: clamp(2.2rem, 7vw, 4.2rem); color: #fff;
   text-shadow: 0 4px 0 #2b5f9a, 0 8px 20px rgba(0, 0, 0, 0.25);
 }
-.subtitle { margin: 0 0 0.5rem; color: #fff; font-size: 1.1rem; text-shadow: 0 2px 4px rgba(0, 0, 0, 0.35); }
+/* On a pill so it stays readable over the city seen from above. */
+.subtitle {
+  margin: 0 0 0.5rem; color: #fff; font-size: 1.1rem; text-shadow: 0 2px 4px rgba(0, 0, 0, 0.35);
+  background: rgba(29, 42, 68, 0.55); padding: 0.2rem 0.9rem; border-radius: 999px;
+}
 .coins {
   background: var(--panel); padding: 0.4rem 1rem; border-radius: 999px; font-weight: 700;
 }
@@ -207,11 +211,16 @@ html[lang='ar'] body { font-family: 'Noto Sans Arabic', 'Noto Sans', system-ui, 
 html[dir='rtl'] .bar { transform: scaleX(-1); } /* bar drains toward the reading start */
 .wave { background: var(--panel); border-radius: 999px; padding: 0.35rem 0.9rem; font-weight: 700; font-size: 0.95rem; }
 .hud-top .btn.icon { margin-inline-start: auto; }
+/* Round radar of the whole battle map, in the bottom corner opposite the launcher dock. */
 .radar {
-  width: clamp(120px, 20vw, 220px); height: 44px; border-radius: 10px;
-  border: 2px solid rgba(255, 255, 255, 0.8); background: #1d2a44;
+  position: absolute; bottom: max(10px, env(safe-area-inset-bottom));
+  right: max(12px, env(safe-area-inset-right));
+  width: clamp(92px, 17vh, 150px); height: clamp(92px, 17vh, 150px); border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.8); background: #1d2a44; pointer-events: none;
   direction: ltr; /* the radar is a map of the world, never mirrored */
 }
+/* The dock sits on the reading-start side, so in Arabic the radar moves to the left corner. */
+html[dir='rtl'] .radar { right: auto; left: max(12px, env(safe-area-inset-left)); }
 
 /* Launcher/ability dock: a column in the bottom corner on the reading-start side, so it
    never covers the launchers standing on the ground in the middle of the screen. */
@@ -288,7 +297,15 @@ html[data-rotate-back='true'] #rotate div { font-size: 3rem; }
 
 /* ---------- portrait layout ---------- */
 html[data-orientation='portrait'] .hud-top { flex-wrap: wrap; row-gap: 0.45rem; }
-html[data-orientation='portrait'] .hud-top .radar { order: 10; width: 100%; height: 40px; }
+/* In portrait the launcher dock is a row along the bottom; the radar sits in the free top corner. */
+html[data-orientation='portrait'] .defense-bar {
+  flex-direction: row; flex-wrap: wrap; justify-content: center;
+  inset-inline-end: max(12px, env(safe-area-inset-right));
+}
+html[data-orientation='portrait'] .radar {
+  bottom: auto; top: calc(max(10px, env(safe-area-inset-top)) + 96px);
+  width: clamp(80px, 21vw, 120px); height: clamp(80px, 21vw, 120px);
+}
 html[data-orientation='portrait'] .bar { width: clamp(80px, 30vw, 200px); }
 html[data-orientation='portrait'] .select-head { flex-wrap: wrap; }
 html[data-orientation='portrait'] .stage-grid { grid-template-columns: repeat(3, 1fr); }

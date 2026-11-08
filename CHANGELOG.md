@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.13.0 (milestone 13: defence from every direction) — 2026-11-08
+- **Threats now come from all sides (360°).** The battle is a round map seen from above, with the city at the centre. Threats appear on 8 compass directions and fly straight at the city.
+- **Launch pads round the city.** Defences stand on 8 pads. Drag a launcher to another pad; free pads light up while you drag. A move costs half a second of fire.
+- **Range, firing sector and blind spot** for each launcher (`arcDegrees`, `minRange` in `defenses.json`):
+  - Short-range covers all round, but not far.
+  - Long-range covers a 150° sector facing away from the city, and cannot hit anything within 90 units of itself.
+  - Where a launcher stands decides which sides it covers. No single launcher covers everything.
+  - The shaded area around the selected launcher shows what it can hit. Tapping outside it says "Blind spot" or "Out of range".
+- **No surprise attacks.** Before each wave, pulsing arrows at the edge of the view and marks on the radar rim show every direction it will come from. Arrows at the screen edge also point at threats outside the view.
+- **Round radar** in a bottom corner (top corner in portrait), wider than the camera's view.
+- **The five stages were redesigned for 360°:**
+  - Stage 1: one direction only.
+  - Stage 2: threats from new sides, which teaches moving launchers.
+  - Stages 3 to 5: more directions at once.
+  - Balance numbers were rescaled for the new view (speeds, ranges, blast and hit sizes). The boss has 100 HP and armour 4.
+- **Portrait and landscape now play exactly the same stage data.** Only the camera framing differs: the same view circle fills the short side of the screen. The derived portrait content (`toPortrait`) is gone. In portrait, the launcher buttons are a row along the bottom.
+- **3D view:**
+  - The defence camera looks down at 56° and fits the view circle to any screen shape.
+  - Taps are cast to the threats' flight height, so they land exactly on what the player sees.
+  - The downtown is now round, under a round dome, and kept below the flight height.
+  - Citizens walk round the dome.
+  - Launchers turn toward each shot.
+- Scripted test players now also move launchers toward uncovered threats (about one move per wave), and still win every stage. New tests cover the firing sector and blind spot, pad moves, the camera framing in both layouts, and turning taps back into map points.
+
 ## 0.12.0 (milestone 12: device pass, playtest candidate) — 2026-11-08
 - **Device pass on the emulated budget phone (Android 15, 2 cores, 2 GB):**
   - All 5 stages played through by a scripted player in landscape (English) and portrait (Arabic); all won.

@@ -8,11 +8,11 @@
   "loadout": [
     {
       "defenseId": "long_range_aa",
-      "x": 650
+      "pad": "n"
     },
     {
       "defenseId": "short_range_aa",
-      "x": 850
+      "pad": "s"
     }
   ],
   "abilities": [
@@ -31,7 +31,7 @@
           "threat": "drone_swarm",
           "count": 8,
           "intervalSeconds": 0.4,
-          "lane": "east"
+          "lane": "south"
         },
         {
           "threat": "fast_rocket",
@@ -43,19 +43,19 @@
       ]
     },
     {
-      "delaySeconds": 4,
+      "delaySeconds": 5,
       "spawns": [
         {
           "threat": "drone_swarm",
           "count": 14,
           "intervalSeconds": 0.3,
-          "lane": "north"
+          "lane": "west"
         },
         {
           "threat": "fast_rocket",
           "count": 3,
           "intervalSeconds": 1.5,
-          "lane": "east",
+          "lane": "northwest",
           "speedScale": 0.85
         }
       ]
@@ -67,13 +67,13 @@
           "threat": "drone_swarm",
           "count": 12,
           "intervalSeconds": 0.3,
-          "lane": "west"
+          "lane": "east"
         },
         {
           "threat": "drone_swarm",
           "count": 12,
           "intervalSeconds": 0.3,
-          "lane": "east"
+          "lane": "west"
         },
         {
           "threat": "fast_rocket",

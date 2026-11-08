@@ -20,12 +20,20 @@ export interface HudButton {
 }
 
 export interface RadarBlip {
-  /** 0..1 across the world width. */
+  /** Map position divided by the spawn radius: -1..1, city at 0 (x east, y south). */
   x: number;
-  /** 0..1 from the top of the radar's sky to the ground. */
   y: number;
   behavior: ThreatBehavior;
   color: string;
+}
+
+/** A direction the next wave (or the current one) comes from. */
+export interface RadarLane {
+  /** Map angle in radians (0 = east, π/2 = south). */
+  angle: number;
+  color: string;
+  /** True before the wave has started (shown as a pulsing mark). */
+  soon: boolean;
 }
 
 export interface HudState {
@@ -33,7 +41,14 @@ export interface HudState {
   wave: number;
   totalWaves: number;
   buttons: HudButton[];
-  radar: { blips: RadarBlip[]; screenTop: number; baseLeft: number; baseRight: number; slowed: boolean };
+  radar: {
+    blips: RadarBlip[];
+    /** Base and camera-view radii, as a share of the radar radius. */
+    base: number;
+    view: number;
+    lanes: RadarLane[];
+    slowed: boolean;
+  };
 }
 
 export class Hud {
@@ -62,10 +77,10 @@ export class Hud {
           h('div', { class: 'bar', role: 'progressbar', 'aria-label': t('hud.shield') }, this.shieldFill),
         ),
         this.waveLabel,
-        this.radar,
         h('button', { class: 'btn icon', 'aria-label': t('hud.pause'), onclick: () => this.onPause() }, 'II'),
       ),
       this.buttonBar,
+      this.radar,
     );
   }
 
@@ -122,7 +137,10 @@ export class Hud {
     return entry;
   }
 
-  /** Minimap of the whole sky, including the part above the screen, so threats are seen early. */
+  /**
+   * Round radar of the whole battle map, wider than the camera view: threats are seen as soon as
+   * they appear, and the directions of the next wave are marked on the rim before it starts.
+   */
   private drawRadar(r: HudState['radar']): void {
     const c = this.radar;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -137,29 +155,44 @@ export class Hud {
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, w, hgt);
 
-    // Above-screen zone is darker: anything there has not arrived yet.
+    const cx = w / 2, cy = hgt / 2;
+    const R = Math.min(w, hgt) / 2 - 3;
+    const glow = 0.65 + 0.35 * Math.sin(this.pulse * 8);
+    const ring = (k: number) => { g.beginPath(); g.arc(cx, cy, R * k, 0, Math.PI * 2); };
+
+    // Disc, the camera's view (lighter) and the city.
+    ring(1);
     g.fillStyle = r.slowed ? '#3a2f7a' : '#1d2a44';
-    g.fillRect(0, 0, w, hgt);
+    g.fill();
+    ring(r.view);
     g.fillStyle = 'rgba(255,255,255,0.08)';
-    g.fillRect(0, r.screenTop * hgt, w, hgt - r.screenTop * hgt);
+    g.fill();
     g.strokeStyle = 'rgba(255,255,255,0.35)';
     g.setLineDash([3, 3]);
-    g.beginPath();
-    g.moveTo(0, r.screenTop * hgt);
-    g.lineTo(w, r.screenTop * hgt);
     g.stroke();
     g.setLineDash([]);
-
-    // City.
+    ring(r.base);
     g.fillStyle = '#7fe3ff';
-    g.fillRect(r.baseLeft * w, hgt - 4, (r.baseRight - r.baseLeft) * w, 4);
+    g.fill();
+
+    // Directions of the next wave: marks on the rim (pulsing until the wave starts).
+    for (const l of r.lanes) {
+      g.globalAlpha = l.soon ? glow : 0.9;
+      g.strokeStyle = l.color;
+      g.lineWidth = 4;
+      g.beginPath();
+      g.arc(cx, cy, R - 2, l.angle - 0.28, l.angle + 0.28);
+      g.stroke();
+    }
+    g.lineWidth = 1;
 
     // Blips: a different shape per threat type so colour is never the only cue.
-    const glow = 0.65 + 0.35 * Math.sin(this.pulse * 8);
     for (const b of r.blips) {
-      const x = b.x * w;
-      const y = Math.max(3, Math.min(hgt - 3, b.y * hgt));
-      g.globalAlpha = b.y < r.screenTop ? glow : 1;
+      const d = Math.hypot(b.x, b.y);
+      const k = d > 1 ? 1 / d : 1;
+      const x = cx + b.x * k * R;
+      const y = cy + b.y * k * R;
+      g.globalAlpha = d > r.view ? glow : 1;
       g.fillStyle = b.color;
       g.beginPath();
       if (b.behavior === 'straight') {

@@ -2,17 +2,26 @@
 // Original, toy-like shapes; nothing resembles real-world equipment.
 
 import {
-  BoxGeometry, BufferGeometry, Color, ConeGeometry, CylinderGeometry, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial, Object3D, SphereGeometry,
-  TorusGeometry, type Material,
+  BoxGeometry, BufferGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial, Object3D,
+  RingGeometry, SphereGeometry, TorusGeometry, type Material,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import type { DefenseState, StageSim } from '../core/StageSim';
-import type { DefenseDef, ThreatDef } from '../core/types';
+import type { DefenseState, InterceptorState, StageSim } from '../core/StageSim';
+import type { DefenseDef, InterceptorLevel, ThreatDef } from '../core/types';
 import { colorOf } from '../scenes/art';
-import { DOME_HEIGHT, type World3D } from './World3D';
+import { CITY_CENTER_Z, DOME_HEIGHT, FLIGHT_ALT, type World3D } from './World3D';
 
 /** Threats are drawn larger than their hit radius so they read clearly on small phones. */
-const THREAT_ART_SCALE = 1.5;
+const THREAT_ART_SCALE = 2;
+/** Height of a launcher's barrel top, where interceptors start their climb. */
+export const LAUNCH_HEIGHT = 34;
+
+/** Height of an interceptor in flight: it climbs from the launcher to flight height (where it bursts). */
+export function interceptorHeight(p: InterceptorState): number {
+  const total = Math.hypot(p.tx - p.sx, p.ty - p.sy) || 1;
+  const k = 1 - Math.hypot(p.tx - p.x, p.ty - p.y) / total;
+  return LAUNCH_HEIGHT + (FLIGHT_ALT - LAUNCH_HEIGHT) * Math.sqrt(Math.max(0, k));
+}
 const HIT_FLASH_SECONDS = 0.12;
 
 // Shared geometry: built once, reused by every model.
@@ -50,6 +59,10 @@ export class StageView3D {
   private readonly defenses = new Map<number, { root: Group; color: MeshLambertMaterial; def: DefenseDef }>();
   private readonly hitFlash = new Map<number, number>();
   private readonly interceptorMat = new MeshBasicMaterial({ color: 0xfffbe0 });
+  /** Range and firing sector of the selected launcher, drawn at flight height (where taps aim). */
+  private readonly reach = new Mesh(new BufferGeometry(), new MeshBasicMaterial({ transparent: true, opacity: 0.13, depthWrite: false, side: DoubleSide }));
+  private readonly reachEdge = new Mesh(new BufferGeometry(), new MeshBasicMaterial({ transparent: true, opacity: 0.6, depthWrite: false, side: DoubleSide }));
+  private reachKey = '';
   private domeFlash = 0;
   private time = 0;
 
@@ -58,19 +71,45 @@ export class StageView3D {
     sim: StageSim,
     private colorBlind: boolean,
   ) {
-    world.plane.add(this.group);
+    world.scene.add(this.group);
     for (const d of sim.defenses) {
       const m = defenseModel(d.def, colorOf(d.def, colorBlind));
-      m.root.position.set(world.worldX(d.x), 0, 6);
-      world.scene.add(m.root);
+      m.root.position.set(d.x, 4, CITY_CENTER_Z + d.y);
+      this.group.add(m.root);
       this.defenses.set(d.uid, { ...m, def: d.def });
     }
+    this.reach.rotation.x = this.reachEdge.rotation.x = -Math.PI / 2;
+    this.reach.renderOrder = this.reachEdge.renderOrder = 3;
+    this.group.add(this.reach, this.reachEdge);
   }
 
   dispose(): void {
     this.group.removeFromParent();
-    for (const d of this.defenses.values()) d.root.removeFromParent();
+    this.reach.geometry.dispose();
+    this.reachEdge.geometry.dispose();
     this.world.dome.scale.y = DOME_HEIGHT;
+  }
+
+  /** Shows the range and firing sector of the launcher being pressed, or else the selected one. */
+  private updateReach(sim: StageSim, pressedUid: number | null): void {
+    const d = sim.defenses.find((q) => q.uid === (pressedUid ?? sim.selectedUid));
+    const show = d != null && d.def.kind === 'interceptor';
+    this.reach.visible = this.reachEdge.visible = show;
+    if (!show) return;
+    const s = sim.stats(d) as InterceptorLevel;
+    const key = `${d.uid}|${d.pad}|${d.level}|${this.colorBlind}`;
+    if (key !== this.reachKey) {
+      this.reachKey = key;
+      this.reach.geometry.dispose();
+      this.reachEdge.geometry.dispose();
+      this.reach.geometry = reachGeometry(d, s, false);
+      this.reachEdge.geometry = reachGeometry(d, s, true);
+      const color = colorOf(d.def, this.colorBlind);
+      (this.reach.material as MeshBasicMaterial).color.set(color);
+      (this.reachEdge.material as MeshBasicMaterial).color.set(color);
+    }
+    this.reach.position.set(d.x, FLIGHT_ALT, CITY_CENTER_Z + d.y);
+    this.reachEdge.position.copy(this.reach.position);
   }
 
   flashThreat(id: number): void {
@@ -85,8 +124,6 @@ export class StageView3D {
     this.time += dt;
     const cbChanged = colorBlind !== this.colorBlind;
     this.colorBlind = colorBlind;
-    const { groundY, width } = this.world.def;
-    const half = width / 2;
 
     // Threats.
     const alive = new Set<number>();
@@ -103,14 +140,16 @@ export class StageView3D {
       } else if (cbChanged) {
         m.body.color.set(colorOf(t.def, colorBlind));
       }
-      m.root.position.set(t.x - half, groundY - t.y, 0);
+      m.root.position.set(t.x, FLIGHT_ALT, CITY_CENTER_Z + t.y);
+      // Models point along +x; turn them to face where they fly (map y is world z).
+      const heading = Math.atan2(-t.vy, t.vx);
       if (t.def.behavior === 'straight') {
-        m.root.rotation.set(0, 0, Math.atan2(-t.vy, t.vx));
+        m.root.rotation.set(0, heading, 0);
         m.root.children[0].rotation.x += dt * 6; // slow roll
       } else if (t.def.behavior === 'swarm') {
-        m.root.rotation.z = Math.sin(this.time * 7 + t.id) * 0.18; // little hover wobble
+        m.root.rotation.set(0, heading, Math.sin(this.time * 7 + t.id) * 0.18); // little hover wobble
       } else {
-        m.root.rotation.y = Math.sin(this.time * 1.3 + t.id) * 0.25;
+        m.root.rotation.set(0, heading + Math.sin(this.time * 1.3 + t.id) * 0.25, 0);
       }
       const flash = this.hitFlash.get(t.id) ?? 0;
       if (flash > 0) {
@@ -144,7 +183,7 @@ export class StageView3D {
         this.group.add(m);
         this.interceptors.set(p.id, m);
       }
-      m.position.set(p.x - half, groundY - p.y, 4);
+      m.position.set(p.x, interceptorHeight(p), CITY_CENTER_Z + p.y);
     }
     for (const [id, m] of this.interceptors) {
       if (alive.has(id)) continue;
@@ -168,12 +207,13 @@ export class StageView3D {
         this.blasts.set(b.id, m);
       }
       const k = Math.min(1, b.age / 0.35);
-      const x = b.x - half;
-      const y = groundY - b.y;
-      m.fill.position.set(x, y, 0);
+      const z = CITY_CENTER_Z + b.y;
+      m.fill.position.set(b.x, FLIGHT_ALT, z);
       m.fill.scale.setScalar(b.radius * (0.4 + 0.6 * k));
       (m.fill.material as MeshBasicMaterial).opacity = 0.5 * (1 - k);
-      m.ring.position.set(x, y, 0);
+      // The ring lies flat at flight height: it shows exactly the area the blast reaches.
+      m.ring.rotation.x = Math.PI / 2;
+      m.ring.position.set(b.x, FLIGHT_ALT, z);
       m.ring.scale.setScalar(b.radius * (0.5 + 0.6 * k));
       (m.ring.material as MeshBasicMaterial).opacity = 1 - k;
     }
@@ -184,18 +224,20 @@ export class StageView3D {
       this.blasts.delete(id);
     }
 
-    // Defences on the road.
+    // Defences on their pads.
     for (const d of sim.defenses) {
       const m = this.defenses.get(d.uid);
       if (!m) continue;
       if (cbChanged) m.color.color.set(colorOf(d.def, colorBlind));
-      m.root.position.x = this.world.worldX(d.x);
+      m.root.position.set(d.x, 4, CITY_CENTER_Z + d.y);
       const big = d.uid === sim.selectedUid || d.uid === pressedUid;
       m.root.scale.setScalar(big ? 1.15 : 1);
       m.color.opacity = d.def.kind === 'shield' && d.cooldown > 0 ? 0.55 : 1;
       m.color.transparent = m.color.opacity < 1;
       aimTurret(m.root, d, sim);
     }
+
+    this.updateReach(sim, pressedUid);
 
     // City dome: brighter when the energy shield is on, flashes when hit.
     this.domeFlash = Math.max(0, this.domeFlash - dt * 3);
@@ -209,19 +251,37 @@ export class StageView3D {
   }
 }
 
-/** Points a launcher's barrel at the newest interceptor it fired (else straight up). */
+/**
+ * Builds the reach shape of a launcher: a flat sector between its blind-spot radius and its range,
+ * facing away from the city. Lies in the XY plane; the mesh is turned flat (x stays x, y becomes -z).
+ */
+function reachGeometry(d: DefenseState, s: InterceptorLevel, edge: boolean): BufferGeometry {
+  const arc = ((d.def.arcDegrees ?? 360) * Math.PI) / 180;
+  const full = arc >= Math.PI * 2 - 1e-6;
+  // After the turn, a ring angle θ points at map angle -θ.
+  const start = full ? 0 : -d.facing - arc / 2;
+  const inner = edge ? s.range - 6 : d.def.minRange ?? 0;
+  return new RingGeometry(Math.max(0.1, inner), s.range, full ? 64 : Math.max(8, Math.round(arc * 12)), 1, start, full ? Math.PI * 2 : arc);
+}
+
+/** Turns a launcher's barrel toward the newest interceptor it fired (else outward, away from the city). */
 function aimTurret(root: Group, d: DefenseState, sim: StageSim): void {
   const barrel = root.getObjectByName('barrel');
   if (!barrel) return;
-  let target = 0;
+  let dir = d.facing;
   for (let i = sim.interceptors.length - 1; i >= 0; i--) {
     const p = sim.interceptors[i];
     if (p.defenseUid === d.uid) {
-      target = Math.atan2(p.tx - d.x, d.y - p.ty);
+      dir = Math.atan2(p.ty - d.y, p.tx - d.x);
       break;
     }
   }
-  barrel.rotation.z += (-target - barrel.rotation.z) * 0.25;
+  // Map angle -> rotation about y (map y is world z, so the sign flips); ease along the short way round.
+  const yaw = -dir;
+  let delta = (yaw - barrel.rotation.y) % (Math.PI * 2);
+  if (delta > Math.PI) delta -= Math.PI * 2;
+  if (delta < -Math.PI) delta += Math.PI * 2;
+  barrel.rotation.y += delta * 0.25;
 }
 
 /**
@@ -327,6 +387,10 @@ function defenseModel(def: DefenseDef, color: string): { root: Group; color: Mes
     barrel.name = 'barrel';
     barrel.position.y = 18;
     root.add(barrel);
+    // Tubes lean out toward +x (the aim direction); the group turns about y to aim.
+    const lean = new Group();
+    lean.rotation.z = -0.55;
+    barrel.add(lean);
     const top = new ModelBuilder();
     top.add(GEO.sphere, mat, 0, 0, 0, 13, 10, 13);
     const tubeW = def.defenseId === 'long_range_aa' ? 9 : 6;
@@ -334,7 +398,7 @@ function defenseModel(def: DefenseDef, color: string): { root: Group; color: Mes
       top.add(GEO.cyl, mat, x, 18, 0, tubeW, 30, tubeW);
       top.add(GEO.cyl, WHITE, x, 30, 0, tubeW * 0.7, 4, tubeW * 0.7);
     }
-    top.build(barrel);
+    top.build(lean);
   }
   base.build(root);
   return { root, color: mat };

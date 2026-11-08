@@ -1,5 +1,5 @@
 // Life in the city scene: cars driving a loop of roads around the city block, citizens strolling
-// round the paved square, and the day/night clock. Cartoon and calm; nobody is ever in danger.
+// round the dome on the paved square, and the day/night clock. Cartoon and calm; nobody is ever in danger.
 //
 // Everything is instanced (one draw call per part type for all cars or all people), so a busy
 // street costs a handful of draw calls on any quality level.
@@ -55,9 +55,9 @@ export class LoopPath {
   }
 }
 
-/** Road layout around the city block (world units; defence line at z = 0, city at negative z). */
+/** Road layout around the city block (world units; the city centre is at z = -300). */
 export const ROADS = {
-  /** The main road along the defence line (already drawn by World3D). */
+  /** The front road (drawn by World3D's ground). */
   frontZ: 20,
   sideX: 680,
   backZ: -640,
@@ -87,15 +87,13 @@ export class CityLife {
   private readonly bodies: InstancedMesh;
   private readonly heads: InstancedMesh;
   private readonly headlightMat = new MeshBasicMaterial({ color: 0xfff3b0 });
-  private stage = false;
   private readonly m = new Matrix4();
   private readonly q = new Quaternion();
   private readonly up = new Vector3(0, 1, 0);
   private readonly pos = new Vector3();
   private readonly scale = new Vector3(1, 1, 1);
-  private readonly zero = new Vector3(0, 0, 0);
 
-  constructor(carCount: number, peopleCount: number, squareHalfWidth: number, rand: () => number) {
+  constructor(carCount: number, peopleCount: number, walkRadius: number, centerZ: number, rand: () => number) {
     const { frontZ, sideX, backZ } = ROADS;
     const road = new LoopPath([[-sideX, frontZ], [sideX, frontZ], [sideX, backZ], [-sideX, backZ]]);
     for (let i = 0; i < carCount; i++) {
@@ -104,9 +102,11 @@ export class CityLife {
       const path = reverse ? new LoopPath([...road.points].reverse()) : road;
       this.cars.push({ path, d: (i / carCount) * path.length + rand() * 60, speed: 70 + rand() * 40, side: 10, phase: 0 });
     }
-    // Citizens stroll round the paved square under and around the dome.
-    const w = squareHalfWidth;
-    const walk = new LoopPath([[-w, -70], [-w, -560], [w, -560], [w, -70]]);
+    // Citizens stroll round the dome on the paved square.
+    const walk = new LoopPath(Array.from({ length: 16 }, (_, i): [number, number] => {
+      const a = (i / 16) * Math.PI * 2;
+      return [Math.cos(a) * walkRadius, centerZ + Math.sin(a) * walkRadius];
+    }));
     for (let i = 0; i < peopleCount; i++) {
       const path = i % 3 === 0 ? new LoopPath([...walk.points].reverse()) : walk;
       this.people.push({ path, d: rand() * path.length, speed: 9 + rand() * 7, side: (rand() - 0.5) * 16, phase: rand() * 6 });
@@ -137,11 +137,6 @@ export class CityLife {
     this.update(0, 0);
   }
 
-  /** In a stage, cars keep off the front road where the launchers stand. */
-  setStageMode(on: boolean): void {
-    this.stage = on;
-  }
-
   /** Moves everyone; `night` (0..1) turns headlights on. */
   update(dt: number, night: number): void {
     this.cars.forEach((c, i) => {
@@ -150,8 +145,7 @@ export class CityLife {
       // Right-hand traffic: offset to the right of the direction of travel.
       this.pos.set(p.x + Math.sin(p.heading) * c.side, 9, p.z + Math.cos(p.heading) * c.side);
       this.q.setFromAxisAngle(this.up, p.heading);
-      const hidden = this.stage && p.z > -60;
-      this.m.compose(this.pos, this.q, hidden ? this.zero : this.scale);
+      this.m.compose(this.pos, this.q, this.scale);
       for (const part of this.carParts) part.setMatrixAt(i, this.m);
     });
     this.people.forEach((h, i) => {

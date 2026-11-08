@@ -55,6 +55,13 @@ export interface DefenseDef {
   kind: DefenseKind;
   color: string;
   colorBlindColor?: string;
+  /**
+   * Interceptors only: width of the firing sector in degrees (default 360 = all round). The sector
+   * faces away from the city centre, so where a launcher stands decides which sides it covers.
+   */
+  arcDegrees?: number;
+  /** Interceptors only: blind spot around the launcher; it cannot hit anything closer than this. */
+  minRange?: number;
   levels: InterceptorLevel[] | ShieldLevel[];
 }
 
@@ -97,8 +104,8 @@ export interface StageDef {
   /** Finishing a won stage within this time earns rewardCoins.speedBonus. */
   parTimeSeconds?: number;
   baseShield: number;
-  /** Defences available in this stage and where they stand (x in world units). */
-  loadout: { defenseId: string; x: number }[];
+  /** Defences available in this stage and the launch pad each one starts on (WorldDef.pads). */
+  loadout: { defenseId: string; pad: string }[];
   /** Special abilities available in this stage. */
   abilities?: string[];
   /** Whether launchers can be dragged along the ground (default true). */
@@ -108,19 +115,34 @@ export interface StageDef {
   rewardCoins: { base: number; perStar: number; speedBonus?: number };
 }
 
+// Battle coordinates: a flat map seen from above, in world units, with the city centre at (0, 0).
+// x points east, y points south (so north is negative y). Threats fly at one height above the
+// ground; the 3D view decides that height, the rules never need it.
+
+/** A direction threats come from. */
 export interface LaneDef {
-  /** Spawn area: x range at y = spawnY. */
-  xMin: number;
-  xMax: number;
-  spawnY: number;
+  /** Compass bearing from the city, in degrees: 0 = north, 90 = east, 180 = south, 270 = west. */
+  angle: number;
+  /** Threats appear spread over this many degrees around the bearing. */
+  spread: number;
+}
+
+/** A launch pad around the city: defences stand on pads and can be moved between them. */
+export interface PadDef {
+  padId: string;
+  x: number;
+  y: number;
 }
 
 export interface WorldDef {
   world: number;
-  width: number;
-  height: number;
-  groundY: number;
-  base: { x: number; width: number };
+  /** A threat that comes this close to the city centre hits the base. */
+  baseRadius: number;
+  /** Threats appear on this circle (beyond what the camera shows) and fly to the city. */
+  spawnRadius: number;
+  /** The defence view shows at least this circle around the city, in every screen shape. */
+  viewRadius: number;
+  pads: PadDef[];
   lanes: Record<string, LaneDef>;
   /** Player-facing stages, in order. */
   stages: string[];

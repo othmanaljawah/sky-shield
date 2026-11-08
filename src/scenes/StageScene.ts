@@ -1,11 +1,16 @@
 // Renders a StageSim and turns taps into commands. Game rules stay in StageSim.
+//
+// The battle map is seen from above by the 3D defence camera (World3D). Taps on the sky are turned
+// into map points where the tap ray crosses the threats' flight height; launchers are picked by
+// their position on screen. Phaser draws the 2D effects (sparks, trails, markers, edge arrows) on
+// top, at the screen positions of the map points.
 
 import Phaser from 'phaser';
 import type { AppContext } from '../app/AppContext';
 import { buildLoadout } from '../core/loadout';
 import { HELP_BONUS_SHIELD } from '../core/Profile';
 import { cityCoinBonus, NO_CITY_EFFECTS, type CityEffects } from '../core/City';
-import { rewardFor, StageSim, starsFor, type SimEvent } from '../core/StageSim';
+import { bearingToAngle, rewardFor, StageSim, starsFor, type SimEvent } from '../core/StageSim';
 import type { GameContent, StageDef } from '../core/types';
 import { orientationFor, type Orientation } from '../core/orientation';
 import { Hud, type HudButton } from '../ui/Hud';
@@ -13,17 +18,22 @@ import { showHelp, showHint, showPause, showResult } from '../ui/screens';
 import { openSettings } from '../app/settings';
 import { TEST_HOOKS } from '../app/testHooks';
 import { colorOf } from './art';
-import { StageView3D } from '../render3d/StageView3D';
+import { interceptorHeight, LAUNCH_HEIGHT, StageView3D } from '../render3d/StageView3D';
+import { FLIGHT_ALT } from '../render3d/World3D';
 
 const SPARK_COLORS = [0xff6b9a, 0xffd34d, 0x6be3ff, 0x9dff7a, 0xc38bff, 0xffffff];
 /** Largest simulation step; protects against huge jumps after the tab was in the background. */
 const MAX_DT = 1 / 20;
-/** Threat art is drawn larger than its hit radius so it reads clearly on small phones. */
-const THREAT_ART_SCALE = 1.5;
-/** Fallback world y for incoming-threat arrows when the HUD can't be measured. */
-const WARNING_Y = 140;
-/** Sideways finger movement (world units) before a press on a launcher becomes a drag. */
+/** Threat art is drawn larger than its hit radius (matches StageView3D). */
+const THREAT_ART_SCALE = 2;
+/** Finger movement (game pixels) before a press on a launcher becomes a drag. */
 const DRAG_THRESHOLD = 18;
+/** How close (game pixels) a tap must be to a launcher on screen to pick it. */
+const LAUNCHER_TAP_RADIUS = 62;
+/** Gap (game pixels) between edge arrows and the screen edge or HUD. */
+const EDGE_GAP = 22;
+
+interface ScreenRect { left: number; top: number; right: number; bottom: number }
 
 export class StageScene extends Phaser.Scene {
   sim!: StageSim;
@@ -33,8 +43,8 @@ export class StageScene extends Phaser.Scene {
   private ended = false;
   /** True when this attempt got adaptive help after repeated losses. */
   private assisted = false;
-  /** Content for this attempt's layout (landscape as authored, or derived portrait). */
   private content!: GameContent;
+  /** Layout this attempt started in (only the camera framing differs between layouts). */
   private orientation: Orientation = 'landscape';
   /** Bonuses from the player's city buildings (Build mode), fixed for this attempt. */
   private cityFx: CityEffects = NO_CITY_EFFECTS;
@@ -46,16 +56,18 @@ export class StageScene extends Phaser.Scene {
   private fx!: Phaser.GameObjects.Graphics;
   private slowOverlay!: Phaser.GameObjects.Rectangle;
   private sparks!: Phaser.GameObjects.Particles.ParticleEmitter;
+  /** Target markers (map points) that fade out after a shot. */
   private targets: { x: number; y: number; age: number }[] = [];
-  /** Where a finger is held down on the sky; launchers keep firing there while held. */
+  /** Where a finger is held down on the sky (map point); launchers keep firing there while held. */
   private hold: { x: number; y: number } | null = null;
-  /** A finger pressed on a launcher: a tap selects it, a sideways drag moves it. */
-  private press: { uid: number; startX: number; moved: boolean } | null = null;
+  /** A finger pressed on a launcher: a tap selects it, a drag moves it to another pad. */
+  private press: { uid: number; startX: number; startY: number; moved: boolean } | null = null;
   /** Shots per defence and uses per ability, reported with the stage result. */
   private usage: Record<string, number> = {};
   private debugText?: Phaser.GameObjects.Text;
-  /** World y just under the HUD's top bar (measured; the bar is taller in portrait). */
-  private warningY: number | null = null;
+  /** Part of the canvas not covered by the HUD (measured lazily; reset when the screen changes). */
+  private freeRect: ScreenRect | null = null;
+  private clock = 0;
 
   constructor(private readonly ctx: AppContext) {
     super('Stage');
@@ -65,9 +77,8 @@ export class StageScene extends Phaser.Scene {
     // Each attempt starts in the screen's current layout, then keeps it.
     this.ctx.syncOrientation();
     const { profile } = this.ctx;
-    // The layout is fixed for the whole attempt (portrait uses the derived portrait content).
     this.orientation = this.ctx.orientation;
-    this.content = this.ctx.contentFor(this.orientation);
+    this.content = this.ctx.content;
     const content = this.content;
     this.stage = content.stages[data.stageId];
     // A stage that uses a defence the player doesn't own yet hands it out for free ("earned in stages").
@@ -89,16 +100,17 @@ export class StageScene extends Phaser.Scene {
     this.hold = null;
     this.press = null;
     this.usage = {};
+    this.freeRect = null;
   }
 
   create(): void {
     const { ui, services } = this.ctx;
-    const world = this.content.world;
+    const { width, height } = this.scale.gameSize;
     this.ctx.world3d.setMode('stage');
     this.ctx.world3d.addTo(this);
     this.view = new StageView3D(this.ctx.world3d, this.sim, this.colorBlind);
     this.fx = this.add.graphics().setDepth(5);
-    this.slowOverlay = this.add.rectangle(0, 0, world.width, world.height, 0x6a5cff, 0.14).setOrigin(0).setDepth(7).setVisible(false);
+    this.slowOverlay = this.add.rectangle(0, 0, width, height, 0x6a5cff, 0.14).setOrigin(0).setDepth(7).setVisible(false);
 
     this.sparks = this.add.particles(0, 0, 'spark', {
       speed: { min: 60, max: 280 },
@@ -110,14 +122,19 @@ export class StageScene extends Phaser.Scene {
       maxParticles: 400,
     }).setDepth(6);
 
+    const w3d = this.ctx.world3d;
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => this.onPointerDown(p.worldX, p.worldY));
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
       if (!p.isDown) return;
       if (this.press) {
-        if (!this.press.moved && Math.abs(p.worldX - this.press.startX) > DRAG_THRESHOLD) this.press.moved = true;
-        if (this.press.moved && !this.paused) this.sim.moveDefense(this.press.uid, p.worldX);
+        if (!this.press.moved && Math.hypot(p.worldX - this.press.startX, p.worldY - this.press.startY) > DRAG_THRESHOLD) this.press.moved = true;
+        if (this.press.moved && !this.paused) {
+          // The launcher follows the finger across the ground, jumping to the nearest free pad.
+          const g = w3d.screenToMap(p.worldX, p.worldY, 0);
+          if (g) this.sim.moveDefense(this.press.uid, g.x, g.y);
+        }
       } else if (this.hold) {
-        this.hold = { x: p.worldX, y: p.worldY };
+        this.hold = w3d.screenToMap(p.worldX, p.worldY) ?? this.hold;
       }
     });
     const release = () => {
@@ -148,7 +165,7 @@ export class StageScene extends Phaser.Scene {
     // Turning the phone mid-stage pauses it; a cover asks the player to turn it back (app/orientation.ts).
     this.ctx.layoutLocked = true;
     const onTurn = () => {
-      this.warningY = null;
+      this.freeRect = null;
       if (orientationFor(window.innerWidth, window.innerHeight) !== this.orientation && !this.paused && !this.ended) this.pause();
     };
     window.addEventListener('resize', onTurn);
@@ -174,7 +191,7 @@ export class StageScene extends Phaser.Scene {
       // Lets automated play-tests inspect the running stage.
       (window as unknown as { __stage: StageScene }).__stage = this;
       if (new URLSearchParams(location.search).has('debug')) {
-        this.debugText = this.add.text(world.width - 10, world.height - 10, '', { fontSize: '22px', color: '#ffffff', backgroundColor: '#0008' })
+        this.debugText = this.add.text(width - 10, height - 10, '', { fontSize: '22px', color: '#ffffff', backgroundColor: '#0008' })
           .setOrigin(1, 1).setDepth(20);
       }
     }
@@ -217,14 +234,15 @@ export class StageScene extends Phaser.Scene {
       this.sim.events = [];
     }
     const visualDt = this.paused ? 0 : dt;
+    this.clock += visualDt;
     this.view.update(this.sim, visualDt, this.colorBlind, this.press?.uid ?? null);
-    this.drawFx(visualDt);
     this.ctx.world3d.update(visualDt);
+    this.drawFx(visualDt);
     this.slowOverlay.setVisible(this.sim.threatTimeScale < 1);
     this.hud.update(this.hudState(), visualDt);
     // Music builds with how busy the sky is.
-    const onScreen = this.sim.threats.filter((t) => t.y > 0).length;
-    this.ctx.services.audio.setIntensity(this.ended ? 0 : Math.min(1, onScreen / 14));
+    const inView = this.sim.threats.filter((t) => this.sim.isVisible(t)).length;
+    this.ctx.services.audio.setIntensity(this.ended ? 0 : Math.min(1, inView / 14));
     if (this.debugText) {
       const r = this.ctx.world3d.stats();
       this.debugText.setText(
@@ -241,8 +259,6 @@ export class StageScene extends Phaser.Scene {
   private hudState() {
     const world = this.content.world;
     const cb = this.colorBlind;
-    const top = Math.min(...Object.values(world.lanes).map((l) => l.spawnY));
-    const span = world.groundY - top;
     const buttons: HudButton[] = this.sim.defenses.map((d) => {
       const s = this.sim.stats(d);
       const full = 'reloadSeconds' in s ? s.reloadSeconds : s.rechargeSeconds * this.sim.shieldRechargeScale;
@@ -261,34 +277,51 @@ export class StageScene extends Phaser.Scene {
         active: a.activeTime > 0,
       });
     }
+    const r = world.spawnRadius;
     return {
       shield: this.sim.shieldFraction,
       wave: this.sim.currentWaveNumber,
       totalWaves: this.sim.totalWaves,
       buttons,
       radar: {
-        blips: this.sim.threats.map((t) => ({
-          x: Phaser.Math.Clamp(t.x / world.width, 0.02, 0.98), y: (t.y - top) / span, behavior: t.def.behavior, color: colorOf(t.def, cb),
+        blips: this.sim.threats.map((t) => ({ x: t.x / r, y: t.y / r, behavior: t.def.behavior, color: colorOf(t.def, cb) })),
+        base: world.baseRadius / r,
+        view: world.viewRadius / r,
+        lanes: this.sim.laneWarnings().map((w) => ({
+          angle: bearingToAngle(world.lanes[w.lane].angle), color: colorOf(this.content.threats[w.threat], cb), soon: w.secondsLeft > 0,
         })),
-        screenTop: -top / span,
-        baseLeft: (world.base.x - world.base.width / 2) / world.width,
-        baseRight: (world.base.x + world.base.width / 2) / world.width,
         slowed: this.sim.threatTimeScale < 1,
       },
     };
   }
 
-  private onPointerDown(x: number, y: number): void {
+  /** Screen position (game pixels) of a map point at a height; null when behind the camera. */
+  private screenOf(x: number, y: number, h = FLIGHT_ALT): { x: number; y: number } | null {
+    return this.ctx.world3d.projectMap(x, y, h);
+  }
+
+  private onPointerDown(gx: number, gy: number): void {
     if (this.paused || this.ended) return;
-    const hit = this.sim.defenseAt(x, y);
+    // Launchers are picked by where they appear on screen.
+    const reach = LAUNCHER_TAP_RADIUS * (this.sim.assist?.tapRadiusScale ?? 1);
+    let hit: { uid: number; kind: string } | null = null;
+    let best = reach;
+    for (const d of this.sim.defenses) {
+      const p = this.screenOf(d.x, d.y, 24);
+      if (!p) continue;
+      const dist = Math.hypot(p.x - gx, p.y - gy);
+      if (dist <= best) { best = dist; hit = { uid: d.uid, kind: d.def.kind }; }
+    }
     if (hit) {
       // Launchers are selected at once; the shield waits for release so a drag doesn't switch it on.
-      this.press = { uid: hit.uid, startX: x, moved: false };
-      if (hit.def.kind === 'interceptor') this.sim.select(hit.uid);
+      this.press = { uid: hit.uid, startX: gx, startY: gy, moved: false };
+      if (hit.kind === 'interceptor') this.sim.select(hit.uid);
       return;
     }
-    this.sim.fireAt(x, y);
-    this.hold = { x, y };
+    const m = this.ctx.world3d.screenToMap(gx, gy);
+    if (!m) return;
+    this.sim.fireAt(m.x, m.y);
+    this.hold = m;
   }
 
   private onHudButton(key: string): void {
@@ -302,13 +335,18 @@ export class StageScene extends Phaser.Scene {
     this.usage[id] = (this.usage[id] ?? 0) + 1;
   }
 
+  private burst(count: number, x: number, y: number): void {
+    const p = this.screenOf(x, y);
+    if (p) this.sparks.explode(count, p.x, p.y);
+  }
+
   private handleEvents(events: SimEvent[]): void {
     const { ui, services } = this.ctx;
     const sfx = services.audio;
     for (const e of events) {
       switch (e.type) {
         case 'threat_destroyed':
-          this.sparks.explode(e.threatId === 'drone_swarm' ? 10 : e.threatId === 'fast_rocket' ? 18 : e.threatId === 'carrier_boss' ? 90 : 40, e.x, e.y);
+          this.burst(e.threatId === 'drone_swarm' ? 10 : e.threatId === 'fast_rocket' ? 18 : e.threatId === 'carrier_boss' ? 90 : 40, e.x, e.y);
           if (e.threatId === 'carrier_boss') {
             this.cameras.main.flash(250, 255, 240, 200);
             sfx.play('big_sparkle');
@@ -317,7 +355,7 @@ export class StageScene extends Phaser.Scene {
           }
           break;
         case 'threat_launched':
-          this.sparks.explode(6, e.x, e.y);
+          this.burst(6, e.x, e.y);
           sfx.play('drop');
           break;
         case 'threat_hit':
@@ -328,6 +366,10 @@ export class StageScene extends Phaser.Scene {
           break;
         case 'wave_started':
           sfx.play('wave');
+          break;
+        case 'defense_moved':
+          sfx.play('click');
+          this.countUse('moved');
           break;
         case 'fired': {
           const d = this.sim.defenses.find((x) => x.uid === e.defenseUid);
@@ -347,9 +389,10 @@ export class StageScene extends Phaser.Scene {
           }
           break;
         case 'fire_blocked': {
-          const p = this.toViewport(e.x, e.y);
-          if (e.reason !== 'not_interceptor') {
-            ui.toast(ui.loc.t(`feedback.${e.reason}`), p.x, p.y);
+          const p = this.screenOf(e.x, e.y);
+          if (e.reason !== 'not_interceptor' && p) {
+            const v = this.toViewport(p.x, p.y);
+            ui.toast(ui.loc.t(`feedback.${e.reason}`), v.x, v.y);
             sfx.play('blocked');
           }
           break;
@@ -379,57 +422,103 @@ export class StageScene extends Phaser.Scene {
 
   private drawFx(dt: number): void {
     const g = this.fx;
+    const sim = this.sim;
     const world = this.content.world;
+    const free = this.free();
     g.clear();
 
-    // Range of the selected launcher.
-    const sel = this.sim.defenses.find((d) => d.uid === this.sim.selectedUid);
-    if (sel) {
-      const s = this.sim.stats(sel);
-      if ('range' in s) g.lineStyle(3, Phaser.Display.Color.HexStringToColor(colorOf(sel.def, this.colorBlind)).color, 0.35).strokeCircle(sel.x, sel.y, s.range);
-    }
-    // Small arrows under the launcher being pressed show it can slide left and right.
-    if (this.press && this.sim.canReposition) {
-      const d = this.sim.defenses.find((q) => q.uid === this.press!.uid);
-      if (d) {
-        const y = d.y + 36;
-        g.fillStyle(0xffffff, 0.9)
-          .fillTriangle(d.x - 46, y, d.x - 32, y - 9, d.x - 32, y + 9)
-          .fillTriangle(d.x + 46, y, d.x + 32, y - 9, d.x + 32, y + 9);
+    // While a launcher is pressed, mark the free pads it can be dragged to.
+    if (this.press && sim.canReposition) {
+      for (const pad of sim.freePads()) {
+        const p = this.screenOf(pad.x, pad.y, 4);
+        if (p) g.lineStyle(3, 0xffffff, 0.85).strokeCircle(p.x, p.y, 20).fillStyle(0xffffff, 0.25).fillCircle(p.x, p.y, 20);
       }
     }
 
-    // Interceptor trails.
-    for (const p of this.sim.interceptors) {
-      const d = this.sim.defenses.find((x) => x.uid === p.defenseUid);
-      if (d) g.lineStyle(3, 0xffffff, 0.5).lineBetween(d.x, d.y - 20, p.x, p.y);
+    // Interceptor trails, from the launcher's barrel to the interceptor.
+    for (const p of sim.interceptors) {
+      const a = this.screenOf(p.sx, p.sy, LAUNCH_HEIGHT);
+      const b = this.screenOf(p.x, p.y, interceptorHeight(p));
+      if (a && b) g.lineStyle(3, 0xffffff, 0.5).lineBetween(a.x, a.y, b.x, b.y);
     }
 
     // Target markers fade out after the interceptor arrives.
     this.targets = this.targets.filter((tg) => (tg.age += dt) < 1.2);
     for (const tg of this.targets) {
+      const p = this.screenOf(tg.x, tg.y);
+      if (!p) continue;
       const a = 1 - tg.age / 1.2;
-      g.lineStyle(2, 0xffffff, a).strokeCircle(tg.x, tg.y, 12).lineBetween(tg.x - 18, tg.y, tg.x + 18, tg.y).lineBetween(tg.x, tg.y - 18, tg.x, tg.y + 18);
+      g.lineStyle(2, 0xffffff, a).strokeCircle(p.x, p.y, 12).lineBetween(p.x - 18, p.y, p.x + 18, p.y).lineBetween(p.x, p.y - 18, p.x, p.y + 18);
     }
 
-    for (const t of this.sim.threats) {
-      // Warning arrows for threats still above the screen, drawn just under the HUD bar so
-      // they are not hidden. They grow as the threat gets closer.
-      if (t.y < 0) {
-        const near = 1 + Math.max(0, 1 + t.y / 260) * 0.6;
-        const y = this.arrowY();
-        const x = Phaser.Math.Clamp(t.x, 24, world.width - 24);
-        g.fillStyle(Phaser.Display.Color.HexStringToColor(colorOf(t.def, this.colorBlind)).color, 0.9)
-          .fillTriangle(x - 12 * near, y, x + 12 * near, y, x, y + 20 * near);
-      }
-      // Health bar for tough threats that need several hits.
-      if (t.def.hp >= 30 && t.hp < t.def.hp && t.y > 0) {
-        const w = Math.max(56, t.def.radius * 2.4);
-        const y = t.y - t.def.radius * THREAT_ART_SCALE - 12;
-        g.fillStyle(0x1d2a44, 0.8).fillRect(t.x - w / 2, y, w, 7);
-        g.fillStyle(0xffd34d).fillRect(t.x - w / 2 + 1, y + 1, (w - 2) * (t.hp / t.def.hp), 5);
+    // Directions of the next wave (and the one arriving now), at the edge of the view circle.
+    // Every direction is announced before its wave starts: no attack is a surprise.
+    const centre = this.screenOf(0, 0);
+    if (centre) {
+      for (const w of sim.laneWarnings()) {
+        const a = bearingToAngle(world.lanes[w.lane].angle);
+        const p = this.screenOf(Math.cos(a) * world.viewRadius * 0.92, Math.sin(a) * world.viewRadius * 0.92);
+        if (!p) continue;
+        const pulse = 0.55 + 0.45 * Math.sin(this.clock * (w.secondsLeft > 0 ? 6 : 3));
+        const color = Phaser.Display.Color.HexStringToColor(colorOf(this.content.threats[w.threat], this.colorBlind)).color;
+        this.arrow(g, clampTo(free, p), Math.atan2(centre.y - p.y, centre.x - p.x), 1.3, color, 0.4 + 0.5 * pulse);
       }
     }
+
+    for (const t of sim.threats) {
+      const p = this.screenOf(t.x, t.y);
+      const onScreen = p != null && p.x >= free.left && p.x <= free.right && p.y >= free.top && p.y <= free.bottom;
+      if (!onScreen) {
+        // Edge arrow pointing at a threat outside the view; it grows as the threat gets closer.
+        if (!centre) continue;
+        const target = p ?? this.screenOf(t.x * 0.5, t.y * 0.5);
+        if (!target) continue;
+        const dir = Math.atan2(target.y - centre.y, target.x - centre.x);
+        const edge = edgePoint(free, centre, dir);
+        const near = 1 + Math.max(0, 1 - (StageSim.distance(t) - world.viewRadius) / (world.spawnRadius - world.viewRadius)) * 0.6;
+        this.arrow(g, edge, dir, near, Phaser.Display.Color.HexStringToColor(colorOf(t.def, this.colorBlind)).color, 0.9);
+        continue;
+      }
+      // Health bar for tough threats that need several hits.
+      if (t.def.hp >= 30 && t.hp < t.def.hp) {
+        const side = this.screenOf(t.x + t.def.radius * THREAT_ART_SCALE, t.y);
+        const r = side ? Math.max(10, Math.abs(side.x - p.x)) : 20;
+        const w = Math.max(48, r * 2);
+        const y = p.y - r - 14;
+        g.fillStyle(0x1d2a44, 0.8).fillRect(p.x - w / 2, y, w, 7);
+        g.fillStyle(0xffd34d).fillRect(p.x - w / 2 + 1, y + 1, (w - 2) * (t.hp / t.def.hp), 5);
+      }
+    }
+  }
+
+  /** A filled arrow at `at`, pointing along `dir` (radians, screen space). */
+  private arrow(g: Phaser.GameObjects.Graphics, at: { x: number; y: number }, dir: number, scale: number, color: number, alpha: number): void {
+    const c = Math.cos(dir), s = Math.sin(dir);
+    const len = 22 * scale, half = 12 * scale;
+    // Tip forward along dir, base behind it.
+    const tipX = at.x + c * len * 0.5, tipY = at.y + s * len * 0.5;
+    const bx = at.x - c * len * 0.5, by = at.y - s * len * 0.5;
+    g.fillStyle(0x1d2a44, alpha * 0.6).fillCircle(at.x, at.y, len * 0.75);
+    g.fillStyle(color, alpha).fillTriangle(tipX, tipY, bx - s * half, by + c * half, bx + s * half, by - c * half);
+  }
+
+  /** The part of the canvas the HUD leaves free (game pixels), with a small margin. */
+  private free(): ScreenRect {
+    if (this.freeRect) return this.freeRect;
+    const { width, height } = this.scale.gameSize;
+    const rect = this.game.canvas.getBoundingClientRect();
+    const k = rect.height > 0 ? height / rect.height : 1;
+    const bar = document.querySelector('.hud-top')?.getBoundingClientRect();
+    const top = bar && rect.height > 0 ? (bar.bottom - rect.top) * k : height * 0.1;
+    let bottom = height;
+    if (this.orientation === 'portrait') {
+      const dock = document.querySelector('.defense-bar')?.getBoundingClientRect();
+      if (dock && rect.height > 0) bottom = (dock.top - rect.top) * k;
+    }
+    const r = { left: EDGE_GAP, right: width - EDGE_GAP, top: Math.max(40, top + EDGE_GAP), bottom: Math.min(height, bottom) - EDGE_GAP };
+    // Only cache real measurements (the HUD may not be laid out on the very first frame).
+    if (bar && rect.height > 0) this.freeRect = r;
+    return r;
   }
 
   private pause(): void {
@@ -450,6 +539,7 @@ export class StageScene extends Phaser.Scene {
         openSettings(this.ctx, () => {
           // Rebuild the HUD so new colours and text size apply, then return to the pause menu.
           this.hud = new Hud(ui, () => this.pause(), (key) => this.onHudButton(key));
+          this.freeRect = null;
           this.showPauseMenu();
         }),
       onQuit: () => {
@@ -509,23 +599,29 @@ export class StageScene extends Phaser.Scene {
     });
   }
 
-  /** Where warning arrows go: just under the HUD's top bar, whatever its height in this layout. */
-  private arrowY(): number {
-    if (this.warningY == null) {
-      const bar = document.querySelector('.hud-top');
-      const rect = this.game.canvas.getBoundingClientRect();
-      if (!bar || rect.height === 0) return WARNING_Y;
-      const bottom = bar.getBoundingClientRect().bottom;
-      this.warningY = Math.max(40, (bottom - rect.top) * (this.content.world.height / rect.height) + 24);
-    }
-    return this.warningY;
-  }
-
+  /** Game pixels -> page (CSS) pixels, for DOM toasts. */
   private toViewport(x: number, y: number): { x: number; y: number } {
     const rect = this.game.canvas.getBoundingClientRect();
-    const k = rect.width / this.content.world.width;
+    const k = rect.width / this.scale.gameSize.width;
     return { x: rect.left + x * k, y: rect.top + Math.max(40, y) * k };
   }
+}
+
+/** Keeps a point inside a rectangle. */
+function clampTo(r: ScreenRect, p: { x: number; y: number }): { x: number; y: number } {
+  return { x: Math.min(r.right, Math.max(r.left, p.x)), y: Math.min(r.bottom, Math.max(r.top, p.y)) };
+}
+
+/** Where a ray from `from` (inside the rectangle) along `dir` leaves the rectangle. */
+function edgePoint(r: ScreenRect, from: { x: number; y: number }, dir: number): { x: number; y: number } {
+  const c = Math.cos(dir), s = Math.sin(dir);
+  let t = Infinity;
+  if (c > 1e-6) t = Math.min(t, (r.right - from.x) / c);
+  if (c < -1e-6) t = Math.min(t, (r.left - from.x) / c);
+  if (s > 1e-6) t = Math.min(t, (r.bottom - from.y) / s);
+  if (s < -1e-6) t = Math.min(t, (r.top - from.y) / s);
+  if (!Number.isFinite(t) || t < 0) t = 0;
+  return clampTo(r, { x: from.x + c * t, y: from.y + s * t });
 }
 
 function round1(n: number): number {

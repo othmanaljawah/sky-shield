@@ -1,13 +1,27 @@
 {
   "world": 1,
-  "width": 1600,
-  "height": 900,
-  "groundY": 820,
-  "base": { "x": 800, "width": 360 },
+  "baseRadius": 170,
+  "spawnRadius": 950,
+  "viewRadius": 600,
+  "pads": [
+    { "padId": "n", "x": 0, "y": -235 },
+    { "padId": "ne", "x": 166, "y": -166 },
+    { "padId": "e", "x": 235, "y": 0 },
+    { "padId": "se", "x": 166, "y": 166 },
+    { "padId": "s", "x": 0, "y": 235 },
+    { "padId": "sw", "x": -166, "y": 166 },
+    { "padId": "w", "x": -235, "y": 0 },
+    { "padId": "nw", "x": -166, "y": -166 }
+  ],
   "lanes": {
-    "north": { "xMin": 300, "xMax": 1300, "spawnY": -260 },
-    "east": { "xMin": 1250, "xMax": 1700, "spawnY": -260 },
-    "west": { "xMin": -100, "xMax": 350, "spawnY": -260 }
+    "north": { "angle": 0, "spread": 24 },
+    "northeast": { "angle": 45, "spread": 24 },
+    "east": { "angle": 90, "spread": 24 },
+    "southeast": { "angle": 135, "spread": 24 },
+    "south": { "angle": 180, "spread": 24 },
+    "southwest": { "angle": 225, "spread": 24 },
+    "west": { "angle": 270, "spread": 24 },
+    "northwest": { "angle": 315, "spread": 24 }
   },
   "stages": ["w1_s1", "w1_s2", "w1_s3", "w1_s4", "w1_s5"],
   "devStages": ["dev_all"]

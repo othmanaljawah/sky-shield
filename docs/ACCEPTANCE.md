@@ -1,4 +1,4 @@
-# Acceptance Status (0.12.0)
+# Acceptance Status (0.13.0)
 
 This checks the prototype against `build-prompt.md`, section 11 (acceptance criteria) and the updated section 3 (scope), on 2026-11-08.
 
@@ -12,7 +12,7 @@ This checks the prototype against `build-prompt.md`, section 11 (acceptance crit
 | # | Criterion | Status | How it was checked / what is left |
 | --- | --- | --- | --- |
 | 1 | A new player can finish the 5 tutorial stages without outside help | **Playtest** | Each stage teaches one idea with a hint panel. Adaptive help appears after 2 losses in a row, and an Easy assist setting exists. Scripted beginner-level players win all 5 stages in both layouts (unit tests). Real players: count who needed help (TEST_GUIDE). |
-| 2 | Controls are direct and continuous; the player is never reduced to watching | **Met** (confirm in playtest) | Tap or hold to fire, tap to switch launchers, drag to reposition, Shield and Slow abilities with cooldowns, radar warnings. The TEST_GUIDE asks observers to note any "just watching" moment. |
+| 2 | Controls are direct and continuous; the player is never reduced to watching | **Met** (confirm in playtest) | Tap or hold to fire, tap to switch launchers, drag launchers between pads to face the threats, Shield and Slow abilities with cooldowns, radar and edge-arrow warnings. The TEST_GUIDE asks observers to note any "just watching" moment. |
 | 3 | 3 threats and 3 defences behave as described and feel different | **Met** (feel: playtest) | Fast Rocket, Drone Swarm, Heavy Shell (plus the Big Carrier boss). Short-range, Long-range and Energy Shield defences. A unit test checks that no single defence beats every threat. |
 | 4 | Coins can be earned, spent and upgraded, with a local wallet event log | **Met** | Wallet is an append-only event log with verification. Wins, the city bonus, defence purchases and upgrades, and building purchases are all logged events (unit tests; checked on the emulator). |
 | 5 | Progress is saved and restored after closing the app | **Met**, with a caveat | Stages, stars, coins, defences, buildings and settings survived force-stops on the emulator. Caveat: a change made under a second before a force-stop can be lost (KNOWN_ISSUES #29). |
@@ -27,11 +27,12 @@ This checks the prototype against `build-prompt.md`, section 11 (acceptance crit
 
 | Item | Status | Notes |
 | --- | --- | --- |
-| Tilted top-down 3D camera with pan, pinch zoom and limited rotation | **Met** | "My city": one-finger pan, pinch, two-finger twist (±40°), recenter. Tested with real touch on the emulator. |
-| Build mode and Defense mode | **Met** | Build mode: plots, build and upgrade (0.9.0). Defense mode: the camera frames the base and the radar is active. Defences stay on the defence line rather than on plots (#24). |
-| City scene: grid plots, power station, water plant, homes, vehicles, citizens, day/night | **Met** | Buildings have light, capped effects in battles. Cars, citizens and a 150 s day/night cycle; battles stay in daylight. |
+| Tilted top-down 3D camera with pan, pinch zoom and full 360° orbit, plus "focus on threat" | **Partly** | "My city": one-finger pan, pinch, two-finger twist (±40°), recenter; tested with real touch on the emulator. Full 360° orbit (city and battle) and the focus-on-threat button: milestone 14. |
+| Build mode and Defense mode | **Partly** | Build mode: plots, build and upgrade (0.9.0). Defense mode: the camera frames the whole view circle round the base and the radar is active. Defences stand on launch pads and move between them during a stage; choosing their pads in Build mode is milestone 15 (#24). |
+| 360° defence: threats from all sides, range / firing arc / blind spot, radar ring, edge arrows, coverage overlay, directions shown before each wave | **Partly** | 0.13.0: 8 directions; pads; range, sector and blind spot per launcher, shaded when selected; round radar with the next wave's directions; edge arrows for threats outside the view and for the next wave. Coverage overlay toggle: milestone 14. |
+| City scene: grid plots, power station, water plant, homes, vehicles, citizens, day/night | **Met** (richer city: milestone 16) | Buildings have light, capped effects in battles. Cars, citizens and a 150 s day/night cycle; battles stay in daylight. |
 | 3D performance: budgets documented, level-of-detail models, low/medium/high quality | **Met** (real-device numbers pending) | docs/PERF_BUDGETS.md; budgets checked by unit tests; LOD countryside chunks; Graphics setting. |
-| Portrait and landscape layouts, both tested | **Met** on the emulator | The portrait layout is derived automatically and fair by construction. Analytics compare the layouts so the playtest can choose. |
+| Portrait and landscape layouts, both tested | **Met** (0.13.0 checked in the browser; emulator pass in milestone 18) | Both layouts play the same stage data; the same view circle fills the short side of the screen. Analytics compare the layouts so the playtest can choose. |
 | Original placeholder art only | **Met** | All models, icon and UI are original shapes drawn in code; no assets from other games. |
 | Service interfaces and stubs (ads, purchases, cloud save, save, analytics, localisation) | **Met** | `src/services`. |
 | Engine | Changed by agreement | Phaser 3 + three.js + Capacitor instead of Unity (chosen 2026-11-07, 3D added 2026-11-08). |

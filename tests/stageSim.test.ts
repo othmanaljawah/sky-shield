@@ -16,16 +16,22 @@ function autoAim(sim: StageSim): void {
   if (launcher.cooldown > 0 || !sim.threats.length) return;
   const s = sim.stats(launcher) as InterceptorLevel;
   const claimed = new Set(sim.interceptors.map((p) => `${Math.round(p.tx)}`));
-  const target = [...sim.threats].sort((a, b) => b.y - a.y).find((t) => t.y > 0 && !claimed.has(`${Math.round(t.x)}`));
+  // Lead each target (estimate the flight time twice), then shoot the closest one it can hit.
+  const lead = (t: (typeof sim.threats)[number]) => {
+    let px = t.x;
+    let py = t.y;
+    for (let i = 0; i < 2; i++) {
+      const tFlight = Math.hypot(px - launcher.x, py - launcher.y) / s.projectileSpeed;
+      px = t.x + t.vx * tFlight;
+      py = t.y + t.vy * tFlight;
+    }
+    return { px, py };
+  };
+  const target = [...sim.threats]
+    .sort((a, b) => StageSim.distance(a) - StageSim.distance(b))
+    .find((t) => sim.isVisible(t) && !claimed.has(`${Math.round(t.x)}`) && sim.coverage(launcher, lead(t).px, lead(t).py) === 'ok');
   if (!target) return;
-  // Lead the target: estimate flight time twice for a better intercept point.
-  let px = target.x;
-  let py = target.y;
-  for (let i = 0; i < 2; i++) {
-    const tFlight = Math.hypot(px - launcher.x, py - (launcher.y - 20)) / s.projectileSpeed;
-    px = target.x + target.vx * tFlight;
-    py = target.y + target.vy * tFlight;
-  }
+  const { px, py } = lead(target);
   sim.fireAt(px, py);
 }
 
@@ -65,15 +71,21 @@ describe('StageSim', () => {
     }
   });
 
-  it('refuses to fire while reloading or out of range', async () => {
+  it('refuses to fire while reloading, out of range or into the blind spot', async () => {
     const sim = makeSim(await loadRealContent(), 'w1_s1');
-    const d = sim.defenses[0];
+    const d = sim.defenses[0]; // long-range on the north pad, facing north
+    expect(d.pad).toBe('n');
     expect(sim.fireAt(d.x, d.y - 300)).toBe(true);
     expect(sim.fireAt(d.x, d.y - 300)).toBe(false);
     expect(sim.events.at(-1)).toMatchObject({ type: 'fire_blocked', reason: 'reloading' });
     d.cooldown = 0;
-    expect(sim.fireAt(d.x + 1500, 0)).toBe(false);
+    expect(sim.fireAt(d.x, d.y - 1500)).toBe(false);
     expect(sim.events.at(-1)).toMatchObject({ type: 'fire_blocked', reason: 'out_of_range' });
+    // Too close to the launcher, and behind it (over the city): both are its blind spot.
+    expect(sim.fireAt(d.x, d.y - 40)).toBe(false);
+    expect(sim.events.at(-1)).toMatchObject({ type: 'fire_blocked', reason: 'blind_spot' });
+    expect(sim.fireAt(0, 200)).toBe(false);
+    expect(sim.events.at(-1)).toMatchObject({ type: 'fire_blocked', reason: 'blind_spot' });
   });
 
   it('spawns all waves in order', async () => {

@@ -21,8 +21,7 @@ import { applySettings } from './app/settings';
 import { WebAudioService } from './services/AudioService';
 import { FileExportService } from './services/FileExportService';
 import { TEST_HOOKS } from './app/testHooks';
-import { World3D } from './render3d/World3D';
-import { toPortrait, type Orientation } from './core/orientation';
+import { SCREEN_SIZES, World3D } from './render3d/World3D';
 import { currentScreenOrientation, setupOrientation } from './app/orientation';
 
 declare const __APP_VERSION__: string;
@@ -56,22 +55,18 @@ async function start(): Promise<void> {
 
   const ui = new UiRoot(document.getElementById('ui')!, loc);
 
-  // Portrait content is derived once from the landscape data (core/orientation.ts).
-  const portrait = toPortrait(content);
-  const contentFor = (o: Orientation) => (o === 'portrait' ? portrait : content);
   const orientation = currentScreenOrientation();
 
   const ctx: AppContext = {
     content,
     orientation,
-    contentFor,
     syncOrientation: () => {},
     layoutLocked: false,
     profile,
     shop: new Shop(content, profile),
     city: new City(content, profile),
     ui,
-    world3d: new World3D(contentFor(orientation).world, profile.settings.quality, content.city),
+    world3d: new World3D(content.world, profile.settings.quality, content.city, SCREEN_SIZES[orientation]),
     services: {
       loc,
       save,
@@ -114,8 +109,8 @@ async function start(): Promise<void> {
     parent: 'game',
     backgroundColor: '#9fd8ff',
 
-    width: contentFor(orientation).world.width,
-    height: contentFor(orientation).world.height,
+    width: SCREEN_SIZES[orientation].width,
+    height: SCREEN_SIZES[orientation].height,
     scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
     // antialias = smooth texture scaling; antialiasGL off: no MSAA (expensive on cheap phone GPUs).
     render: { antialias: true, antialiasGL: false, powerPreference: 'high-performance' },

@@ -5,19 +5,59 @@
   "hint_key": "hint.w1_s1",
   "tip_key": "tip.w1_s1",
   "baseShield": 100,
-  "loadout": [{ "defenseId": "long_range_aa", "x": 800 }],
-  "starThresholds": { "oneStar": "win", "twoStars": "baseShieldAbove60", "threeStars": "baseShieldAbove90" },
+  "loadout": [
+    {
+      "defenseId": "long_range_aa",
+      "pad": "n"
+    }
+  ],
+  "starThresholds": {
+    "oneStar": "win",
+    "twoStars": "baseShieldAbove60",
+    "threeStars": "baseShieldAbove90"
+  },
   "waves": [
-    { "delaySeconds": 3, "spawns": [{ "threat": "fast_rocket", "count": 3, "intervalSeconds": 3, "lane": "north", "speedScale": 0.6 }] },
-    { "delaySeconds": 4, "spawns": [{ "threat": "fast_rocket", "count": 5, "intervalSeconds": 2.2, "lane": "north", "speedScale": 0.7 }] },
+    {
+      "delaySeconds": 3,
+      "spawns": [
+        {
+          "threat": "fast_rocket",
+          "count": 3,
+          "intervalSeconds": 3,
+          "lane": "north",
+          "speedScale": 0.6
+        }
+      ]
+    },
     {
       "delaySeconds": 4,
       "spawns": [
-        { "threat": "fast_rocket", "count": 3, "intervalSeconds": 2.5, "lane": "north", "speedScale": 0.75 },
-        { "threat": "fast_rocket", "count": 3, "intervalSeconds": 2.5, "lane": "east", "speedScale": 0.75 }
+        {
+          "threat": "fast_rocket",
+          "count": 5,
+          "intervalSeconds": 2.2,
+          "lane": "north",
+          "speedScale": 0.7
+        }
+      ]
+    },
+    {
+      "delaySeconds": 4,
+      "spawns": [
+        {
+          "threat": "fast_rocket",
+          "count": 6,
+          "intervalSeconds": 1.6,
+          "lane": "north",
+          "speedScale": 0.75
+        }
       ]
     }
   ],
-  "rewardCoins": { "base": 100, "perStar": 30, "speedBonus": 20 },
+  "rewardCoins": {
+    "base": 100,
+    "perStar": 30,
+    "speedBonus": 20
+  },
   "parTimeSeconds": 40
 }

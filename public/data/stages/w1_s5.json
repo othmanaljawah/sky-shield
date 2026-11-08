@@ -8,15 +8,15 @@
   "loadout": [
     {
       "defenseId": "long_range_aa",
-      "x": 620
+      "pad": "n"
     },
     {
       "defenseId": "short_range_aa",
-      "x": 800
+      "pad": "s"
     },
     {
       "defenseId": "energy_shield",
-      "x": 980
+      "pad": "w"
     }
   ],
   "abilities": [
@@ -59,7 +59,7 @@
           "threat": "fast_rocket",
           "count": 3,
           "intervalSeconds": 3,
-          "lane": "east",
+          "lane": "west",
           "speedScale": 0.9
         }
       ]
@@ -71,7 +71,7 @@
           "threat": "drone_swarm",
           "count": 10,
           "intervalSeconds": 0.35,
-          "lane": "west"
+          "lane": "southwest"
         },
         {
           "threat": "heavy_shell",

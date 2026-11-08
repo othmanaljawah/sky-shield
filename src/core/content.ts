@@ -101,8 +101,25 @@ export function validateContent(c: GameContent): string[] {
     }
   }
 
+  // Battle map: the city inside the view, threats appearing beyond it, pads round the city.
+  const w = c.world;
+  if (!(w.baseRadius > 0 && w.baseRadius < w.viewRadius && w.viewRadius < w.spawnRadius)) {
+    errors.push('World radii must grow: baseRadius < viewRadius < spawnRadius');
+  }
+  const padIds = w.pads.map((p) => p.padId);
+  if (new Set(padIds).size !== padIds.length) errors.push('World pad ids must be unique');
+  for (const p of w.pads) {
+    const r = Math.hypot(p.x, p.y);
+    if (!(r > w.baseRadius && r < w.viewRadius)) errors.push(`Pad "${p.padId}" must stand between the base edge and the edge of the view`);
+  }
+  for (const [id, lane] of Object.entries(w.lanes)) {
+    if (!(lane.angle >= 0 && lane.angle < 360 && lane.spread >= 0 && lane.spread < 180)) errors.push(`Lane "${id}" needs 0 <= angle < 360 and 0 <= spread < 180`);
+  }
+
   for (const d of Object.values(c.defenses)) {
     if (!d.levels.length) errors.push(`Defense "${d.defenseId}" has no levels`);
+    if (d.arcDegrees != null && !(d.arcDegrees > 0 && d.arcDegrees <= 360)) errors.push(`Defense "${d.defenseId}" arcDegrees must be in (0, 360]`);
+    if (d.minRange != null && !(d.minRange >= 0)) errors.push(`Defense "${d.defenseId}" minRange must not be negative`);
     d.levels.forEach((lvl, i) => {
       if (lvl.level !== i + 1) errors.push(`Defense "${d.defenseId}" levels must be numbered 1..n in order`);
     });
@@ -112,7 +129,11 @@ export function validateContent(c: GameContent): string[] {
     const where = `Stage "${s.stageId}"`;
     if (!s.waves.length) errors.push(`${where} has no waves`);
     if (!s.loadout.length) errors.push(`${where} has an empty loadout`);
-    for (const l of s.loadout) if (!c.defenses[l.defenseId]) errors.push(`${where} uses unknown defense "${l.defenseId}"`);
+    for (const l of s.loadout) {
+      if (!c.defenses[l.defenseId]) errors.push(`${where} uses unknown defense "${l.defenseId}"`);
+      if (!padIds.includes(l.pad)) errors.push(`${where} puts "${l.defenseId}" on unknown pad "${l.pad}"`);
+    }
+    if (new Set(s.loadout.map((l) => l.pad)).size !== s.loadout.length) errors.push(`${where} puts two defences on one pad`);
     for (const a of s.abilities ?? []) if (!c.abilities[a]) errors.push(`${where} uses unknown ability "${a}"`);
     s.waves.forEach((w, wi) =>
       w.spawns.forEach((sp) => {

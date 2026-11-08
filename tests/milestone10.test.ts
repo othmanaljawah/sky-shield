@@ -1,7 +1,7 @@
 import { InstancedMesh } from 'three';
 import { describe, expect, it } from 'vitest';
 import { CityLife, DAY_CYCLE_SECONDS, LoopPath, nightAmount, ROADS } from '../src/render3d/CityLife';
-import { QUALITY_PRESETS, World3D } from '../src/render3d/World3D';
+import { CITY_CENTER_Z, QUALITY_PRESETS, World3D } from '../src/render3d/World3D';
 import { loadRealContent } from './helpers';
 
 describe('day and night', () => {
@@ -61,7 +61,7 @@ describe('city life', () => {
     expect(q.low.cars).toBeLessThan(q.medium.cars);
     expect(q.medium.cars).toBeLessThan(q.high.cars);
     expect(q.low.people).toBeLessThan(q.high.people);
-    const life = new CityLife(q.medium.cars, q.medium.people, 228, () => 0.5);
+    const life = new CityLife(q.medium.cars, q.medium.people, 182, CITY_CENTER_Z, () => 0.5);
     const meshes = life.group.children.filter((o) => o instanceof InstancedMesh) as InstancedMesh[];
     expect(meshes).toHaveLength(6); // body, cabin, wheels, headlights, people bodies, heads
     expect(meshes.map((m) => m.count).sort((a, b) => a - b)).toEqual([10, 10, 10, 10, 24, 24]);
@@ -69,25 +69,21 @@ describe('city life', () => {
     life.dispose();
   });
 
-  it('keeps cars off the front road during stages (that is where the launchers stand)', () => {
-    const life = new CityLife(8, 0, 228, () => 0.5);
-    const frontCars = () => {
-      const body = life.group.children[0] as InstancedMesh;
-      let visibleOnFront = 0;
-      const m = new (body.instanceMatrix.array.constructor as Float32ArrayConstructor)(16);
-      for (let i = 0; i < body.count; i++) {
-        for (let k = 0; k < 16; k++) m[k] = body.instanceMatrix.array[i * 16 + k];
-        const scaleX = Math.hypot(m[0], m[1], m[2]);
-        const z = m[14];
-        if (z > -60 && scaleX > 0) visibleOnFront++;
+  it('citizens stroll round the dome, between the city edge and the launch pads', async () => {
+    const c = await loadRealContent();
+    const r = c.world.baseRadius + 12;
+    const life = new CityLife(0, 12, r, CITY_CENTER_Z, () => 0.5);
+    const bodies = life.group.children[4] as InstancedMesh;
+    const nearestPad = Math.min(...c.world.pads.map((p) => Math.hypot(p.x, p.y)));
+    for (let step = 0; step < 5; step++) {
+      life.update(3, 0);
+      for (let i = 0; i < bodies.count; i++) {
+        const m = bodies.instanceMatrix.array;
+        const d = Math.hypot(m[i * 16 + 12], m[i * 16 + 14] - CITY_CENTER_Z);
+        expect(d).toBeGreaterThan(c.world.baseRadius);
+        expect(d).toBeLessThan(nearestPad - 30);
       }
-      return visibleOnFront;
-    };
-    life.update(0, 0);
-    expect(frontCars()).toBeGreaterThan(0);
-    life.setStageMode(true);
-    life.update(0, 0);
-    expect(frontCars()).toBe(0);
+    }
     life.dispose();
   });
 });

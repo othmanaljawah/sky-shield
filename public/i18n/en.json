@@ -26,7 +26,7 @@
   "feedback.out_of_range": "Out of range",
   "feedback.reloading": "Reloading",
   "stage.w1_s1.name": "First Watch",
-  "hint.w1_s1": "Tap the sky to launch an interceptor. Fast rockets move quickly — aim a little ahead of them!",
+  "hint.w1_s1": "Tap the sky to launch an interceptor. Fast rockets move quickly — aim a little ahead of them! Your launcher covers the shaded area on the side it faces.",
   "hint.dismiss": "Got it",
   "threat.fast_rocket.name": "Fast Rocket",
   "threat.drone_swarm.name": "Drone Swarm",
@@ -46,12 +46,12 @@
   "stage.w1_s3.name": "Slow Time",
   "stage.w1_s4.name": "Heavy Shells",
   "stage.w1_s5.name": "The Big Carrier",
-  "hint.w1_s2": "Drone swarms are here! Your short-range launcher is great against groups of drones. The long-range launcher is best for rockets. Tap the buttons at the bottom to switch. You can also drag a launcher left or right to move it.",
+  "hint.w1_s2": "Threats can now come from any side! Arrows at the edge of the screen and marks on the radar show where the next wave comes from. Drag a launcher to another pad to face that side. The short-range launcher is great against drone swarms; the long-range launcher is best for rockets. Tap the buttons to switch.",
   "hint.w1_s3": "When the sky gets busy, tap Slow. Threats slow down for a few seconds, but your launchers keep working at full speed.",
   "hint.w1_s4": "Heavy Shells are tough: hit them again and again with the long-range launcher. Tap Shield just before one lands to protect the city.",
   "hint.w1_s5": "A Big Carrier is coming! It drops small drones as it flies. Keep hitting it with long-range fire and clear the drones with short-range.",
   "tip.w1_s1": "Aim where the rocket is going, not where it is now.",
-  "tip.w1_s2": "Use short-range for drones and long-range for rockets. Hold your finger down to keep firing.",
+  "tip.w1_s2": "Before each wave, check the radar and drag a launcher to the side the arrows show. Hold your finger down to keep firing.",
   "tip.w1_s3": "Save Slow for the moment several threats arrive at once.",
   "tip.w1_s4": "Watch the radar for big square marks: that is a Heavy Shell. Have Shield ready when it gets low.",
   "tip.w1_s5": "Use Slow when the Carrier drops drones, then switch quickly between launchers.",
@@ -124,5 +124,6 @@
   "building.homes.name": "Homes",
   "building.homes.effect": "+{value}% coins for every win",
   "result.city_bonus": "City bonus +{coins}",
-  "app.rotate_back": "Turn your phone back the way it was to keep playing this stage."
+  "app.rotate_back": "Turn your phone back the way it was to keep playing this stage.",
+  "feedback.blind_spot": "Blind spot"
 }

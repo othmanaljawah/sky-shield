@@ -1,6 +1,6 @@
 # Known Issues
 
-State at 0.12.0 (milestone 12, playtest candidate). Numbers stay stable because other documents refer to them. See also [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md) for which acceptance criteria still need real devices or players.
+State at 0.13.0 (milestone 13: defence from every direction). Numbers stay stable because other documents refer to them. See also [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md) for which acceptance criteria still need real devices or players.
 
 ## Needs real devices
 
@@ -20,11 +20,12 @@ State at 0.12.0 (milestone 12, playtest candidate). Numbers stay stable because 
 | --- | --- | --- | --- |
 | 8 | Difficulty | Tuned against scripted players, who react instantly. Real children will find it harder. | Use win rate and drop-off from the playtest; adaptive help and Easy assist are the safety nets. |
 | 9 | Economy | Prices and rewards are placeholders. Clearing all 5 stages once buys about a third of all defence upgrades. | Balance Designer, using playtest data. |
+| 30 | 360° balance and controls | Threats from every side, firing sectors and pads are new in 0.13.0. The stages were tuned only with scripted players, who move a launcher about once per wave and aim perfectly between moves. Real players must watch the arrows, drag launchers and aim at the same time, which may be too much for young children. The default view also makes threats smaller on screen than in 0.12 (it shows a whole circle round the city). | Watch for "lost track of where threats come from" and for missed drags in the playtest (TEST_GUIDE). Levers: wider long-range sector, slower threats, fewer directions per wave, or zoom (milestone 14). |
 | 25 | Building balance | Building prices and effects are placeholders. The scripted players win every stage with or without a city, so they can't show how much the city helps. A full city costs 2,550 coins. | Balance Designer, using the playtest's `building_*` events, `cityBonusCoins` and win rates. |
-| 27 | Portrait balance | Portrait stages are derived automatically from the landscape ones (`core/orientation.ts`), and scripted players win both layouts in about the same time. Real players may still find one harder: launchers stand closer together in portrait (about 100 units apart), and swarms are tighter. | Compare `byOrientation` in the playtest summary. If needed, give portrait its own per-stage tuning (README, "Portrait and landscape"). |
+| 27 | Portrait balance | Since 0.13.0 both layouts play the same stage data; only the camera framing differs (the same view circle fills the short side). Real players may still prefer one, for example because the launcher buttons are a row at the bottom in portrait. | Compare `byOrientation` in the playtest summary. |
 | 10 | Tutorial order | Upgrades are taught by the "Upgrade defences" button after wins and the Workshop intro, not by stage 4 itself. | Check whether players notice it. |
 | 11 | Colour-blind mode | Uses a well-known safe palette but hasn't been tried by colour-blind players or a simulator. | Include at least one colour-blind tester. |
-| 24 | Build mode scope | Build mode places **city buildings** on plots. Defences are not placed on plots: they stand on the defence line and are dragged during a stage. Each building type can be built once; five plots stay free. | Decide after the playtest whether defences should also go on plots (spec section 3). |
+| 24 | Build mode scope | Build mode places **city buildings** on plots. Defences stand on the 8 launch pads round the city and are dragged between pads during a stage; their starting pads come from the stage data. Each building type can be built once; five plots stay free. | Milestone 15: choose starting pads for defences in Build mode. |
 | 6 | Arabic | All Arabic text was written by the developer and has not had a native-speaker review (NTR-20). | Native review before the test. |
 | 7 | Numbers in Arabic | Western digits (0–9) are used. Some markets prefer Eastern Arabic digits (٠–٩). | Decide per market (NTR-19). |
 
@@ -41,10 +42,9 @@ State at 0.12.0 (milestone 12, playtest candidate). Numbers stay stable because 
 
 | # | Area | Issue | Plan |
 | --- | --- | --- | --- |
-| 12 | Layout | The game area keeps a 16:9 shape (9:16 in portrait), so very tall or wide phones show blue bars on two sides. In portrait the bottom bar sits under the launcher dock. Workshop cards need a small scroll on ≈375 px tall screens. | Extending the 3D view under the bars is possible later. |
-| 13 | HUD | Threats entering at the very top pass briefly behind the HUD bar. The radar and entry arrows cover this. | Revisit after real-device testing. |
-| 26 | City life | Cars and citizens follow fixed loops and pass through each other. Day and night run only in the city view and title screen (battles are always daytime). | More vehicle and citizen types, and routes between buildings, with the 3D Artist. |
-| 28 | Workshop numbers in portrait | The Workshop shows the authored (landscape) ranges. In portrait the real ranges are 1.65× longer, so they cover the same share of the taller sky. | Show ranges as a share of the sky if testers ask. |
+| 12 | Layout | The game area keeps a 16:9 shape (9:16 in portrait), so very tall or wide phones show blue bars on two sides. Workshop cards need a small scroll on ≈375 px tall screens. | Extending the 3D view under the bars is possible later. |
+| 13 | Defence camera | The defence camera is fixed in 0.13.0: no turning, zooming or "focus on threat" yet, and no coverage overlay. In landscape a threat from the north passes briefly behind the HUD bar before it is in reach; edge arrows and the radar cover this. | Milestone 14: free 360° orbit, zoom, focus-on-threat button and coverage overlay. |
+| 26 | City life | Cars and citizens follow fixed loops and pass through each other. Day and night run only in the city view and title screen (battles are always daytime). The city is still the 0.12 block (round downtown, 8 plots); the districts with school, hospital and so on come in milestone 16. | More vehicle and citizen types, and routes between buildings, with the 3D Artist. |
 | 23 | Texture creation | A texture created after start-up drew blank in the shared Phaser/three.js WebGL context. All 3D textures are therefore created at start-up. | Find the root cause if runtime textures are needed later. |
 | 14 | Quit analytics | `quit_during_stage` with `reason: app_hidden` also fires when a player briefly switches apps and comes back (the game pauses and waits). | Read it as "interrupted"; compare with session notes. |
 | 15 | Bundle size | 479 KB gzipped JavaScript (Phaser plus three.js); the APK is 6.0 MB. | A custom Phaser build could save about 130 KB later. |

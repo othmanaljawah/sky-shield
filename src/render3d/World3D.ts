@@ -1,20 +1,18 @@
 // The 3D world, drawn by three.js inside Phaser's own WebGL context (one canvas, one GPU context).
 //
-// Gameplay still happens in StageSim's flat 1600x900 coordinates. The trick that keeps every
-// rule, tap and overlay unchanged: those coordinates live on a tilted "play plane" that faces
-// the camera square-on, at exactly the distance where one sim unit is one game pixel. So a sim
-// point lands on the same screen spot as in the 2D game, while the ground and the city around
-// it are seen from above at an angle, in real perspective.
+// The battle map (StageSim) is the ground seen from above: map (x, y) is world (x, z) around the
+// city centre, and threats fly at FLIGHT_ALT above it. Taps are turned into map points by casting
+// a ray from the camera to that flight height, so a tap lands exactly where the player sees a threat.
 //
 // Three camera modes:
-//  - 'stage': locked to the defence framing (Defense mode); taps aim.
+//  - 'stage': the defence view (Defense mode), framed so the whole view circle fits any screen.
 //  - 'city':  free city-builder camera (pan, pinch zoom, limited rotation), see CityCamera.
 //  - 'menu':  a slow drift behind the title screen.
 
 import {
   AmbientLight, BoxGeometry, BufferGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry, DirectionalLight, DoubleSide,
   Fog, Group, HemisphereLight, LOD, Mesh, MeshBasicMaterial, MeshLambertMaterial, Object3D, PCFShadowMap, PerspectiveCamera,
-  PlaneGeometry, Quaternion, RepeatWrapping, Float32BufferAttribute, Scene, SphereGeometry, SRGBColorSpace, Vector3, WebGLRenderer,
+  PlaneGeometry, Quaternion, Raycaster, RepeatWrapping, Float32BufferAttribute, Scene, SphereGeometry, SRGBColorSpace, Vector2, Vector3, WebGLRenderer,
   type Material,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -24,15 +22,22 @@ import { CityCameraState, CityControls } from './CityCamera';
 import { CityView3D } from './CityView3D';
 import { CityLife, nightAmount, ROADS } from './CityLife';
 
-/** How far the play plane leans back from vertical; the camera looks down by the same angle. */
-const TILT = (20 * Math.PI) / 180;
-const FOV = 30;
+const FOV = 35;
+/** How steeply the defence camera looks down (radians from horizontal). */
+const STAGE_PITCH = (56 * Math.PI) / 180;
+/** World z of the city centre (the map's origin). */
+export const CITY_CENTER_Z = -300;
+/** Height at which threats fly and interceptors burst (world units). */
+export const FLIGHT_ALT = 160;
+/** Landscape and portrait game-canvas sizes (Phaser's drawing buffer). */
+export const SCREEN_SIZES = { landscape: { width: 1600, height: 900 }, portrait: { width: 900, height: 1600 } };
 const SKY = 0x9fd8ff;
-/** City dome size (world units): tall and deep enough to cover every building. */
-export const DOME_HEIGHT = 210;
-const DOME_DEPTH = 290;
+/** City dome height (world units): over every building, up to the threats' flight height. */
+export const DOME_HEIGHT = 175;
 /** Seconds to glide between camera modes (never into 'stage', which must be exact for aiming). */
 const BLEND_SECONDS = 0.7;
+
+const UP = new Vector3(0, 1, 0);
 
 /** One lighting set-up, used by the real lights and when baking light into static scenery. */
 const LIGHT = {
@@ -67,6 +72,9 @@ const NIGHT_SKY = 0x1c2a4f;
 const NIGHT_TINT = new Color(0.22, 0.26, 0.46);
 const WINDOW_GLOW = 0xffd479;
 
+/** Downtown towers stand inside this radius around the city centre (under the dome). */
+const DOWNTOWN_RADIUS = 150;
+
 /** Countryside keeps this area around the city free for the Build mode plots (data/buildings.json). */
 const CITY_CLEAR_X = ROADS.sideX + 50;
 const CITY_CLEAR_Z = ROADS.backZ - 50;
@@ -85,10 +93,10 @@ export class World3D {
   private renderer: WebGLRenderer | null = null;
   readonly scene = new Scene();
   readonly camera: PerspectiveCamera;
-  /** Children use sim-aligned local coordinates: (x - centre, groundY - y, depth toward the camera). */
-  readonly plane = new Group();
-  /** The play area in game units (1600x900 landscape or 900x1600 portrait). */
-  def: WorldDef;
+  /** Battle map (radii, pads) the defence view is built around. */
+  readonly def: WorldDef;
+  /** Game-canvas size in game pixels (1600x900 landscape or 900x1600 portrait). */
+  screen = { ...SCREEN_SIZES.landscape };
   /** The city's protective dome (tinted by the stage view). */
   readonly dome: Mesh<SphereGeometry, MeshLambertMaterial>;
   readonly domeRim: Mesh<BufferGeometry, MeshBasicMaterial>;
@@ -114,10 +122,12 @@ export class World3D {
   private readonly sky = new Color(SKY);
   /** Everything rebuilt when the quality level changes. */
   private scenery = new Group();
-  private readonly basePos = new Vector3();
-  private readonly target = new Vector3();
-  private readonly normal = new Vector3(0, Math.sin(TILT), Math.cos(TILT));
-  private readonly up = new Vector3(0, Math.cos(TILT), -Math.sin(TILT));
+  /** Defence camera pose: looks at stageTarget from stageTarget + stageOffset. */
+  private readonly stageTarget = new Vector3();
+  private readonly stageOffset = new Vector3();
+  private readonly raycaster = new Raycaster();
+  private readonly ndc = new Vector2();
+  private readonly tmp = new Vector3();
   private clouds: Group[] = [];
   /** Created once and kept: a texture re-created after start-up drew blank in the shared GL context. */
   private readonly windows = windowTexture();
@@ -133,8 +143,9 @@ export class World3D {
   /** Called with the tapped plot (or null for empty ground) while in the city view. */
   onPlotTap: ((plotId: string | null) => void) | null = null;
 
-  constructor(private world: WorldDef, quality: Quality = 'medium', cityDef?: CityDef) {
+  constructor(world: WorldDef, quality: Quality = 'medium', cityDef?: CityDef, screen = SCREEN_SIZES.landscape) {
     this.def = world;
+    this.screen = { ...screen };
     if (cityDef) {
       this.cityView = new CityView3D(cityDef);
       this.scene.add(this.cityView.group);
@@ -142,11 +153,8 @@ export class World3D {
     this.quality = quality;
     this.scene.fog = new Fog(SKY, 2600, 7600);
 
-    this.camera = new PerspectiveCamera(FOV, world.width / world.height, 10, 12000);
-    this.frameWorld();
-
-    this.plane.rotation.x = -TILT;
-    this.scene.add(this.plane);
+    this.camera = new PerspectiveCamera(FOV, screen.width / screen.height, 10, 12000);
+    this.frameStage();
 
     this.hemi = new HemisphereLight(LIGHT.sky, LIGHT.ground, LIGHT.hemi);
     this.ambient = new AmbientLight(0xffffff, LIGHT.ambient);
@@ -160,59 +168,115 @@ export class World3D {
     this.sun.shadow.bias = -0.0008;
     this.scene.add(this.sun, this.sun.target);
 
-    // Dome: a flattened half-sphere over the city block.
-    const r = world.base.width / 2 + 40;
+    // Dome: a flattened half-sphere over the city; its edge is where threats hit the base.
+    const r = world.baseRadius;
     this.dome = new Mesh(
       new SphereGeometry(1, 40, 16, 0, Math.PI * 2, 0, Math.PI / 2),
       new MeshLambertMaterial({ color: 0x9fe8ff, transparent: true, opacity: 0.25, depthWrite: false, side: DoubleSide, emissive: 0x2a5a70 }),
     );
-    this.dome.scale.set(r, DOME_HEIGHT, DOME_DEPTH);
-    this.dome.position.set(this.worldX(world.base.x), 0, -DOME_DEPTH + 30);
+    this.dome.scale.set(r, DOME_HEIGHT, r);
+    this.dome.position.set(0, 0, CITY_CENTER_Z);
     this.dome.renderOrder = 2;
     this.scene.add(this.dome);
     const rimGeo = new CylinderGeometry(1, 1, 6, 48, 1, true);
     this.domeRim = new Mesh(rimGeo, new MeshBasicMaterial({ color: 0xbff4ff, transparent: true, opacity: 0.8, depthWrite: false }));
-    this.domeRim.scale.set(r, 1, DOME_DEPTH);
-    this.domeRim.position.set(this.dome.position.x, 3, this.dome.position.z);
+    this.domeRim.scale.set(r, 1, r);
+    this.domeRim.position.set(0, 3, CITY_CENTER_Z);
     this.scene.add(this.domeRim);
 
     this.buildScenery();
   }
 
   /**
-   * Camera faces the play plane square-on. Visible height at distance d is 2 d tan(fov/2):
-   * choose d so that it is exactly world.height game units (1 unit = 1 game pixel).
+   * Places the defence camera so the whole view circle (at the ground and at flight height) fits
+   * inside the part of the screen the HUD leaves free, in landscape and portrait alike. The same
+   * circle is shown on the short side of the screen in both layouts, so play is the same in both.
    */
-  private frameWorld(): void {
-    const w = this.world;
-    const dist = w.height / 2 / Math.tan(((FOV / 2) * Math.PI) / 180);
-    this.camera.aspect = w.width / w.height;
+  private frameStage(): void {
+    const { width, height } = this.screen;
+    const portrait = height > width;
+    this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
-    this.target.copy(this.planePoint(w.width / 2, w.height / 2));
-    this.basePos.copy(this.target).addScaledVector(this.normal, dist);
-    this.placeStageCamera(0, 0);
+    // Free area in normalised device coordinates (-1..1): top bar, and the launcher dock in portrait.
+    const top = 1 - 2 * (portrait ? 0.12 : 0.1);
+    const bottom = -1 + 2 * (portrait ? 0.15 : 0.03);
+    const side = 1 - 2 * 0.03;
+    const R = this.def.viewRadius;
+    const pts: Vector3[] = [];
+    for (let i = 0; i < 32; i++) {
+      const a = (i / 32) * Math.PI * 2;
+      for (const h of [0, FLIGHT_ALT]) pts.push(new Vector3(Math.cos(a) * R, h, CITY_CENTER_Z + Math.sin(a) * R));
+    }
+    const p = new Vector3();
+    const place = (dist: number, shift: number) => {
+      this.stageTarget.set(0, FLIGHT_ALT * 0.5, CITY_CENTER_Z + shift);
+      this.stageOffset.set(0, Math.sin(STAGE_PITCH) * dist, Math.cos(STAGE_PITCH) * dist);
+      this.placeStageCamera(0, 0);
+    };
+    const bounds = () => {
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      for (const q of pts) {
+        p.copy(q).project(this.camera);
+        minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x); minY = Math.min(minY, p.y); maxY = Math.max(maxY, p.y);
+      }
+      return { minX, maxX, minY, maxY };
+    };
+    let shift = 0;
+    for (let iter = 0; iter < 6; iter++) {
+      // Closest camera distance at which the circle fits (binary search).
+      let lo = 300, hi = 30000;
+      for (let k = 0; k < 40; k++) {
+        const mid = (lo + hi) / 2;
+        place(mid, shift);
+        const b = bounds();
+        if (b.minX >= -side && b.maxX <= side && b.minY >= bottom && b.maxY <= top) hi = mid; else lo = mid;
+      }
+      place(hi, shift);
+      // Centre the circle vertically in the free area by sliding the view north or south.
+      const b = bounds();
+      const off = (b.maxY + b.minY) / 2 - (top + bottom) / 2;
+      if (Math.abs(off) < 0.002) break;
+      shift -= (off / (b.maxY - b.minY)) * 2 * R;
+    }
   }
 
-  /** Switches between the landscape and portrait play areas (app/orientation.ts). */
-  setWorld(world: WorldDef): void {
-    if (world === this.world) return;
-    this.world = this.def = world;
-    this.frameWorld();
+  /** Switches between the landscape and portrait canvas sizes (app/orientation.ts). */
+  setScreen(width: number, height: number): void {
+    if (width === this.screen.width && height === this.screen.height) return;
+    this.screen = { width, height };
+    this.frameStage();
     if (this.mode === 'city') this.city.apply(this.camera);
     this.blend = null;
-    // Road lengths follow the play-area width, so the scenery is rebuilt (textures are kept).
-    this.buildScenery();
-    this.applyShadowSetting();
   }
 
-  /** Sim coordinates -> world position on the play plane. */
-  planePoint(x: number, y: number, out = new Vector3()): Vector3 {
-    const h = this.world.groundY - y;
-    return out.set(this.worldX(x), h * Math.cos(TILT), -h * Math.sin(TILT));
+  /** Map point (x, y) at height h -> world position. */
+  mapToWorld(x: number, y: number, h = FLIGHT_ALT, out = new Vector3()): Vector3 {
+    return out.set(x, h, CITY_CENTER_Z + y);
   }
 
-  worldX(x: number): number {
-    return x - this.world.width / 2;
+  /** World position -> game-canvas pixel, or null when it is behind the camera. */
+  project(v: Vector3): { x: number; y: number } | null {
+    const p = this.tmp.copy(v).applyMatrix4(this.camera.matrixWorldInverse);
+    if (p.z > -this.camera.near) return null;
+    p.copy(v).project(this.camera);
+    return { x: ((p.x + 1) / 2) * this.screen.width, y: ((1 - p.y) / 2) * this.screen.height };
+  }
+
+  /** Map point at height h -> game-canvas pixel (null when behind the camera). */
+  projectMap(x: number, y: number, h = FLIGHT_ALT): { x: number; y: number } | null {
+    return this.project(this.mapToWorld(x, y, h, this.tmp2));
+  }
+  private readonly tmp2 = new Vector3();
+
+  /** Game-canvas pixel -> the map point under it at height h (where the tap ray crosses that height). */
+  screenToMap(gx: number, gy: number, h = FLIGHT_ALT): { x: number; y: number } | null {
+    this.ndc.set((gx / this.screen.width) * 2 - 1, 1 - (gy / this.screen.height) * 2);
+    this.raycaster.setFromCamera(this.ndc, this.camera);
+    const { origin, direction } = this.raycaster.ray;
+    if (Math.abs(direction.y) < 1e-6) return null;
+    const t = (h - origin.y) / direction.y;
+    if (t <= 0) return null;
+    return { x: origin.x + direction.x * t, y: origin.z + direction.z * t - CITY_CENTER_Z };
   }
 
   get shadowsOn(): boolean {
@@ -227,10 +291,8 @@ export class World3D {
     this.shakeLeft = 0;
     this.controls?.setEnabled(mode === 'city');
     this.cityView?.setBuildMode(mode === 'city');
-    this.life?.setStageMode(mode === 'stage');
     if (mode === 'stage') this.applyNight(0);
-    if (mode === 'stage') this.placeStageCamera(0, 0);
-    else if (mode === 'city') this.city.apply(this.camera);
+    if (mode === 'city') this.city.apply(this.camera);
     else this.placeStageCamera(0, 0);
     if (this.blend) this.applyBlend(0);
   }
@@ -314,14 +376,13 @@ export class World3D {
       if (c.position.x > 2600) c.position.x = -2600;
     }
     if (this.mode === 'menu') {
-      // Slow, gentle drift so the title screen feels alive.
-      const t = this.time * 0.12;
-      this.placeStageCamera(Math.sin(t) * 140, Math.sin(t * 0.7) * 30);
+      // Slow, gentle turn around the city so the title screen feels alive.
+      this.placeStageCamera(0, 0, Math.sin(this.time * 0.12) * 0.35);
     } else if (this.mode === 'city') {
       this.city.apply(this.camera);
     } else if (this.shakeLeft > 0) {
       this.shakeLeft = Math.max(0, this.shakeLeft - dt);
-      const k = (this.shakeLeft / this.shakeTotal) * this.shakeAmount * this.world.width;
+      const k = (this.shakeLeft / this.shakeTotal) * this.shakeAmount * this.def.viewRadius * 2;
       this.placeStageCamera((Math.random() - 0.5) * k, (Math.random() - 0.5) * k);
       if (this.shakeLeft === 0) this.placeStageCamera(0, 0);
     }
@@ -338,15 +399,16 @@ export class World3D {
     if (b.t >= 1) this.blend = null;
   }
 
-  private placeStageCamera(dx: number, dy: number): void {
-    this.camera.position.copy(this.basePos);
+  /** Defence camera pose, optionally shaken (dx, dy world units) or turned round the city (yaw radians). */
+  private placeStageCamera(dx: number, dy: number, yaw = 0): void {
+    const off = this.tmp.copy(this.stageOffset);
+    if (yaw) off.applyAxisAngle(UP, yaw);
+    this.camera.position.copy(this.stageTarget).add(off);
     this.camera.position.x += dx;
-    this.camera.position.addScaledVector(this.up, dy);
-    this.camera.up.copy(this.up);
-    const look = this.target.clone();
-    look.x += dx * (this.mode === 'menu' ? 0.6 : 1);
-    look.addScaledVector(this.up, dy);
-    this.camera.lookAt(look);
+    this.camera.position.y += dy;
+    this.camera.up.copy(UP);
+    this.camera.lookAt(this.stageTarget.x + dx, this.stageTarget.y + dy, this.stageTarget.z);
+    this.camera.updateMatrixWorld();
   }
 
   private applyShadowSetting(): void {
@@ -428,8 +490,7 @@ export class World3D {
     this.buildCity();
     this.buildClouds();
     const q = QUALITY_PRESETS[this.quality];
-    this.life = new CityLife(q.cars, q.people, this.world.base.width / 2 + 48, seeded(21));
-    this.life.setStageMode(this.mode === 'stage');
+    this.life = new CityLife(q.cars, q.people, this.def.baseRadius + 28, CITY_CENTER_Z, seeded(21));
     this.scenery.add(this.life.group);
     this.applyNight(this.night, true);
   }
@@ -456,14 +517,21 @@ export class World3D {
   }
 
   private buildGround(): void {
-    const base = this.world.base;
+    const { frontZ, sideX, width } = ROADS;
     this.scenery.add(
-      this.flat(14000, 9000, 0x79c766, 0, 0, -2500),
-      // Paved city square under the dome and a road along the defence line.
-      this.flat(base.width + 120, 620, 0xd9d3c4, this.worldX(base.x), 0.5, -270),
-      this.flat(this.world.width + 800, 70, 0x8c93a3, 0, 0.6, 20),
-      this.flat(this.world.width + 800, 4, 0xfff3c4, 0, 0.8, 20),
+      this.flat(14000, 12000, 0x79c766, 0, 0, -1500),
+      // Front road of the loop round the city, with a centre line.
+      this.flat(sideX * 2 + width, width, 0x8c93a3, 0, 0.6, frontZ),
+      this.flat(sideX * 2, 3, 0xfff3c4, 0, 0.8, frontZ),
     );
+    // Round paved square under the dome, and the launch pads around it.
+    const square = Math.max(this.def.baseRadius, ...this.def.pads.map((p) => Math.hypot(p.x, p.y))) + 45;
+    const parts: BufferGeometry[] = [paint(new CylinderGeometry(square, square, 1, 48).translate(0, 0.5, CITY_CENTER_Z), 0xd9d3c4)];
+    for (const p of this.def.pads) {
+      parts.push(paint(new CylinderGeometry(38, 40, 4, 20).translate(p.x, 2, CITY_CENTER_Z + p.y), 0xb7bfcc));
+      parts.push(paint(new CylinderGeometry(30, 30, 4.4, 20).translate(p.x, 2.2, CITY_CENTER_Z + p.y), 0x9aa3b4));
+    }
+    this.scenery.add(this.sceneryMesh(mergeGeometries(parts), { cast: false }));
   }
 
   /**
@@ -489,8 +557,8 @@ export class World3D {
     const fieldColors = [0xb9e07a, 0x9ad36c, 0xe8d77a, 0x86c95f];
     for (let i = 0; i < 26; i++) {
       const x = (rand() - 0.5) * 5200;
-      const z = -300 - rand() * 2200;
-      if (Math.abs(x - this.worldX(this.world.base.x)) < CITY_CLEAR_X && z > CITY_CLEAR_Z - 120) continue;
+      const z = 900 - rand() * 3400;
+      if (Math.abs(x) < CITY_CLEAR_X && z > CITY_CLEAR_Z - 120 && z < ROADS.frontZ + 200) continue;
       place(shared, new BoxGeometry(1, 1, 1), fieldColors[i % fieldColors.length], x, 0.4, z, 260 + rand() * 260, 1, 160 + rand() * 180, rand() * 0.4 - 0.2);
     }
     this.scenery.add(this.sceneryMesh(mergeGeometries(shared), { cast: false }));
@@ -504,17 +572,17 @@ export class World3D {
       if (!c) chunks.set(key, (c = { cx: (cx + 0.5) * CHUNK, cz: (cz + 0.5) * CHUNK, hi: [], lo: [] }));
       return c;
     };
-    const bx = this.worldX(this.world.base.x);
     const count = Math.round(130 * q.density);
     for (let i = 0; i < count; i++) {
       const x = (rand() - 0.5) * 4600;
-      const z = -80 - rand() * 2100;
+      const z = 900 - rand() * 3100;
       const tree = rand() < 0.65;
       const s = 0.7 + rand() * 0.7;
       const w = 40 + rand() * 30;
       const ry = rand() * 0.6 - 0.3;
       const green = rand() < 0.5 ? 0x4fae5a : 0x3e9a4e;
-      if ((Math.abs(x - bx) < this.world.base.width / 2 + 120 && z > -720) || (Math.abs(x - bx) < CITY_CLEAR_X && z > CITY_CLEAR_Z)) continue;
+      // Keep the city block, its roads and the near side of the front road clear.
+      if (Math.abs(x) < CITY_CLEAR_X + 40 && z > CITY_CLEAR_Z && z < ROADS.frontZ + 90) continue;
       const c = chunkFor(x, z);
       if (tree) {
         place(c.hi, new CylinderGeometry(4, 5, 18, 6), 0x8a5a3c, x, 9 * s, z, s, s, s);
@@ -535,8 +603,9 @@ export class World3D {
     if (q.bushes) {
       for (let i = 0; i < 40; i++) {
         const x = -2200 + i * 115 + rand() * 40;
-        const c = chunkFor(x, 100);
-        place(c.hi, new SphereGeometry(14, 8, 6), 0x5bb860, x, 8, 90 + rand() * 40, 1, 0.7, 1);
+        const z = 90 + rand() * 40;
+        const c = chunkFor(x, z);
+        place(c.hi, new SphereGeometry(14, 8, 6), 0x5bb860, x, 8, z, 1, 0.7, 1);
       }
     }
     for (const c of chunks.values()) {
@@ -549,26 +618,26 @@ export class World3D {
     }
   }
 
-  /** The city under the dome: colourful towers with lit windows, kept behind the defence line. */
+  /** Downtown under the dome: colourful towers with lit windows, tallest in the middle. */
   private buildCity(): void {
     const walls: BufferGeometry[] = [];
     const roofs: BufferGeometry[] = [];
     const rand = seeded(3);
     const colors = [0xffc36b, 0xff9f8a, 0x9fd6ff, 0xc3a6ff, 0xffe08a, 0x8fe3c5, 0xffb3d9];
-    const half = this.world.base.width / 2;
-    const cx = this.worldX(this.world.base.x);
-    const rows = [-120, -205, -290, -375, -455];
+    const R = DOWNTOWN_RADIUS;
     let n = 0;
-    for (const [ri, z] of rows.entries()) {
-      // Taller towers toward the middle and the back, like a little downtown.
-      let x = cx - half + 10;
-      while (x < cx + half - 30) {
+    for (let zc = -R + 30; zc <= R - 30; zc += 78) {
+      let x = -R;
+      while (x < R - 30) {
         const w = 40 + rand() * 26;
         const d = 40 + rand() * 20;
-        const mid = 1 - Math.abs(x + w / 2 - cx) / half;
-        const h = 36 + rand() * 34 + mid * 60 + ri * 12;
-        // Keep everything behind the play plane so threats are never hidden by a building.
-        const zz = Math.min(z, -h * Math.tan(TILT) - d / 2 - 10);
+        const cxB = x + w / 2;
+        // Only blocks that fit inside the round downtown.
+        if (Math.hypot(Math.abs(cxB) + w / 2, Math.abs(zc) + d / 2) > R + 12) { x += 24; continue; }
+        const mid = 1 - Math.hypot(cxB, zc) / R;
+        // Below the threats' flight height, so a building never hides a threat.
+        const h = Math.min(FLIGHT_ALT - 25, 34 + rand() * 30 + mid * 70);
+        const zz = CITY_CENTER_Z + zc;
         const color = colors[n++ % colors.length];
         const wall = new CylinderGeometry(Math.SQRT1_2, Math.SQRT1_2, 1, 4, 1, true);
         wall.rotateY(Math.PI / 4);
