@@ -1,6 +1,6 @@
 # Known Issues
 
-State at 0.15.0 (milestone 15: defences in Build mode). Numbers stay stable because other documents refer to them. See also [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md) for which acceptance criteria still need real devices or players.
+State at 0.16.0 (milestone 16: a living, ready-made city). Numbers stay stable because other documents refer to them. See also [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md) for which acceptance criteria still need real devices or players.
 
 ## Needs real devices
 
@@ -44,7 +44,7 @@ State at 0.15.0 (milestone 15: defences in Build mode). Numbers stay stable beca
 | --- | --- | --- | --- |
 | 12 | Layout | The game area keeps a 16:9 shape (9:16 in portrait), so very tall or wide phones show blue bars on two sides. Workshop cards need a small scroll on ≈375 px tall screens. | Extending the 3D view under the bars is possible later. |
 | 13 | Defence camera | Turning and zooming need two fingers, which young children may not find; 🎯 and the coverage toggle are one-tap alternatives. The two-finger gesture was tested with synthetic events only, not yet on a real touch screen. In landscape a threat at the top of the view passes briefly behind the HUD bar; edge arrows and the radar cover this. | Watch in the playtest whether players turn the view (`used_focus`, interviews). Test the twist on real phones (milestone 18). |
-| 26 | City life | Cars and citizens follow fixed loops and pass through each other. Day and night run only in the city view and title screen (battles are always daytime). The city is still the 0.12 block (round downtown, 8 plots); the districts with school, hospital and so on come in milestone 16. | More vehicle and citizen types, and routes between buildings, with the 3D Artist. |
+| 26 | City life | Cars and citizens follow fixed loops and pass through each other. Day and night run only in the city view and title screen (battles are always daytime). The districts (0.16.0) are decoration: their school, hospital and so on have no gameplay effect yet (spec: Protection Priority, City Happiness), and citizens do not walk to shelters at a siren. Countryside houses are still larger than district houses (scale mismatch, milestone 17). Low quality is right at its static triangle budget (about 15,000). | Gameplay links for districts after the playtest (World 2 scope). Scale and finish: milestone 17. | More vehicle and citizen types, and routes between buildings, with the 3D Artist. |
 | 23 | Texture creation | A texture created after start-up drew blank in the shared Phaser/three.js WebGL context. All 3D textures are therefore created at start-up. | Find the root cause if runtime textures are needed later. |
 | 14 | Quit analytics | `quit_during_stage` with `reason: app_hidden` also fires when a player briefly switches apps and comes back (the game pauses and waits). | Read it as "interrupted"; compare with session notes. |
 | 15 | Bundle size | 479 KB gzipped JavaScript (Phaser plus three.js); the APK is 6.0 MB. | A custom Phaser build could save about 130 KB later. |

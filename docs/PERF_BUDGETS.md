@@ -27,9 +27,9 @@ These are defined in `src/render3d/budgets.ts`. The static-scene numbers are che
 
 | Level | Static triangles | Static draw calls | Frame draw calls (busiest) | Frame triangles (busiest) | Textures |
 | --- | --- | --- | --- | --- | --- |
-| Low | ≤ 15,000 (now 12k) | ≤ 40 (now 40) | ≤ 160 (measured 121 before city life) | ≤ 60,000 (measured 45k) | ≤ 3 |
-| Medium | ≤ 25,000 (now 19.5k) | ≤ 55 (now 47) | ≤ 170 (measured 124 before city life) | ≤ 70,000 (measured 48k) | ≤ 3 |
-| High | ≤ 30,000 (now 22k) | ≤ 60 (now 50) | ≤ 340 (measured 250 before city life, includes shadow pass) | ≤ 140,000 (measured 98k) | ≤ 3 |
+| Low | ≤ 15,000 (now 14.8k) | ≤ 40 (now 37) | ≤ 160 (measured 121 before city life) | ≤ 60,000 (measured 45k) | ≤ 3 |
+| Medium | ≤ 25,000 (now 23k) | ≤ 55 (now 45) | ≤ 170 (measured 124 before city life) | ≤ 70,000 (measured 48k) | ≤ 3 |
+| High | ≤ 30,000 (now 25.4k) | ≤ 60 (now 48) | ≤ 340 (measured 250 before city life, includes shadow pass) | ≤ 140,000 (measured 98k) | ≤ 3 |
 
 "Busiest" means the boss stage (`w1_s5`) at about 30 threats on screen.
 
@@ -44,6 +44,10 @@ Cars and citizens are instanced: 6 draw calls for all of them, whatever their nu
 ## 360° battle view (0.13.0)
 
 The defence camera now looks down on the whole round map, so more countryside is in view (trees and houses were spread to the south of the city too). The 8 launch pads and the round square are one merged mesh. Low is now exactly at its static draw-call budget (40); anything added to Low must replace something. In the browser on Medium, the boss stage drew about 55–65 calls and 17–23k triangles with 13 threats in the air. The emulator measurements below are from 0.12.0; they are repeated in milestone 18.
+
+## Districts (0.16.0)
+
+The districts add about 3,000 triangles (Medium) and **no draw calls**. Their walls join the downtown wall mesh (windows that glow at night), and their roofs, signs, parked vehicles and trees join the roof mesh. Streets, sidewalks and lawns are one ground mesh. Static draw calls actually fell by 2 because the countryside no longer fills the district area. Buses add 2 draw calls (instanced). Low stays inside 15,000 static triangles by drawing district trees as single cones. In the browser on Medium, the busiest stage-4 frame drew 71 calls and 29k triangles. The static numbers in the table above are without the Build mode plots; with them, add 2 calls and about 200 triangles.
 
 ## Measured frame rate
 

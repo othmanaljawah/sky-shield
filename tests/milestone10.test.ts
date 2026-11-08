@@ -61,15 +61,16 @@ describe('city life', () => {
     expect(q.low.cars).toBeLessThan(q.medium.cars);
     expect(q.medium.cars).toBeLessThan(q.high.cars);
     expect(q.low.people).toBeLessThan(q.high.people);
-    const life = new CityLife(q.medium.cars, q.medium.people, 182, CITY_CENTER_Z, () => 0.5);
+    expect(q.low.buses).toBeLessThan(q.high.buses);
+    const life = new CityLife(q.medium.cars, q.medium.people, 182, CITY_CENTER_Z, () => 0.5, q.medium.buses);
     const meshes = life.group.children.filter((o) => o instanceof InstancedMesh) as InstancedMesh[];
-    expect(meshes).toHaveLength(6); // body, cabin, wheels, headlights, people bodies, heads
-    expect(meshes.map((m) => m.count).sort((a, b) => a - b)).toEqual([10, 10, 10, 10, 24, 24]);
+    expect(meshes).toHaveLength(8); // car body, cabin, wheels, headlights, bus body, bus details, people bodies, heads
+    expect(meshes.map((m) => m.count).sort((a, b) => a - b)).toEqual([2, 2, 10, 10, 10, 10, 24, 24]);
     life.update(1, 0);
     life.dispose();
   });
 
-  it('citizens stroll round the dome, between the city edge and the launch pads', async () => {
+  it('citizens stroll round the dome (between the city edge and the launch pads) and along the sidewalks', async () => {
     const c = await loadRealContent();
     const r = c.world.baseRadius + 12;
     const life = new CityLife(0, 12, r, CITY_CENTER_Z, () => 0.5);
@@ -79,7 +80,14 @@ describe('city life', () => {
       life.update(3, 0);
       for (let i = 0; i < bodies.count; i++) {
         const m = bodies.instanceMatrix.array;
-        const d = Math.hypot(m[i * 16 + 12], m[i * 16 + 14] - CITY_CENTER_Z);
+        const x = m[i * 16 + 12], z = m[i * 16 + 14];
+        if (i % 4 === 1 || i % 4 === 3) {
+          // The others walk the sidewalk just outside the ring road.
+          const outside = Math.abs(x) > ROADS.sideX + ROADS.width / 2 || z > ROADS.frontZ + ROADS.width / 2 || z < ROADS.backZ - ROADS.width / 2;
+          expect(outside, `person ${i}`).toBe(true);
+          continue;
+        }
+        const d = Math.hypot(x, z - CITY_CENTER_Z);
         expect(d).toBeGreaterThan(c.world.baseRadius);
         expect(d).toBeLessThan(nearestPad - 30);
       }

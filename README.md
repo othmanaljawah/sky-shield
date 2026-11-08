@@ -140,7 +140,8 @@ src/
   scenes/      Phaser scenes: pass taps to core/, draw 2D effects (sparks, aim markers, health bars)
   render3d/    three.js 3D world: city, countryside, dome (World3D), moving models (StageView3D),
                city-builder camera (CityCamera), Build mode plots and buildings (CityView3D),
-               traffic, citizens and day/night (CityLife) and performance budgets (budgets.ts)
+               traffic, buses, citizens and day/night (CityLife), the districts round the ring road
+               (CityDistricts) and performance budgets (budgets.ts)
   ui/          DOM overlay: menus, HUD, results (handles right-to-left Arabic)
   app/         AppContext wiring
 tests/         Vitest unit tests

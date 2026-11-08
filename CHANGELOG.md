@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.16.0 (milestone 16: a living, ready-made city) — 2026-11-08
+- **Districts round the ring road** (`src/render3d/CityDistricts.ts`), all original, with no real brands or places:
+  - **South:** streets of houses and the school, with its playground, sports field, pennant, bus stop and a parked school bus.
+  - **North:** apartment blocks, shops, a mall with its car park, and the hospital. The hospital has a helipad marked "H" and a parked ambulance.
+  - **East:** the fire station with its fire engine, a park with a fountain, trees and benches, and office towers.
+  - **West:** a street of shops and homes. A small airfield lies further out, with a runway, control tower, hangar and a propeller plane.
+  - **A clock tower** stands as the landmark at the heart of downtown.
+- **Variety:**
+  - At least 5 types each of houses (cottage, long house, two storeys, modern flat roof, L-shape), apartment blocks (5 heights with balconies, water tanks, a roof garden or a stepped top) and shops (corner shop with awning, cafe with umbrellas, market stalls, office block, round-sign shop, plus the mall).
+  - Colours and small turns vary between neighbours.
+  - Signs and awnings are plain colour panels.
+- **Streets:** sidewalks on both sides of the ring road, side streets into each district, and zebra crossings.
+- **More life:**
+  - Buses: Low 1, Medium 2, High 3. One school bus runs through the school street, a city bus runs the ring road and another runs the north side.
+  - Some citizens now walk the sidewalks.
+- **Same draw calls:** every building, sign and street joins the scenery's existing merged meshes. On High it draws 50 static calls, the same as before; buses add 2. The countryside now keeps out of the districts and the airfield.
+- **Buildings stay below the threats' flight height** (tallest district block 118 units; clock tower about 140; threats fly at 160). They never hide a threat.
+- On Low, district trees are single cones, to stay inside the static triangle budget.
+- New tests: 5+ variants per type, every special building present, heights, nothing on the ring road or inside it, identical every launch, lighter on Low.
+
 ## 0.15.0 (milestone 15: defences in Build mode) — 2026-11-08
 - **Choose where your launchers start.** In "My city", tap one of the 8 round launch pads by the city and pick which launcher starts there in every battle.
   - A launcher placed on a taken pad swaps places with the one already there.

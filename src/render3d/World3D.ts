@@ -13,7 +13,7 @@
 import {
   AmbientLight, BoxGeometry, BufferGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry, DirectionalLight, DoubleSide,
   Fog, Group, HemisphereLight, LOD, Mesh, MeshBasicMaterial, MeshLambertMaterial, Object3D, PCFShadowMap, PerspectiveCamera,
-  PlaneGeometry, Quaternion, Raycaster, RepeatWrapping, Float32BufferAttribute, Scene, SphereGeometry, SRGBColorSpace, Vector2, Vector3, WebGLRenderer,
+  PlaneGeometry, Quaternion, Raycaster, RepeatWrapping, Scene, SphereGeometry, SRGBColorSpace, Vector2, Vector3, WebGLRenderer,
   type Material,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -23,6 +23,8 @@ import { CityCameraState, CityControls, wrapAngle } from './CityCamera';
 import { BattleControls } from './BattleControls';
 import { CityView3D } from './CityView3D';
 import { CityLife, nightAmount, ROADS } from './CityLife';
+import { AIRFIELD, buildDistricts, clockTower, DISTRICTS } from './CityDistricts';
+import { paint, seeded, shade, wallBlock } from './geometry';
 
 const FOV = 35;
 /** How steeply the defence camera looks down (radians from horizontal). */
@@ -65,13 +67,14 @@ export const QUALITY_PRESETS: Record<Quality, {
   lodDistance: number;
   /** Real-time lighting and sun shadows; otherwise lighting is baked into vertex colours. */
   shadows: boolean;
-  /** City life: cars on the road loop and citizens on the square. */
+  /** City life: cars on the road loop, buses, and citizens on the square and sidewalks. */
   cars: number;
+  buses: number;
   people: number;
 }> = {
-  low: { density: 0.5, bushes: false, clouds: 3, lodDistance: 1700, shadows: false, cars: 6, people: 12 },
-  medium: { density: 1, bushes: true, clouds: 7, lodDistance: 2600, shadows: false, cars: 10, people: 24 },
-  high: { density: 1.35, bushes: true, clouds: 9, lodDistance: 3800, shadows: true, cars: 14, people: 36 },
+  low: { density: 0.5, bushes: false, clouds: 3, lodDistance: 1700, shadows: false, cars: 6, buses: 1, people: 12 },
+  medium: { density: 1, bushes: true, clouds: 7, lodDistance: 2600, shadows: false, cars: 10, buses: 2, people: 24 },
+  high: { density: 1.35, bushes: true, clouds: 9, lodDistance: 3800, shadows: true, cars: 14, buses: 3, people: 36 },
 };
 
 /** Night look: sky colour and the tint multiplied into unlit (baked) scenery at full night. */
@@ -82,9 +85,6 @@ const WINDOW_GLOW = 0xffd479;
 /** Downtown towers stand inside this radius around the city centre (under the dome). */
 const DOWNTOWN_RADIUS = 150;
 
-/** Countryside keeps this area around the city free for the Build mode plots (data/buildings.json). */
-const CITY_CLEAR_X = ROADS.sideX + 50;
-const CITY_CLEAR_Z = ROADS.backZ - 50;
 
 /** Countryside chunk size (world units): each chunk is one LOD object with two merged meshes. */
 const CHUNK = 1000;
@@ -591,7 +591,7 @@ export class World3D {
     this.buildCity();
     this.buildClouds();
     const q = QUALITY_PRESETS[this.quality];
-    this.life = new CityLife(q.cars, q.people, this.def.baseRadius + 28, CITY_CENTER_Z, seeded(21));
+    this.life = new CityLife(q.cars, q.people, this.def.baseRadius + 28, CITY_CENTER_Z, seeded(21), q.buses);
     this.scenery.add(this.life.group);
     this.applyNight(this.night, true);
   }
@@ -659,7 +659,7 @@ export class World3D {
     for (let i = 0; i < 26; i++) {
       const x = (rand() - 0.5) * 5200;
       const z = 900 - rand() * 3400;
-      if (Math.abs(x) < CITY_CLEAR_X && z > CITY_CLEAR_Z - 120 && z < ROADS.frontZ + 200) continue;
+      if (inCityArea(x, z, 150)) continue;
       place(shared, new BoxGeometry(1, 1, 1), fieldColors[i % fieldColors.length], x, 0.4, z, 260 + rand() * 260, 1, 160 + rand() * 180, rand() * 0.4 - 0.2);
     }
     this.scenery.add(this.sceneryMesh(mergeGeometries(shared), { cast: false }));
@@ -682,8 +682,8 @@ export class World3D {
       const w = 40 + rand() * 30;
       const ry = rand() * 0.6 - 0.3;
       const green = rand() < 0.5 ? 0x4fae5a : 0x3e9a4e;
-      // Keep the city block, its roads and the near side of the front road clear.
-      if (Math.abs(x) < CITY_CLEAR_X + 40 && z > CITY_CLEAR_Z && z < ROADS.frontZ + 90) continue;
+      // Keep the city, its districts and the airfield clear.
+      if (inCityArea(x, z, 40)) continue;
       const c = chunkFor(x, z);
       if (tree) {
         place(c.hi, new CylinderGeometry(4, 5, 18, 6), 0x8a5a3c, x, 9 * s, z, s, s, s);
@@ -704,7 +704,7 @@ export class World3D {
     if (q.bushes) {
       for (let i = 0; i < 40; i++) {
         const x = -2200 + i * 115 + rand() * 40;
-        const z = 90 + rand() * 40;
+        const z = DISTRICTS.maxZ + 30 + rand() * 40;
         const c = chunkFor(x, z);
         place(c.hi, new SphereGeometry(14, 8, 6), 0x5bb860, x, 8, z, 1, 0.7, 1);
       }
@@ -733,20 +733,15 @@ export class World3D {
         const w = 40 + rand() * 26;
         const d = 40 + rand() * 20;
         const cxB = x + w / 2;
-        // Only blocks that fit inside the round downtown.
+        // Only blocks that fit inside the round downtown, leaving the centre for the clock tower.
         if (Math.hypot(Math.abs(cxB) + w / 2, Math.abs(zc) + d / 2) > R + 12) { x += 24; continue; }
+        if (Math.abs(cxB) < w / 2 + 22 && Math.abs(zc) < d / 2 + 22) { x += w + 8; continue; }
         const mid = 1 - Math.hypot(cxB, zc) / R;
         // Below the threats' flight height, so a building never hides a threat.
         const h = Math.min(FLIGHT_ALT - 25, 34 + rand() * 30 + mid * 70);
         const zz = CITY_CENTER_Z + zc;
         const color = colors[n++ % colors.length];
-        const wall = new CylinderGeometry(Math.SQRT1_2, Math.SQRT1_2, 1, 4, 1, true);
-        wall.rotateY(Math.PI / 4);
-        wall.scale(w, h, d);
-        const uv = wall.getAttribute('uv');
-        for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * (2 * (w + d))) / 34, (uv.getY(i) * h) / 26);
-        wall.translate(x + w / 2, h / 2, zz);
-        walls.push(paint(wall, color));
+        walls.push(wallBlock(x + w / 2, zz, w, d, h, color));
         const roof = new BoxGeometry(w + 6, 8, d + 6);
         roof.translate(x + w / 2, h + 4, zz);
         roofs.push(paint(roof, shade(color, 0.82)));
@@ -758,6 +753,12 @@ export class World3D {
         x += w + 8;
       }
     }
+    // The landmark and the districts round the ring road join the same merged meshes (no extra draw calls).
+    const tower = clockTower(0, CITY_CENTER_Z);
+    const districts = buildDistricts(QUALITY_PRESETS[this.quality].density, seeded(5));
+    walls.push(...tower.walls, ...districts.walls);
+    roofs.push(...tower.roofs, ...districts.roofs);
+    this.scenery.add(this.sceneryMesh(mergeGeometries(districts.ground), { cast: false }));
     // Walls always use real lights: at night the lights dim and the windows glow (emissive map).
     this.wallMat = new MeshLambertMaterial({ vertexColors: true, map: this.windows, emissiveMap: this.nightWindows, emissive: 0x000000 });
     const wallMesh = new Mesh(mergeGeometries(walls), this.wallMat);
@@ -786,6 +787,14 @@ export class World3D {
   }
 }
 
+/** True inside the city, its districts or the airfield (plus a margin): no countryside there. */
+function inCityArea(x: number, z: number, margin: number): boolean {
+  const d = DISTRICTS;
+  if (x > d.minX - margin && x < d.maxX + margin && z > d.minZ - margin && z < d.maxZ + margin) return true;
+  const a = AIRFIELD;
+  return Math.abs(x - a.x) < a.length / 2 + 120 + margin && Math.abs(z - a.z) < 220 + margin;
+}
+
 /** Frees GPU memory of a scenery group before it is rebuilt. */
 function disposeTree(root: Object3D): void {
   root.traverse((o) => {
@@ -798,18 +807,6 @@ function disposeTree(root: Object3D): void {
   });
 }
 
-/** Adds a constant vertex colour so many shapes can share one material and one draw call. */
-function paint(geo: BufferGeometry, color: number): BufferGeometry {
-  const g = geo.index ? geo.toNonIndexed() : geo;
-  const c = new Color(color);
-  const n = g.getAttribute('position').count;
-  const arr = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) arr.set([c.r, c.g, c.b], i * 3);
-  g.setAttribute('color', new Float32BufferAttribute(arr, 3));
-  if (!g.getAttribute('uv')) g.setAttribute('uv', new Float32BufferAttribute(new Float32Array(n * 2), 2));
-  if (!g.getAttribute('normal')) g.computeVertexNormals();
-  return g;
-}
 
 /**
  * Bakes the scene's lighting into vertex colours (same maths as three's Lambert shading), so the
@@ -835,9 +832,6 @@ function bake(geo: BufferGeometry): BufferGeometry {
   return geo;
 }
 
-function shade(color: number, k: number): number {
-  return new Color(color).multiplyScalar(k).getHex();
-}
 
 /** Light walls with bright window panes; multiplied by each building's colour. Null outside a browser (unit tests). */
 function windowTexture(): CanvasTexture | null {
@@ -873,11 +867,3 @@ function nightWindowTexture(): CanvasTexture | null {
   return tex;
 }
 
-/** Small deterministic random generator so the scenery is identical every launch. */
-function seeded(seed: number): () => number {
-  let s = seed >>> 0;
-  return () => {
-    s = (s * 1664525 + 1013904223) >>> 0;
-    return s / 4294967296;
-  };
-}

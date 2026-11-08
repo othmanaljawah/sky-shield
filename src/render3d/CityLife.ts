@@ -1,5 +1,6 @@
-// Life in the city scene: cars driving a loop of roads around the city block, citizens strolling
-// round the dome on the paved square, and the day/night clock. Cartoon and calm; nobody is ever in danger.
+// Life in the city scene: cars driving a loop of roads around the city block, buses on the ring
+// road and through the districts, citizens strolling round the dome and along the sidewalks, and
+// the day/night clock. Cartoon and calm; nobody is ever in danger.
 //
 // Everything is instanced (one draw call per part type for all cars or all people), so a busy
 // street costs a handful of draw calls on any quality level.
@@ -9,6 +10,7 @@ import {
   Quaternion, SphereGeometry, Vector3,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { paint } from './geometry';
 
 /** One full day and night, in seconds. */
 export const DAY_CYCLE_SECONDS = 150;
@@ -65,6 +67,7 @@ export const ROADS = {
 };
 
 const CAR_COLORS = [0xff6b6b, 0x4dabf7, 0xffd43b, 0x69db7c, 0xb197fc, 0xffa94d, 0xf783ac, 0x63e6be];
+const BUS_COLORS = [0xffc53d, 0x4dabf7, 0x51cf66];
 const SHIRT_COLORS = [0xff8787, 0x74c0fc, 0xffe066, 0x8ce99a, 0xd0bfff, 0xffc078, 0xfaa2c1, 0x96f2d7, 0xffffff];
 
 interface Mover {
@@ -82,6 +85,9 @@ export class CityLife {
   readonly group = new Group();
   private readonly cars: Mover[] = [];
   private readonly people: Mover[] = [];
+  private readonly buses: Mover[] = [];
+  /** Bus body (coloured per bus) and details (windows and wheels); absent when there are no buses. */
+  private readonly busParts: InstancedMesh[] = [];
   private readonly carParts: InstancedMesh[] = [];
   private readonly lights: InstancedMesh;
   private readonly bodies: InstancedMesh;
@@ -93,7 +99,7 @@ export class CityLife {
   private readonly pos = new Vector3();
   private readonly scale = new Vector3(1, 1, 1);
 
-  constructor(carCount: number, peopleCount: number, walkRadius: number, centerZ: number, rand: () => number) {
+  constructor(carCount: number, peopleCount: number, walkRadius: number, centerZ: number, rand: () => number, busCount = 0) {
     const { frontZ, sideX, backZ } = ROADS;
     const road = new LoopPath([[-sideX, frontZ], [sideX, frontZ], [sideX, backZ], [-sideX, backZ]]);
     for (let i = 0; i < carCount; i++) {
@@ -107,8 +113,12 @@ export class CityLife {
       const a = (i / 16) * Math.PI * 2;
       return [Math.cos(a) * walkRadius, centerZ + Math.sin(a) * walkRadius];
     }));
+    // Some citizens walk the sidewalk outside the ring road instead (both ways round).
+    const { width } = ROADS;
+    const out = sideX + width / 2 + 6;
+    const sidewalk = new LoopPath([[-out, frontZ + width / 2 + 6], [out, frontZ + width / 2 + 6], [out, backZ - width / 2 - 6], [-out, backZ - width / 2 - 6]]);
     for (let i = 0; i < peopleCount; i++) {
-      const path = i % 3 === 0 ? new LoopPath([...walk.points].reverse()) : walk;
+      const path = i % 4 === 1 ? sidewalk : i % 4 === 3 ? new LoopPath([...sidewalk.points].reverse()) : i % 3 === 0 ? new LoopPath([...walk.points].reverse()) : walk;
       this.people.push({ path, d: rand() * path.length, speed: 9 + rand() * 7, side: (rand() - 0.5) * 16, phase: rand() * 6 });
     }
 
@@ -126,7 +136,27 @@ export class CityLife {
     this.heads = new InstancedMesh(new SphereGeometry(3, 8, 6).translate(0, 13, 0), new MeshLambertMaterial({ color: 0xf1c27d }), Math.max(1, peopleCount));
     this.people.forEach((_, i) => this.bodies.setColorAt(i, new Color(SHIRT_COLORS[i % SHIRT_COLORS.length])));
 
-    for (const mesh of [...this.carParts, this.bodies, this.heads]) {
+    // Buses: a school bus through the school street, a city bus on the ring road, another in the north.
+    const routes: [number, number][][] = [
+      [[-380, frontZ], [-380, 200], [380, 200], [380, frontZ]],
+      [...road.points].reverse(),
+      [[-380, backZ], [380, backZ], [380, -820], [-380, -820]],
+    ];
+    for (let i = 0; i < busCount; i++) {
+      const path = new LoopPath(routes[i % routes.length]);
+      this.buses.push({ path, d: rand() * path.length, speed: 50 + rand() * 10, side: 10, phase: 0 });
+    }
+    if (busCount > 0) {
+      const busBody = new InstancedMesh(new BoxGeometry(52, 16, 18).translate(0, 2, 0), new MeshLambertMaterial({ color: 0xffffff }), busCount);
+      const band = paint(new BoxGeometry(46, 5, 18.6).translate(-2, 6, 0), 0xcfeeff);
+      const front = paint(new BoxGeometry(1, 6, 14).translate(26.2, 5, 0), 0xcfeeff);
+      const busAxle = (x: number) => paint(new CylinderGeometry(4.5, 4.5, 19, 8).rotateX(Math.PI / 2).translate(x, -6, 0), 0x30343f);
+      const busDetail = new InstancedMesh(mergeGeometries([band, front, busAxle(16), busAxle(-16)]), new MeshLambertMaterial({ vertexColors: true }), busCount);
+      this.buses.forEach((_, i) => busBody.setColorAt(i, new Color(BUS_COLORS[i % BUS_COLORS.length])));
+      this.busParts.push(busBody, busDetail);
+    }
+
+    for (const mesh of [...this.carParts, ...this.busParts, this.bodies, this.heads]) {
       mesh.instanceMatrix.setUsage(DynamicDrawUsage);
       mesh.frustumCulled = false; // instances move around; the bounding sphere of the template would cull wrongly
       mesh.castShadow = true;
@@ -148,6 +178,14 @@ export class CityLife {
       this.m.compose(this.pos, this.q, this.scale);
       for (const part of this.carParts) part.setMatrixAt(i, this.m);
     });
+    this.buses.forEach((b, i) => {
+      b.d += b.speed * dt;
+      const p = b.path.at(b.d);
+      this.pos.set(p.x + Math.sin(p.heading) * b.side, 11, p.z + Math.cos(p.heading) * b.side);
+      this.q.setFromAxisAngle(this.up, p.heading);
+      this.m.compose(this.pos, this.q, this.scale);
+      for (const part of this.busParts) part.setMatrixAt(i, this.m);
+    });
     this.people.forEach((h, i) => {
       h.d += h.speed * dt;
       h.phase += dt * 9;
@@ -158,12 +196,12 @@ export class CityLife {
       this.bodies.setMatrixAt(i, this.m);
       this.heads.setMatrixAt(i, this.m);
     });
-    for (const mesh of [...this.carParts, this.bodies, this.heads]) mesh.instanceMatrix.needsUpdate = true;
+    for (const mesh of [...this.carParts, ...this.busParts, this.bodies, this.heads]) mesh.instanceMatrix.needsUpdate = true;
     this.lights.visible = night > 0.25;
   }
 
   dispose(): void {
-    for (const mesh of [...this.carParts, this.bodies, this.heads]) {
+    for (const mesh of [...this.carParts, ...this.busParts, this.bodies, this.heads]) {
       mesh.geometry.dispose();
       (mesh.material as MeshLambertMaterial).dispose();
       mesh.dispose();

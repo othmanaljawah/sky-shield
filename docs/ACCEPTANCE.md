@@ -1,4 +1,4 @@
-# Acceptance Status (0.15.0)
+# Acceptance Status (0.16.0)
 
 This checks the prototype against `build-prompt.md`, section 11 (acceptance criteria) and the updated section 3 (scope), on 2026-11-08.
 
@@ -30,7 +30,7 @@ This checks the prototype against `build-prompt.md`, section 11 (acceptance crit
 | Tilted top-down 3D camera with pan, pinch zoom and full 360° orbit, plus "focus on threat" | **Met** (real-touch check of the battle twist pending) | "My city": one-finger pan, pinch, full twist, recenter. Battle: two-finger twist (all round) and pinch while one finger aims; 🎯 swings to the most urgent threat. |
 | Build mode and Defense mode | **Met** | Build mode: buildings on plots (build and upgrade), and launchers on launch pads, chosen for every stage (0.15.0). Defense mode: the camera frames the whole view circle round the base, the radar is active, and launchers move between pads during a stage. Rearranging buildings between plots is not offered (each type is built once, #24). |
 | 360° defence: threats from all sides, range / firing arc / blind spot, radar ring, edge arrows, coverage overlay, directions shown before each wave | **Partly** | 0.13.0: 8 directions; pads; range, sector and blind spot per launcher, shaded when selected; round radar with the next wave's directions; edge arrows for threats outside the view and for the next wave. Coverage overlay toggle (0.14.0): strong / weak / not covered. The radar turns with the view. |
-| City scene: grid plots, power station, water plant, homes, vehicles, citizens, day/night | **Met** (richer city: milestone 16) | Buildings have light, capped effects in battles. Cars, citizens and a 150 s day/night cycle; battles stay in daylight. |
+| City scene: grid plots; 5+ variants each of houses, apartments and shops; school, hospital with ambulance, power station, water plant, helipad/airfield, park, fire station; roads with cars and buses; pedestrians; defence equipment; day/night | **Met** (0.16.0) | Power station and water plant are the Build mode buildings; everything else is the ready-made districts (render3d/CityDistricts.ts). Variety and placement are checked by tests. | Buildings have light, capped effects in battles. Cars, citizens and a 150 s day/night cycle; battles stay in daylight. |
 | 3D performance: budgets documented, level-of-detail models, low/medium/high quality | **Met** (real-device numbers pending) | docs/PERF_BUDGETS.md; budgets checked by unit tests; LOD countryside chunks; Graphics setting. |
 | Portrait and landscape layouts, both tested | **Met** (0.13.0 checked in the browser; emulator pass in milestone 18) | Both layouts play the same stage data; the same view circle fills the short side of the screen. Analytics compare the layouts so the playtest can choose. |
 | Original placeholder art only | **Met** | All models, icon and UI are original shapes drawn in code; no assets from other games. |
