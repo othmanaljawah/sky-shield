@@ -1,4 +1,4 @@
-# Acceptance Status (0.17.0)
+# Acceptance Status (0.18.0)
 
 This checks the prototype against `build-prompt.md`, section 11 (acceptance criteria) and the updated section 3 (scope), on 2026-11-08.
 
@@ -17,7 +17,7 @@ This checks the prototype against `build-prompt.md`, section 11 (acceptance crit
 | 4 | Coins can be earned, spent and upgraded, with a local wallet event log | **Met** | Wallet is an append-only event log with verification. Wins, the city bonus, defence purchases and upgrades, and building purchases are all logged events (unit tests; checked on the emulator). |
 | 5 | Progress is saved and restored after closing the app | **Met**, with a caveat | Stages, stars, coins, defences, buildings and settings survived force-stops on the emulator. Caveat: a change made under a second before a force-stop can be lost (KNOWN_ISSUES #29). |
 | 6 | Arabic (right-to-left) and English display correctly; no hard-coded text | **Met** (native review pending) | A unit test checks that every key used in code exists in both languages with matching placeholders. Arabic and RTL were checked on the emulator in both layouts. A native-speaker review is still needed (#6). |
-| 7 | Stable frame rate on a low-end Android device and a mid-range iPhone | **Partly** | Emulated budget phone: above 30 fps on the boss stage at every graphics level in both layouts when the host PC was quiet (docs/PERF_BUDGETS.md). Real low-end Android and iPhone are **not tested** (#1, #2). |
+| 7 | Stable frame rate on a low-end Android device and a mid-range iPhone | **Partly** | Emulated budget phone, 0.18.0 with the full 360° city: boss stage 54–59 fps in landscape and 40–50 fps in portrait at every graphics level, after a fresh emulator start (docs/PERF_BUDGETS.md). Real low-end Android and iPhone are **not tested** (#1, #2). |
 | 8 | Build installs and runs on Android and iOS | **Partly** | Android: APK installed and played on the emulator. iOS: project and Codemagic workflow are ready, but no build has run (needs accounts, #19). |
 | 9 | Analytics events are logged and exportable | **Met** | All required events plus Build mode and orientation data. Settings → Playtest → Export play data; `npm run summarize` combines files (unit tests). |
 | 10 | All section 7 guardrails are respected | **Met** (review pending) | Fictional world and names; the player only defends. Intercepted threats burst into sparks; base hits only reduce the shield. No casualties, real weapons or gambling. The Independent Critic and Legal Advisor should still review before the test. |
@@ -32,7 +32,7 @@ This checks the prototype against `build-prompt.md`, section 11 (acceptance crit
 | 360° defence: threats from all sides, range / firing arc / blind spot, radar ring, edge arrows, coverage overlay, directions shown before each wave | **Partly** | 0.13.0: 8 directions; pads; range, sector and blind spot per launcher, shaded when selected; round radar with the next wave's directions; edge arrows for threats outside the view and for the next wave. Coverage overlay toggle (0.14.0): strong / weak / not covered. The radar turns with the view. |
 | City scene: grid plots; 5+ variants each of houses, apartments and shops; school, hospital with ambulance, power station, water plant, helipad/airfield, park, fire station; roads with cars and buses; pedestrians; defence equipment; day/night | **Met** (0.16.0) | Power station and water plant are the Build mode buildings; everything else is the ready-made districts (render3d/CityDistricts.ts). Variety and placement are checked by tests. | Buildings have light, capped effects in battles. Cars, citizens and a 150 s day/night cycle; battles stay in daylight. |
 | 3D performance: budgets documented, level-of-detail models, low/medium/high quality | **Met** (real-device numbers pending) | docs/PERF_BUDGETS.md; budgets checked by unit tests; LOD countryside chunks; Graphics setting. |
-| Portrait and landscape layouts, both tested | **Met** (0.13.0 checked in the browser; emulator pass in milestone 18) | Both layouts play the same stage data; the same view circle fills the short side of the screen. Analytics compare the layouts so the playtest can choose. |
+| Portrait and landscape layouts, both tested | **Met** (emulator, 0.18.0: all 5 stages won in both layouts; turning mid-battle pauses with a cover) | Both layouts play the same stage data; the same view circle fills the short side of the screen. Analytics compare the layouts so the playtest can choose. |
 | Original placeholder art only | **Met** | All models, icon and UI are original shapes drawn in code; no assets from other games. |
 | Service interfaces and stubs (ads, purchases, cloud save, save, analytics, localisation) | **Met** | `src/services`. |
 | Engine | Changed by agreement | Phaser 3 + three.js + Capacitor instead of Unity (chosen 2026-11-07, 3D added 2026-11-08). |
@@ -48,7 +48,7 @@ This checks the prototype against `build-prompt.md`, section 11 (acceptance crit
 | 5 | Shield as a thin edge, no dome hiding the city | **Met** (0.14.0) |
 | 6 | Consistent scale | **Met** (0.17.0): farm houses match the town's houses |
 | 7 | Defences on clear pads, animated, range and arc shown when selected | **Met**: pads, aiming barrels, turning radar dish, glowing shield generator, range and sector |
-| 8 | Safe-area HUD on every phone shape | **Met** (emulator check in milestone 18) |
+| 8 | Safe-area HUD on every phone shape | **Met** (emulator 720×1600 both layouts, browser 375×812 and 16:9; very tall or wide phones still show bars, #12) |
 | 9 | Constant small motion, upgrade animations | **Met**: traffic, buses, pedestrians, birds, flags, lamps, coast ripples; construction fence, pop-up and sparkles (birds, flags and ripples off on Low) |
 | 10 | One consistent toy-like original style | **Met** (review by the 2D/3D artist still advised) |
 
@@ -57,7 +57,7 @@ This checks the prototype against `build-prompt.md`, section 11 (acceptance crit
 | Deliverable | Status |
 | --- | --- |
 | Source code and project files | This repository (git, branch `feature/3d-view`). |
-| Playable builds | Android APK: `builds/sky-shield-0.12.0-debug.apk`. iOS: TestFlight via Codemagic, instructions in README (not run yet). |
+| Playable builds | Android APK: `builds/sky-shield-0.18.0-debug.apk`. iOS: TestFlight via Codemagic, instructions in README (not run yet). |
 | Data files for 5 stages, 3 threats, 3 defences | `public/data/` (plus buildings and the boss). |
 | README, CHANGELOG, KNOWN_ISSUES | Yes. |
 | Test guide for the 30-player test | `docs/TEST_GUIDE.md`. |

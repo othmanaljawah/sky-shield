@@ -53,6 +53,26 @@ The districts add about 3,000 triangles (Medium) and **no draw calls**. Their wa
 
 The island replaces the old flat field in the same single ground mesh. On Medium and High three small extras add a draw call each: birds and flags (instanced) and the coast ripple ring. Low leaves them out and spends its last draw call on the countryside chunks, which now cover the whole island. The tilt-shift edge blur (`backdrop-filter`) is drawn on High only and never in battle; the vignette is a plain CSS gradient. In the browser on Medium, the city view drew 74 calls and 23k triangles. Each long-range launcher's radar dish adds 3 draw calls in battle.
 
+## Device pass (0.18.0): the 360° city
+
+Emulated budget phone (Android 15, 2 cores, 2 GB, 720×1600), host GPU (Intel Iris Xe). Fresh emulator start, nothing else running on the host, boss stage (`w1_s5`), 360° scripted player, full city and Build mode buildings:
+
+| Layout | Low | Medium | High |
+| --- | --- | --- | --- |
+| Landscape | 59 fps (0.4% slow frames) | 59 fps (0.1%) | 54 fps (2.1%) |
+| Portrait | 48 fps (6.8%) | 50 fps (7.4%) | 40 fps (18.5%) |
+
+- **Busiest frame:** about 116–130 draw calls and 39–51k triangles on Low and Medium; about 230–250 calls and 90–100k triangles on High (the sun-shadow pass doubles the calls). All inside the frame budgets.
+- **Game work per frame:** 2.1–3.7 ms (median).
+- **Start-up:** 5.7 s to the menu (9.2 s on the first launch after boot). Rebuilding all scenery for a quality change takes about 0.2 s on the device.
+
+**How to measure without fooling yourself.** The same build measured anywhere from 3 to 59 fps in this pass:
+- **Software rendering:** once the emulator started with SwiftShader (check `WEBGL_debug_renderer_info`). The result was 3–13 fps.
+- **Long sessions:** after about an hour of runs it slowed to 11–24 fps, while the game's own work stayed at 2–3 ms.
+- **Host load:** a Vite dev server left running used 1.5 of the laptop's 4 cores.
+- **Recipe:** restart the emulator with `-gpu host`, stop dev servers and builds, wait for boot to settle, check the renderer, then measure.
+- **A/B under the same conditions:** in one noisy period 0.12.0 measured 29 fps and 0.18.0 24 fps on Medium. So the new city costs something, but far less than the noise.
+
 ## Measured frame rate
 
 Boss stage played by the scripted player on the emulated budget phone (Android 15, 2 cores, 2 GB, 720×1600, host GPU), 2026-11-08:

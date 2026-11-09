@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.18.0 (milestone 18: device pass for the 360° city) — 2026-11-09
+- **Device pass on the emulated budget phone** (Android 15, 2 cores, 2 GB, 720×1600, host GPU), after a fresh emulator start:
+  - Boss stage: **landscape 59 / 59 / 54 fps** (Low / Medium / High); **portrait 48 / 50 / 40 fps**. The game's own work is 2.1–3.7 ms a frame.
+  - 0.12.0 measured 43 / 39 / 45 and 30 / 34 / 34 on the same emulator.
+- **Start-up:** 5.7 s to the menu (0.12.0: 4.9 s). Building the island, districts and city takes about 0.2 s of that.
+- **All 5 stages won by the 360° scripted player** in landscape (English) and portrait (Arabic). It moves launchers between pads and aims through the real game loop.
+- **Real touch through Android input:**
+  - Dragging a launcher moved it to the free pad under the finger.
+  - A tap inside its new sector fired, and a tap into its blind spot was refused.
+- **Turning the phone mid-battle** paused the stage and showed the "turn back" cover. A chosen pad layout, coins and progress survived a force-stop.
+- **Lessons for measuring,** written into docs/PERF_BUDGETS.md:
+  - The emulator once started on software rendering (SwiftShader: 3–13 fps).
+  - It slows down over a long session (11–24 fps with the game's work unchanged).
+  - A running dev server took 1.5 cores of the host.
+  - Restart the emulator with `-gpu host`, stop other work, and check the renderer before measuring.
+- Builds: `builds/sky-shield-0.18.0-debug.apk` (6.0 MB) and `-test-hooks.apk` for QA.
+- Docs: ACCEPTANCE, KNOWN_ISSUES and PERF_BUDGETS updated for 0.18.0.
+
 ## 0.17.0 (milestone 17: visual quality targets) — 2026-11-08
 - **A diorama island** (`src/render3d/Terrain.ts`): the city sits on an island with a wavy coastline, a sandy beach and a two-tone earth cliff dropping to a turquoise sea with shallows. All of it is one ground mesh, no more draw calls than the old flat field.
 - **Varied land:**

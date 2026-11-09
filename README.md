@@ -85,7 +85,7 @@ After any change to the game, run `npm run cap:sync` to copy the new web build i
 2. Allow "install unknown apps" when asked.
 3. Or, with USB debugging on, run:
    ```bash
-   adb install -r builds/sky-shield-0.6.0-debug.apk
+   adb install -r builds/sky-shield-0.18.0-debug.apk
    ```
    `adb` is in the SDK's `platform-tools` folder.
 

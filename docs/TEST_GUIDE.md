@@ -39,6 +39,8 @@ For each player, record player number, age group, language, device and the follo
 | Did they lead moving targets (aim ahead)? | Yes / after a few tries / never |
 | Did they discover **switching launchers** (stage 2)? | Tapped buttons? Tapped launchers? |
 | Did they **move launchers to the side the arrows show** (stage 2 onward)? | Dragged a launcher to another pad? Looked at the radar before a wave? Lost track of where threats came from? |
+| Did they **turn or zoom the view**, or use 🎯 and the coverage button? | Two-finger twist found without help? Used 🎯 when a threat was off screen? (`used_focus`, `used_coverage` in the export) |
+| Did they **place launchers in "My city"**? | Tapped a launch pad? Kept a layout? (`defense_placed` in the export) |
 | Did they use **Slow** and **Shield** on purpose? | When, and was it at a useful moment? |
 | Was there any time they were **just watching**? | Stage and moment. The design goal is that this never happens. |
 | Moments of fun / frustration | Smiles, "again!", sighs, giving up, rage-taps |
