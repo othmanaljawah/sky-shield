@@ -201,6 +201,8 @@ export interface PlotDef {
   plotId: string;
   x: number;
   z: number;
+  /** The plot stays locked until this stage has been won (omit for a plot open from the start). */
+  unlockAfter?: string;
 }
 
 /** Build mode content: plots, building types and the caps that keep their effects light. */

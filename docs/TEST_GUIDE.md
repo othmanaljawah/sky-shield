@@ -46,7 +46,7 @@ For each player, record player number, age group, language, device and the follo
 | Moments of fun / frustration | Smiles, "again!", sighs, giving up, rage-taps |
 | Did they read the hint panels? | Read / skipped / asked what it says |
 | Did they find and use the **Workshop**? | Bought or upgraded what? |
-| Did they open **My city** and build? | Which building first, and why? Did they understand what it does (ask them)? Did panning, pinch zoom and tapping a plot work for them? |
+| Did they open **My city** and build? | Which building first, and why? Did they understand what it does (ask them)? Did panning, pinch zoom and tapping a plot work for them? Did they notice the see-through preview, and try another card to compare? Did they understand the padlock on a locked plot? |
 | Workshop or city? | When they had coins, did they choose defences or buildings? |
 | **Portrait or landscape?** | Which way did they hold the phone without being told? Did they turn it during a stage (the game pauses and asks them to turn back)? Was aiming easier one way? Note the device's screen size. |
 | Did adaptive help appear ("Need a hand?") and did it help? | Stage, outcome |

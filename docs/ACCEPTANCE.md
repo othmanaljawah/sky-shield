@@ -1,4 +1,4 @@
-# Acceptance Status (0.18.0)
+# Acceptance Status (0.19.0)
 
 This checks the prototype against `build-prompt.md`, section 11 (acceptance criteria) and the updated section 3 (scope), on 2026-11-08.
 
@@ -42,7 +42,7 @@ This checks the prototype against `build-prompt.md`, section 11 (acceptance crit
 | # | Target | Status |
 | --- | --- | --- |
 | 1 | Varied terrain, diorama island edge | **Met** (0.17.0): grass tones, farmland rows, lake, river, paths, hills, beach, cliff and sea |
-| 2 | Plots: build marker and preview; locked plots look different | **Partly**: "+" markers and a selection ring; no locked plots exist yet, no 3D preview (#31) |
+| 2 | Plots: build marker and preview; locked plots look different | **Met** (0.19.0): "+" markers, a selection ring, a see-through 3D preview before buying or upgrading, and locked plots with a striped cover and padlock that open with stage wins |
 | 3 | Distinct buildings, streets and sidewalks, central landmark, 5+ variants | **Met** (0.16.0) |
 | 4 | Warm sun, soft shadows, AO, grading, tilt-shift feel | **Met** with cheap stand-ins: warm light, soft shadows on High, baked AO patches, vignette, edge blur on High (#31) |
 | 5 | Shield as a thin edge, no dome hiding the city | **Met** (0.14.0) |
@@ -57,7 +57,7 @@ This checks the prototype against `build-prompt.md`, section 11 (acceptance crit
 | Deliverable | Status |
 | --- | --- |
 | Source code and project files | This repository (git, branch `feature/3d-view`). |
-| Playable builds | Android APK: `builds/sky-shield-0.18.0-debug.apk`. iOS: TestFlight via Codemagic, instructions in README (not run yet). |
+| Playable builds | Android APK: `builds/sky-shield-0.19.0-debug.apk`. iOS: TestFlight via Codemagic, instructions in README (not run yet). |
 | Data files for 5 stages, 3 threats, 3 defences | `public/data/` (plus buildings and the boss). |
 | README, CHANGELOG, KNOWN_ISSUES | Yes. |
 | Test guide for the 30-player test | `docs/TEST_GUIDE.md`. |

@@ -355,7 +355,16 @@ export function showCity(
     intro: boolean;
     onIntroDone: () => void;
     /** The selected plot's panel, or null when nothing is selected. */
-    panel: { empty: boolean; cards: CityCard[] } | null;
+    panel: {
+      empty: boolean;
+      cards: CityCard[];
+      /** Locked plot: the stage number the player must win first. */
+      lockedStage?: number;
+      /** The card shown as a see-through building on the plot. */
+      previewId?: string | null;
+    } | null;
+    /** Tapping a card (not its button) shows that building on the plot. */
+    onPreview?: (buildingId: string) => void;
     /** The selected launch pad's panel: which defence starts there. */
     padPanel?: { padId: string; cards: PadCard[] } | null;
     onBuy: (buildingId: string) => void;
@@ -374,10 +383,15 @@ export function showCity(
         c.kind === 'max' ? t('workshop.max')
         : c.kind === 'build' ? t('city.build', { price: c.price ?? 0 })
         : t('workshop.upgrade', { price: c.price ?? 0 });
-      return h('div', { class: 'workshop-card city-card' },
+      const previewing = p?.previewId === c.buildingId;
+      return h('div', {
+        class: `workshop-card city-card${previewing ? ' previewing' : ''}`,
+        onclick: (e: Event) => { if (!(e.target as HTMLElement).closest('button')) opts.onPreview?.(c.buildingId); },
+      },
         h('div', { class: 'card-top' },
           h('span', { class: 'swatch big', style: { background: c.color } }),
           h('span', { class: 'card-name' }, t(c.nameKey)),
+          previewing && h('span', { class: 'preview-tag', 'aria-label': t('city.previewing') }, '👁'),
         ),
         h('div', { class: 'pips', 'aria-label': t('workshop.level', { level: c.level }) },
           ...Array.from({ length: c.maxLevel }, (_, i) => h('span', { class: i < c.level ? 'pip on' : 'pip' })),
@@ -432,12 +446,15 @@ export function showCity(
         : p
           ? h('div', { class: 'panel city-panel' },
               h('div', { class: 'city-panel-head' },
-                h('h3', {}, t(p.empty ? 'city.empty_plot' : 'city.building')),
+                h('h3', {}, p.lockedStage ? `🔒 ${t('city.locked_plot')}` : t(p.empty ? 'city.empty_plot' : 'city.building')),
                 h('button', { class: 'btn small', 'aria-label': t('city.close'), onclick: opts.onClosePanel }, '✕'),
               ),
-              p.cards.length
-                ? h('div', { class: 'city-cards' }, ...p.cards.map(card))
-                : h('p', { class: 'note' }, t('city.all_built')),
+              p.lockedStage
+                ? h('p', { class: 'note' }, t('city.locked_help', { stage: p.lockedStage }))
+                : p.cards.length
+                  ? h('div', { class: 'city-cards' }, ...p.cards.map(card))
+                  : h('p', { class: 'note' }, t('city.all_built')),
+              !p.lockedStage && p.cards.length > 1 && h('p', { class: 'note' }, t('city.preview_help')),
             )
           : h('p', { class: 'city-help' }, t('city.help')),
     );

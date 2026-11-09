@@ -3,11 +3,11 @@
     { "plotId": "w1", "x": -360, "z": -170 },
     { "plotId": "w2", "x": -520, "z": -170 },
     { "plotId": "w3", "x": -360, "z": -390 },
-    { "plotId": "w4", "x": -520, "z": -390 },
+    { "plotId": "w4", "x": -520, "z": -390, "unlockAfter": "w1_s2" },
     { "plotId": "e1", "x": 360, "z": -170 },
     { "plotId": "e2", "x": 520, "z": -170 },
     { "plotId": "e3", "x": 360, "z": -390 },
-    { "plotId": "e4", "x": 520, "z": -390 }
+    { "plotId": "e4", "x": 520, "z": -390, "unlockAfter": "w1_s4" }
   ],
   "caps": { "bonusShield": 15, "shieldRechargePercent": 25, "coinBonusPercent": 15 },
   "buildings": [

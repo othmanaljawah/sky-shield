@@ -70,7 +70,11 @@ export function validateContent(c: GameContent): string[] {
   const city = c.city;
   const plotIds = city.plots.map((p) => p.plotId);
   if (new Set(plotIds).size !== plotIds.length) errors.push('City plot ids must be unique');
-  if (city.plots.length < Object.keys(city.buildings).length) errors.push('City needs at least one plot per building type');
+  // Every building type must fit on the plots open from the start; locked plots open with stage wins.
+  if (city.plots.filter((p) => !p.unlockAfter).length < Object.keys(city.buildings).length) errors.push('City needs at least one open plot per building type');
+  for (const p of city.plots) {
+    if (p.unlockAfter && !c.stages[p.unlockAfter]) errors.push(`Plot "${p.plotId}" unlocks after unknown stage "${p.unlockAfter}"`);
+  }
   for (const e of BUILDING_EFFECTS) if (!(city.caps[e] >= 0)) errors.push(`City cap for "${e}" is missing`);
   if (city.caps.shieldRechargePercent >= 100) errors.push('City cap shieldRechargePercent must be below 100');
   for (const b of Object.values(city.buildings)) {

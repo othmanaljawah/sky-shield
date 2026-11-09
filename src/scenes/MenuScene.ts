@@ -19,6 +19,8 @@ export class MenuScene extends Phaser.Scene {
   private startOn: MenuScreen = 'menu';
   /** Sparkles when something is built, upgraded or placed in the city. */
   private sparks!: Phaser.GameObjects.Particles.ParticleEmitter;
+  /** Bumped to cancel a running camera glide (frameAbovePanel). */
+  private frameToken = 0;
 
   constructor(private readonly ctx: AppContext) {
     super('Menu');
@@ -78,18 +80,26 @@ export class MenuScene extends Phaser.Scene {
     const { ui, world3d, city, profile, services, content } = this.ctx;
     let selected: string | null = null;
     let selectedPad: string | null = null;
+    /** The building shown see-through on the selected plot (first offer unless the player picks another). */
+    let previewId: string | null = null;
     let intro = !profile.hasSeenHint(CITY_INTRO);
     world3d.setMode('city');
     syncCityDefenses(this.ctx);
+    world3d.cityView?.setLocked(city.lockedPlots());
     const select = (plotId: string | null) => {
       selected = plotId;
       selectedPad = null;
+      previewId = null;
       world3d.cityView?.select(plotId);
       render();
+      const plot = content.city.plots.find((q) => q.plotId === plotId);
+      if (plot) this.frameAbovePanel(plot.x, plot.z);
     };
     const selectPad = (padId: string | null) => {
       selectedPad = padId;
       selected = null;
+      previewId = null;
+      this.frameToken++;
       world3d.cityView?.select(null);
       world3d.cityView?.selectPad(padId);
       render();
@@ -131,10 +141,35 @@ export class MenuScene extends Phaser.Scene {
         buildingId, plotId: selected, level: offer.nextLevel ?? 0, price: offer.price ?? 0, balanceAfter: profile.wallet.balance,
       });
       void profile.persist();
+      previewId = null;
+      world3d.cityView?.preview(null);
       world3d.cityView?.sync(profile.buildings);
       const plot = content.city.plots.find((q) => q.plotId === selected);
       if (plot) this.sparkle(plot.x, 50, plot.z);
       render();
+    };
+    /** Shows the previewed building as a ghost on the selected plot: the next level it would get. */
+    const syncPreview = (list: CityCard[]) => {
+      // An empty plot previews the first offer at once; a built plot (an upgrade) only when its card
+      // is tapped, so a fresh purchase is seen popping up rather than hidden behind the next ghost.
+      const built = !!(selected && city.buildingOn(selected));
+      const pick = list.find((c) => c.buildingId === previewId) ?? (built ? undefined : list.find((c) => c.kind !== 'max'));
+      previewId = pick && pick.kind !== 'max' ? pick.buildingId : null;
+      world3d.cityView?.preview(selected && pick && pick.kind !== 'max' ? selected : null, pick?.buildingId, (pick?.level ?? 0) + 1);
+    };
+    const panel = () => {
+      if (!selected) {
+        world3d.cityView?.preview(null);
+        return null;
+      }
+      const lock = city.lockOf(selected);
+      if (lock) {
+        world3d.cityView?.preview(null);
+        return { empty: true, cards: [], lockedStage: content.world.stages.indexOf(lock) + 1 };
+      }
+      const list = cards(selected);
+      syncPreview(list);
+      return { empty: !city.buildingOn(selected), cards: list, previewId };
     };
     const render = () =>
       showCity(ui, {
@@ -147,7 +182,11 @@ export class MenuScene extends Phaser.Scene {
           void profile.persist();
           render();
         },
-        panel: selected ? { empty: !city.buildingOn(selected), cards: cards(selected) } : null,
+        panel: panel(),
+        onPreview: (buildingId) => {
+          previewId = buildingId;
+          render();
+        },
         padPanel: selectedPad ? { padId: selectedPad, cards: padCards(selectedPad) } : null,
         onBuy: buy,
         onPlace: (defenseId) => place(defenseId, selectedPad),
@@ -155,6 +194,7 @@ export class MenuScene extends Phaser.Scene {
         onClosePanel: () => (selectedPad ? selectPad(null) : select(null)),
         onBack: () => {
           world3d.onCityTap = null;
+          world3d.cityView?.preview(null);
           world3d.setMode('menu');
           onBack();
         },
@@ -166,6 +206,41 @@ export class MenuScene extends Phaser.Scene {
       else select(hit?.id ?? null);
     };
     render();
+  }
+
+  /**
+   * Glides the city camera until a ground point sits in the middle of the free screen above the
+   * Build panel, so the preview on a selected plot is never hidden behind the panel. Stops early
+   * when the player touches the screen or selects something else.
+   */
+  private frameAbovePanel(x: number, z: number): void {
+    const { world3d } = this.ctx;
+    const token = ++this.frameToken;
+    const canvas = document.querySelector('#game canvas');
+    let frames = 0;
+    const stop = () => { this.frameToken++; };
+    canvas?.addEventListener('pointerdown', stop, { once: true });
+    const step = () => {
+      if (token !== this.frameToken || frames++ > 40) { canvas?.removeEventListener('pointerdown', stop); return; }
+      const panel = document.querySelector('.city-panel');
+      const bar = document.querySelector('.city-bar');
+      const rect = canvas?.getBoundingClientRect();
+      const p = world3d.project(new Vector3(x, 30, z));
+      if (!panel || !rect || !p) return;
+      const k = world3d.screen.width / rect.width;
+      const top = ((bar?.getBoundingClientRect().bottom ?? rect.top) - rect.top) * k;
+      const bottom = (panel.getBoundingClientRect().top - rect.top) * k;
+      const errY = p.y - (top + bottom) / 2;
+      const errX = p.x - world3d.screen.width / 2;
+      if (Math.abs(errY) < 6 && Math.abs(errX) < 6) { canvas?.removeEventListener('pointerdown', stop); return; }
+      // Ground units per screen pixel, roughly; ease a quarter of the way each frame.
+      const c = world3d.city;
+      const s = (c.distance / world3d.screen.height) * 0.25;
+      const sin = Math.sin(c.yaw), cos = Math.cos(c.yaw);
+      c.pan(sin * errY * s + cos * errX * s, cos * errY * s - sin * errX * s);
+      requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
   }
 
   /** A burst of sparkles over a point of the city (world coordinates). */

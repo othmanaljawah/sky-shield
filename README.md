@@ -85,7 +85,7 @@ After any change to the game, run `npm run cap:sync` to copy the new web build i
 2. Allow "install unknown apps" when asked.
 3. Or, with USB debugging on, run:
    ```bash
-   adb install -r builds/sky-shield-0.18.0-debug.apk
+   adb install -r builds/sky-shield-0.19.0-debug.apk
    ```
    `adb` is in the SDK's `platform-tools` folder.
 
@@ -217,11 +217,11 @@ Both layouts are playable; the playtest decides which to keep (spec section 3).
 
 ## Build mode (data only)
 
-"My city" on the main menu is the Build mode: tap a plot to build or upgrade. Rules are in `src/core/City.ts`, and content in `public/data/buildings.json`:
+"My city" on the main menu is the Build mode: tap a plot to build or upgrade. A see-through preview shows the building on the plot before you buy it; locked plots show a padlock and the stage that opens them. Rules are in `src/core/City.ts`, and content in `public/data/buildings.json`:
 
 | Field | What it does |
 | --- | --- |
-| `plots` | Plot ids and ground positions (world units; the city centre is at x = 0, z = -300). Keep plots clear of the launch pads (`world1.json`, measured from the city centre). |
+| `plots` | Plot ids and ground positions (world units; the city centre is at x = 0, z = -300). Keep plots clear of the launch pads (`world1.json`, measured from the city centre). Optional `unlockAfter`: a stage id the player must win before the plot opens (keep at least one open plot per building type). |
 | `caps` | Highest total for each effect: `bonusShield` (shield points), `shieldRechargePercent`, `coinBonusPercent`. Validation rejects any level above its cap. |
 | `buildings` | Each type: `effect` (one of the three above), `color`, `name_key`, `effect_key` (text with `{value}`), and `levels` with `price` and `value`. Each type can be built once. |
 

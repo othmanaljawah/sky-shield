@@ -31,7 +31,7 @@ export interface CityOffer {
   nextValue: number | null;
 }
 
-export type CityError = 'unknown_plot' | 'unknown_building' | 'plot_taken' | 'already_built' | 'empty_plot' | 'max_level' | 'not_enough_coins';
+export type CityError = 'unknown_plot' | 'unknown_building' | 'plot_taken' | 'already_built' | 'plot_locked' | 'empty_plot' | 'max_level' | 'not_enough_coins';
 
 /** Adds up the effects of the placed buildings, each total kept within the caps in buildings.json. */
 export function cityEffects(city: CityDef, placed: Record<string, PlacedBuilding>): CityEffects {
@@ -75,10 +75,26 @@ export class City {
     return cityEffects(this.def, this.profile.buildings);
   }
 
-  /** Empty plot: one 'build' offer per building type not yet built. Built plot: its upgrade (or max). */
+  /**
+   * The stage a plot is still waiting for, or null when it is open. A plot with a building on it
+   * always counts as open (a save from before the plot was locked keeps working).
+   */
+  lockOf(plotId: string): string | null {
+    const plot = this.def.plots.find((p) => p.plotId === plotId);
+    if (!plot?.unlockAfter || this.buildingOn(plotId)) return null;
+    return this.profile.stage(plot.unlockAfter).wins > 0 ? null : plot.unlockAfter;
+  }
+
+  /** Plot ids that are locked right now. */
+  lockedPlots(): string[] {
+    return this.def.plots.map((p) => p.plotId).filter((id) => this.lockOf(id) != null);
+  }
+
+  /** Empty plot: one 'build' offer per building type not yet built (none while locked). Built plot: its upgrade (or max). */
   offersForPlot(plotId: string): CityOffer[] {
     const here = this.buildingOn(plotId);
     if (here) return [this.offer(here.buildingId)];
+    if (this.lockOf(plotId)) return [];
     return Object.keys(this.def.buildings).filter((id) => !this.plotOf(id)).map((id) => this.offer(id));
   }
 
@@ -101,6 +117,7 @@ export class City {
     if (!this.def.buildings[buildingId]) return { ok: false, error: 'unknown_building' };
     if (this.buildingOn(plotId)) return { ok: false, error: 'plot_taken' };
     if (this.plotOf(buildingId)) return { ok: false, error: 'already_built' };
+    if (this.lockOf(plotId)) return { ok: false, error: 'plot_locked' };
     return this.buy(plotId, buildingId);
   }
 

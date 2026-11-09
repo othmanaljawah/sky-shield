@@ -35,6 +35,13 @@ const DARK_BLUE = new MeshLambertMaterial({ color: 0x2f4b7c });
 const ROOF = new MeshLambertMaterial({ color: 0xe0645a });
 const STEEL = new MeshLambertMaterial({ color: 0x6f7a90 });
 const FENCE = new MeshLambertMaterial({ color: 0xff922b });
+/** Locked plots: a grey cover with stripes and a turning padlock (Build mode only). */
+const LOCK_COVER = new MeshLambertMaterial({ color: 0x7d8594 });
+const LOCK_STRIPE = new MeshLambertMaterial({ color: 0x5f6675 });
+const LOCK_BODY = new MeshLambertMaterial({ color: 0xc9cfda });
+const LOCK_SHACKLE = new MeshLambertMaterial({ color: 0x9aa3b3 });
+/** Ghost buildings (the preview before buying) are this see-through, pulsing slightly. */
+const GHOST_OPACITY = 0.5;
 /**
  * Construction fence shown round a plot while its building goes up (shared by every plot). Built on
  * first use: the modules that provide ModelBuilder import this one, so it cannot run at load time.
@@ -63,6 +70,11 @@ function fenceGeometry(): BufferGeometry {
 export class CityView3D {
   readonly group = new Group();
   private readonly markers = new Map<string, Group>();
+  /** Lock covers for plots that can be locked (those with unlockAfter), and the ids locked now. */
+  private readonly locks = new Map<string, { root: Group; padlock: Group }>();
+  private locked = new Set<string>();
+  /** The see-through building shown on a plot before it is bought or upgraded. */
+  private ghost: { root: Group; plotId: string; key: string; materials: MeshLambertMaterial[] } | null = null;
   private readonly models = new Map<string, { key: string; root: Group }>();
   private readonly selection: Mesh;
   private readonly pops: { root: Group; t: number; fence?: Mesh }[] = [];
@@ -94,6 +106,7 @@ export class CityView3D {
       m.visible = false;
       this.markers.set(p.plotId, m);
       this.group.add(m);
+      if (p.unlockAfter) this.addLock(p);
     }
     this.selection = new Mesh(new TorusGeometry(PLOT_SIZE * 0.55, 3.5, 6, 40), SELECT);
     this.selection.rotation.x = -Math.PI / 2;
@@ -253,10 +266,101 @@ export class CityView3D {
     }
     if (this.selection.visible) this.selection.scale.setScalar((this.selectedPad ? 0.45 : 1) * (1 + Math.sin(this.time * 5) * 0.04));
     for (const m of this.markers.values()) if (m.visible) m.position.y = 6 + Math.sin(this.time * 3) * 2;
+    for (const l of this.locks.values()) {
+      if (!l.root.visible) continue;
+      l.padlock.rotation.y = this.time * 0.9;
+      l.padlock.position.y = 34 + Math.sin(this.time * 2) * 2.5;
+    }
+    if (this.ghost) {
+      const o = GHOST_OPACITY + Math.sin(this.time * 4) * 0.12;
+      for (const m of this.ghost.materials) m.opacity = o;
+    }
+  }
+
+  /** Which plots are locked now (City.lockedPlots); their cover and padlock show in Build mode. */
+  setLocked(plotIds: string[]): void {
+    this.locked = new Set(plotIds);
+    this.refreshMarkers();
+  }
+
+  /**
+   * Shows a see-through copy of a building on a plot: what a purchase would put there. For an
+   * upgrade the current model hides behind the next level's ghost. Pass null to clear.
+   */
+  preview(plotId: string | null, buildingId?: string, level?: number): void {
+    const key = plotId && buildingId && level ? `${plotId}|${buildingId}|${level}` : '';
+    if (this.ghost?.key === key) return;
+    if (this.ghost) {
+      this.ghost.root.removeFromParent();
+      this.ghost.root.traverse((o) => (o as Mesh).geometry?.dispose());
+      for (const m of this.ghost.materials) m.dispose();
+      const under = this.models.get(this.ghost.plotId);
+      if (under) under.root.visible = true;
+      const marker = this.markers.get(this.ghost.plotId);
+      if (marker) marker.visible = this.buildMode && !under && !this.locked.has(this.ghost.plotId);
+      this.ghost = null;
+    }
+    const p = plotId ? this.plot(plotId) : undefined;
+    if (!p || !buildingId || !level || !this.buildMode) return;
+    const root = buildingModel(buildingId, level, this.city.buildings[buildingId]?.color ?? '#ffffff');
+    const materials: MeshLambertMaterial[] = [];
+    root.traverse((o) => {
+      const mesh = o as Mesh;
+      if (!mesh.isMesh) return;
+      const m = (mesh.material as MeshLambertMaterial).clone();
+      m.transparent = true;
+      m.opacity = GHOST_OPACITY;
+      m.depthWrite = false;
+      m.emissive.set(0x3a5f8f);
+      mesh.material = m;
+      mesh.castShadow = false;
+      materials.push(m);
+    });
+    root.position.set(p.x, 3, p.z);
+    root.renderOrder = 2;
+    this.group.add(root);
+    const under = this.models.get(p.plotId);
+    if (under) under.root.visible = false;
+    const marker = this.markers.get(p.plotId);
+    if (marker) marker.visible = false;
+    this.ghost = { root, plotId: p.plotId, key, materials };
+  }
+
+  private addLock(p: PlotDef): void {
+    const root = new Group();
+    const cover = new ModelBuilder();
+    const inner = PLOT_SIZE - 12;
+    cover.add(GEO.box, LOCK_COVER, 0, 3.4, 0, inner, 1.2, inner);
+    // Diagonal stripes, clipped to the cover by keeping them short near the corners.
+    for (let k = -2; k <= 2; k++) {
+      const len = inner * Math.SQRT2 * (1 - Math.abs(k) * 0.33) - 10;
+      const off = k * 26;
+      cover.add(GEO.box, LOCK_STRIPE, off / Math.SQRT2, 4.1, -off / Math.SQRT2, 8, 0.4, len, 0, Math.PI / 4);
+    }
+    cover.build(root);
+    const padlock = new Group();
+    const lock = new ModelBuilder();
+    lock.add(GEO.box, LOCK_BODY, 0, 0, 0, 30, 24, 10);
+    lock.add(GEO.cyl, LOCK_SHACKLE, 0, 1, 5.4, 4, 1, 4, Math.PI / 2); // keyhole
+    const shackle = new TorusGeometry(9, 2.6, 6, 14, Math.PI);
+    lock.add(shackle, LOCK_SHACKLE, 0, 12, 0, 1, 1, 1);
+    shackle.dispose();
+    lock.add(GEO.box, LOCK_SHACKLE, -9, 13, 0, 5.2, 4, 5.2);
+    lock.add(GEO.box, LOCK_SHACKLE, 9, 13, 0, 5.2, 4, 5.2);
+    lock.build(padlock);
+    padlock.position.y = 34;
+    root.add(padlock);
+    root.traverse((o) => { if ((o as Mesh).isMesh) o.castShadow = false; });
+    root.position.set(p.x, 0, p.z);
+    root.visible = false;
+    this.group.add(root);
+    this.locks.set(p.plotId, { root, padlock });
   }
 
   private refreshMarkers(): void {
-    for (const [id, m] of this.markers) m.visible = this.buildMode && !this.models.has(id);
+    for (const [id, m] of this.markers) m.visible = this.buildMode && !this.models.has(id) && !this.locked.has(id) && this.ghost?.plotId !== id;
+    for (const [id, l] of this.locks) l.root.visible = this.buildMode && this.locked.has(id);
+    if (!this.buildMode) this.preview(null);
     this.selection.visible = this.buildMode && (this.selected != null || this.selectedPad != null);
     if (!this.buildMode) this.reach.visible = false;
   }

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.19.0 (locked plots and the build preview) — 2026-11-09
+- **Locked plots:** a plot can wait for a stage win (`unlockAfter` in `buildings.json`). Plot w4 opens after stage 2 and e4 after stage 4; six plots stay open from the start.
+  - In Build mode a locked plot has a grey striped cover and a turning padlock instead of the "+" marker.
+  - Tapping it says which stage to win. Building there is refused (`plot_locked`).
+  - A building already standing on such a plot (older saves) keeps working.
+- **Build preview:** selecting an empty plot shows the first offer as a see-through, gently pulsing building. Tapping another card shows that one instead (the card gets a blue frame and 👁).
+  - On a built plot, tapping the card shows the next level, with the current model hidden behind it. Right after a purchase the new building pops up without a ghost over it.
+- **The camera glides** so the selected plot sits in the free screen above the Build panel (both layouts, any camera angle). Touching the screen stops the glide.
+- Visual quality target 2 is now met. New tests: `tests/milestone19.test.ts`.
+
 ## 0.18.0 (milestone 18: device pass for the 360° city) — 2026-11-09
 - **Device pass on the emulated budget phone** (Android 15, 2 cores, 2 GB, 720×1600, host GPU), after a fresh emulator start:
   - Boss stage: **landscape 59 / 59 / 54 fps** (Low / Medium / High); **portrait 48 / 50 / 40 fps**. The game's own work is 2.1–3.7 ms a frame.
