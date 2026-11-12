@@ -25,7 +25,7 @@
 - **Settings → Sound:** music, effects, voice callouts and city sounds volumes; Sound intensity Soft (default) / Normal / Full; radar callouts, subtitles, Clear mix (hearing-friendly) and vibration toggles. Older saves get the defaults.
 - `src/core/audioMix.ts` (pure rules), `src/services/AudioService.ts` (rewritten), `src/services/HapticsService.ts`, `src/scenes/StageAudio.ts`.
 - **License register:** `docs/AUDIO_LICENSES.md` (every sound is original synthesis; no third-party audio).
-- **Analytics:** `stage_start` adds `audioIntensity` and `callouts`; `stage_win` / `stage_fail` add `callouts` (how many were said).
+- **Analytics:** `stage_start` adds `audioIntensity` and `callouts`; `stage_win` / `stage_fail` add `calloutsSaid` (how many were said).
 - Tests: 181 (17 new in `tests/milestone23.test.ts`).
 
 ## 0.22.0 (milestone 22: failure reasons and the loss replay) — 2026-11-12

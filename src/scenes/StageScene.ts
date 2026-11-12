@@ -417,7 +417,7 @@ export class StageScene extends Phaser.Scene {
       const best = this.sim.bestSolution(t);
       if (best && best.ready && (!sol || sol.blocked || !sol.ready)) this.sim.select(best.defenseUid);
     }
-    if (this.sim.fireAtThreat(t.id, { shots }) && shots > 1) this.countUse('salvo');
+    if (this.sim.fireAtThreat(t.id, { shots }) && shots > 1 && this.sim.salvoAllowed) this.countUse('salvo');
   }
 
   private onHudButton(key: string): void {
@@ -745,7 +745,7 @@ export class StageScene extends Phaser.Scene {
       shotsTooLate: this.sim.shots.filter((s) => s.outcome === 'too_late').length,
       costSpent: this.sim.costSpent,
       reachedCity: report.reached,
-      callouts: this.stageAudio.said,
+      calloutsSaid: this.stageAudio.said,
       ...failures,
       ...usage,
     });

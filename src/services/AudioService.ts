@@ -32,6 +32,8 @@ const HUM_VOICES = 4;
 const HUM_LEVEL: Record<MovingSound['kind'], number> = { rocket: 0.05, drone: 0.03, heavy: 0.06, boss: 0.08 };
 /** After the last threat (or the shield) goes quiet, its sound sources are stopped after the fade. */
 const HUM_RELEASE_MS = 900;
+/** How often the wind and crowd levels wobble (seconds). */
+const WOBBLE_SECONDS = 0.5;
 /** Smoothing (s) of hum position and pitch between the ~10 updates a second. */
 const HUM_SMOOTH = 0.12;
 const SHIELD_RELEASE_MS = 1500;
@@ -83,6 +85,11 @@ export class WebAudioService implements IAudioService {
   private shieldWanted = false;
   private shieldOff: ReturnType<typeof setTimeout> | null = null;
   private humRelease: ReturnType<typeof setTimeout> | null = null;
+  /** Last value scheduled on each mix param, so the scheduler only writes changes. */
+  private targets = new WeakMap<AudioParam, number>();
+  private wobbleAt = 0;
+  private windWobble = 1;
+  private crowdWobble = 1;
   /** The device's speech voices (filled asynchronously; see build). */
   private voices: SpeechSynthesisVoice[] = [];
   private voiceUntil = 0;
@@ -391,15 +398,18 @@ export class WebAudioService implements IAudioService {
 
   setThreats(list: MovingSound[]): void {
     const ctx = this.ctx;
-    if (!ctx || ctx.state !== 'running') return;
+    if (!ctx) return;
     if (!list.length) {
       // Fade out, then stop the voices entirely so nothing runs in menus or on the result screen.
+      // Done even while the context is suspended (back from the background): the fade is applied
+      // when it resumes, and this silence is never sent again.
       if (this.hums.length && !this.humRelease) {
         for (const h of this.hums) { h.id = null; h.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.15); }
         this.humRelease = setTimeout(() => this.releaseHums(), HUM_RELEASE_MS);
       }
       return;
     }
+    if (ctx.state !== 'running') return;
     if (this.humRelease) { clearTimeout(this.humRelease); this.humRelease = null; }
     if (!this.hums.length) this.buildHums();
     const t = ctx.currentTime;
@@ -527,13 +537,18 @@ export class WebAudioService implements IAudioService {
     // Ducking: voice and warnings cut through; the city goes quiet under the siren.
     const siren = now < this.sirenUntil;
     const duck = duckLevels({ voice: now < this.voiceUntil, alert: now < this.alertUntil, siren }, this.mix.clearMix);
-    for (const c of AUDIO_CHANNELS) this.buses[c].duck.gain.setTargetAtTime(duck[c], now, 0.08);
+    for (const c of AUDIO_CHANNELS) this.target(this.buses[c].duck.gain, duck[c], now, 0.08);
 
-    // Ambience.
+    // Ambience: levels follow the layers; wind and crowd wobble a little a few times a second.
     this.layers = ambienceLayers(this.ambience, this.night, siren);
-    this.ambienceNodes.wind?.gain.setTargetAtTime(this.layers.wind * 0.5 * (0.8 + Math.random() * 0.4), now, 0.6);
-    this.ambienceNodes.traffic?.gain.setTargetAtTime(this.layers.traffic * 0.35, now, 0.8);
-    this.ambienceNodes.crowd?.gain.setTargetAtTime(this.layers.crowd * 0.06 * (0.7 + Math.random() * 0.6), now, 0.25);
+    if (now >= this.wobbleAt) {
+      this.wobbleAt = now + WOBBLE_SECONDS;
+      this.windWobble = 0.8 + Math.random() * 0.4;
+      this.crowdWobble = 0.7 + Math.random() * 0.6;
+    }
+    if (this.ambienceNodes.wind) this.target(this.ambienceNodes.wind.gain, this.layers.wind * 0.5 * this.windWobble, now, 0.6);
+    if (this.ambienceNodes.traffic) this.target(this.ambienceNodes.traffic.gain, this.layers.traffic * 0.35, now, 0.8);
+    if (this.ambienceNodes.crowd) this.target(this.ambienceNodes.crowd.gain, this.layers.crowd * 0.06 * this.crowdWobble, now, 0.25);
     const dt = 0.05;
     if (Math.random() < this.layers.birds * 0.9 * dt) this.bird();
     if (Math.random() < this.layers.crickets * 2.5 * dt) this.cricket();
@@ -542,7 +557,7 @@ export class WebAudioService implements IAudioService {
 
     // Music: stems follow the mode and intensity; notes are scheduled 200 ms ahead.
     const layers = musicLayers(this.mode, this.intensity);
-    for (const s of STEM_NAMES) this.stems[s].gain.setTargetAtTime(layers[s], now, 1.2);
+    for (const s of STEM_NAMES) this.target(this.stems[s].gain, layers[s], now, 1.2);
     const playing = STEM_NAMES.some((s) => layers[s] > 0) && this.mix.music > 0;
     if (!playing) { this.nextStepTime = now + 0.1; return; }
     if (this.nextStepTime < now) this.nextStepTime = now + 0.05;
@@ -551,6 +566,13 @@ export class WebAudioService implements IAudioService {
       this.nextStepTime += 60 / musicTempo(this.mode, this.intensity) / 2; // eighth notes
       this.step = (this.step + 1) % 32;
     }
+  }
+
+  /** Moves a param toward a value, scheduling only when the value changes (tick runs 20 times a second). */
+  private target(param: AudioParam, value: number, now: number, timeConstant: number): void {
+    if (this.targets.get(param) === value) return;
+    this.targets.set(param, value);
+    param.setTargetAtTime(value, now, timeConstant);
   }
 
   private buildAmbience(): void {
