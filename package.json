@@ -11,6 +11,7 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "summarize": "node tools/summarize.ts",
+    "set-version": "node tools/set-version.mjs",
     "cap:sync": "npm run build && npx cap sync",
     "android:open": "npm run cap:sync && npx cap open android",
     "android:apk": "npm run cap:sync && node tools/gradle.mjs assembleDebug",

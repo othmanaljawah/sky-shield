@@ -113,6 +113,8 @@ One-time setup (your accounts):
 3. In Codemagic, add an App Store Connect API key under Team settings → Integrations → Developer Portal, and name it `skyshield_asc`.
 4. Run **iOS → TestFlight**. Testers install the app through Apple's TestFlight app.
 
+The full checklist, with what is already prepared and what to do if the first build fails: [docs/CLOUD_BUILD_SETUP.md](docs/CLOUD_BUILD_SETUP.md). Use a **private** repository (commits carry the author's e-mail). To change the version everywhere (package, Android, iOS): `npm run set-version -- 0.25.0`.
+
 ### App icon and splash screen
 - The placeholder art (a shield dome over a cartoon city) is drawn in code by `tools/make-icons.mjs` into `assets/`.
 - All Android and iOS sizes are generated from it with:

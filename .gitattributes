@@ -1,0 +1,9 @@
+# Keep line endings right for the cloud builds (Codemagic runs Linux and macOS):
+# shell scripts must have LF or they fail with "bad interpreter"; Windows scripts keep CRLF.
+* text=auto
+gradlew text eol=lf
+*.sh text eol=lf
+*.bat text eol=crlf
+*.png binary
+*.jpg binary
+*.jar binary
