@@ -4,6 +4,7 @@
 import type { FireControlView } from '../core/fireControl';
 import type { ThreatBehavior } from '../core/types';
 import { h, type UiRoot } from './UiRoot';
+import { seconds } from './format';
 import { COVERAGE_COLORS, MARGIN_COLORS } from '../scenes/art';
 
 export interface HudButton {
@@ -59,8 +60,6 @@ export interface HudState {
   fire: FireControlView | null;
 }
 
-/** Seconds with one decimal, signed for the margin. */
-const secs = (s: number, signed = false) => `${signed && s > 0 ? '+' : ''}${(Math.round(s * 10) / 10).toFixed(1)}`;
 
 export class Hud {
   private readonly shieldFill: HTMLElement;
@@ -131,7 +130,7 @@ export class Hud {
   private drawFireControl(v: FireControlView | null): void {
     const t = this.ui.loc.t.bind(this.ui.loc);
     const key = v
-      ? [v.threatUid, v.defenseUid, secs(v.timeToImpact), secs(v.flightTime), v.margin == null ? '' : secs(v.margin), v.color, v.hitChance == null ? '' : Math.round(v.hitChance * 100),
+      ? [v.threatUid, v.defenseUid, seconds(v.timeToImpact), seconds(v.flightTime), v.margin == null ? '' : seconds(v.margin), v.color, v.hitChance == null ? '' : Math.round(v.hitChance * 100),
         v.salvoChance == null ? '' : Math.round(v.salvoChance * 100), v.ammoLeft, v.blocked, v.canFire, v.canSalvo, v.advice, this.ui.loc.language].join('|')
       : `none|${this.ui.loc.language}`;
     if (key === this.fcKey) return;
@@ -146,11 +145,11 @@ export class Hud {
     const chip = (text: string, cls = '', style?: Record<string, string>) => h('span', { class: `fc-chip ${cls}`, style }, text);
     const finite = (s: number) => Number.isFinite(s);
     const numbers = [
-      finite(v.timeToImpact) ? chip(t('fc.impact', { s: secs(v.timeToImpact) })) : null,
-      finite(v.flightTime) ? chip(t('fc.flight', { s: secs(v.flightTime) })) : null,
+      finite(v.timeToImpact) ? chip(t('fc.impact', { s: seconds(v.timeToImpact) })) : null,
+      finite(v.flightTime) ? chip(t('fc.flight', { s: seconds(v.flightTime) })) : null,
       v.margin != null && v.color
         // Colour plus a word, so colour is never the only cue.
-        ? chip(`${t('fc.margin', { s: secs(v.margin, true) })} · ${t(`fc.margin_${v.color}`)}`, `margin ${v.color}`, { borderColor: MARGIN_COLORS[v.color] })
+        ? chip(`${t('fc.margin', { s: seconds(v.margin, true) })} · ${t(`fc.margin_${v.color}`)}`, `margin ${v.color}`, { borderColor: MARGIN_COLORS[v.color] })
         : null,
       v.hitChance != null ? chip(t('fc.chance', { p: Math.round(v.hitChance * 100) }), 'chance') : null,
       v.salvoChance != null ? chip(t('fc.salvo_chance', { p: Math.round(v.salvoChance * 100) }), 'chance') : null,

@@ -320,7 +320,7 @@ Whether each interceptor hits is decided at launch from the chance shown, so the
 | Too late | The margin was red, or the interceptor was still flying when the threat arrived |
 | Low hit chance | Missed with a chance below 60 % (for ×2, the chance of the pair) |
 | Missed at good odds | Missed with a chance of 60 % or more |
-| Jammed | Missed while `jammingFactor` is below 1 (not used in World 1) |
+| Jammed | Missed at a low chance that jamming caused: without `jammingFactor` the chance would have been 60 % or more (not used in World 1) |
 | Hit but not stopped | Hit, but a tough threat kept going |
 | Out of range / blind spot / out of interceptors / reloading | The last order to fire at it was refused for that reason |
 | Nothing fired at it | No order was given |

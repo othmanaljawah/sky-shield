@@ -4,6 +4,7 @@
 
 import { interceptorAt, timelineOf, trackAt, type Incident } from '../core/debrief';
 import type { MarginColor } from '../core/intercept';
+import { seconds } from './format';
 import { h, type UiRoot } from './UiRoot';
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -116,7 +117,7 @@ export function showReplay(ui: UiRoot, opts: ReplayOptions): void {
       h('span', { class: 'rp-name', style: { color } }, opts.threatName(inc.track.threatId)),
       shot
         ? h('span', { class: `fc-chip margin ${shot.color}`, style: { borderColor: opts.marginColors[shot.color] } },
-          t('fc.margin', { s: fmt(shot.margin) }), ' · ', t(`fc.margin_${shot.color}`))
+          t('fc.margin', { s: seconds(shot.margin, true) }), ' · ', t(`fc.margin_${shot.color}`))
         : h('span', { class: 'fc-chip low' }, t('replay.no_shot')),
       shot && h('span', { class: 'fc-chip chance' },
         t(shot.shots > 1 ? 'fc.salvo_chance' : 'fc.chance', { p: Math.round(shot.successChance * 100) })),
@@ -182,7 +183,3 @@ export function showReplay(ui: UiRoot, opts: ReplayOptions): void {
   ui.show(build);
 }
 
-function fmt(s: number): string {
-  if (!Number.isFinite(s)) return '–';
-  return `${s > 0 ? '+' : ''}${(Math.round(s * 10) / 10).toFixed(1)}`;
-}

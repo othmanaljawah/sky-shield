@@ -31,7 +31,12 @@ describe('why a shot failed', () => {
     expect(shotFailReason(shot({ outcome: 'too_late', color: 'red' }), fc)).toBe('too_late');
     expect(shotFailReason(shot({ outcome: 'missed', successChance: LOW_CHANCE_BELOW - 0.01 }), fc)).toBe('low_chance');
     expect(shotFailReason(shot({ outcome: 'missed', successChance: 0.85 }), fc)).toBe('unlucky');
-    expect(shotFailReason(shot({ outcome: 'missed' }), { ...fc, jammingFactor: 0.7 })).toBe('jammed');
+    // Jamming is blamed only when it pushed a good chance below the line.
+    const jam = { ...fc, jammingFactor: 0.7 };
+    expect(shotFailReason(shot({ outcome: 'missed', hitChance: 0.5, successChance: 0.5 }), jam)).toBe('jammed'); // 71 % without jamming
+    expect(shotFailReason(shot({ outcome: 'missed', hitChance: 0.2, successChance: 0.2 }), jam)).toBe('low_chance'); // 29 % without
+    expect(shotFailReason(shot({ outcome: 'missed', hitChance: 0.8, successChance: 0.8 }), jam)).toBe('unlucky');
+    expect(shotFailReason(shot({ outcome: 'missed', shots: 2, hitChance: 0.3, successChance: 0.51 }), jam)).toBe('jammed'); // pair: 67 % without
     expect(shotFailReason(shot({ outcome: 'hit', hits: 1 }), fc)).toBeNull();
     expect(shotFailReason(shot({ outcome: 'pending' }), fc)).toBeNull();
   });

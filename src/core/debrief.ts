@@ -5,14 +5,14 @@
 
 import type { FireControlDef } from './types';
 import type { ShotRecord, StageSim, ThreatTrack } from './StageSim';
-import type { MarginColor } from './intercept';
+import { salvoChance, type MarginColor } from './intercept';
 
 /**
  * Why a shot failed or a threat got through:
  * - too_late:     the interceptor could not reach the meeting point before the threat reached the city
  * - low_chance:   fired at a low hit chance and missed
  * - unlucky:      fired at a good chance and missed (it happens; ×2 helps for important targets)
- * - jammed:       missed while jamming lowered the chance (not used in World 1)
+ * - jammed:       missed because jamming pushed a good chance below the line (not used in World 1)
  * - too_tough:    hit, but the threat was tough enough to keep going
  * - out_of_range / blind_spot / out_of_ammo / reloading: an order to fire at it was refused
  * - not_fired:    nothing was fired at it
@@ -55,8 +55,14 @@ export interface Debrief {
 export function shotFailReason(s: ShotRecord, fc: FireControlDef): FailReason | null {
   if (s.outcome === 'too_late') return 'too_late';
   if (s.outcome !== 'missed') return null;
-  if (fc.jammingFactor < 1) return 'jammed';
-  return s.successChance < LOW_CHANCE_BELOW ? 'low_chance' : 'unlucky';
+  if (s.successChance >= LOW_CHANCE_BELOW) return 'unlucky';
+  // A low chance is blamed on jamming only when jamming is what made it low: without it, the
+  // order would have had a good chance. Otherwise the shot itself was a long shot.
+  if (fc.jammingFactor < 1) {
+    const unjammed = Math.min(fc.hitChanceMax, s.hitChance / fc.jammingFactor);
+    if (salvoChance(unjammed, s.shots) >= LOW_CHANCE_BELOW) return 'jammed';
+  }
+  return 'low_chance';
 }
 
 /** Why a threat that reached the city got through. */

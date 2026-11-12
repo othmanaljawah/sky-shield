@@ -245,8 +245,6 @@ export class StageSim {
   /** Total cost of the interceptors fired. */
   costSpent = 0;
   events: SimEvent[] = [];
-  /** Threats that reached the base (so a shot at them can be explained as "too late"). */
-  private readonly reachedBase = new Set<number>();
 
   status: StageStatus = 'running';
   /** Real stage time (used for results and analytics). */
@@ -727,7 +725,7 @@ export class StageSim {
     if (t && p.willHit) shot.hits++;
     if (shot.pending > 0) return;
     if (shot.hits > 0) shot.outcome = 'hit';
-    else if (this.reachedBase.has(shot.threatUid) || shot.color === 'red') shot.outcome = 'too_late';
+    else if (this.tracks.get(shot.threatUid)?.end === 'base' || shot.color === 'red') shot.outcome = 'too_late';
     else if (!t) shot.outcome = 'target_gone';
     else shot.outcome = 'missed';
     shot.resolvedAt = this.time;
@@ -790,7 +788,6 @@ export class StageSim {
   }
 
   private hitBase(t: ThreatState): void {
-    this.reachedBase.add(t.id);
     let damage = t.def.damage;
     let absorbed = 0;
     for (const d of this.defenses) {

@@ -30,6 +30,11 @@ const BLASTS: SfxName[] = ['launch_light', 'launch_heavy', 'pop', 'thud', 'big_s
 /** Threats heard at once (the nearest to the city). */
 const HUM_VOICES = 4;
 const HUM_LEVEL: Record<MovingSound['kind'], number> = { rocket: 0.05, drone: 0.03, heavy: 0.06, boss: 0.08 };
+/** After the last threat (or the shield) goes quiet, its sound sources are stopped after the fade. */
+const HUM_RELEASE_MS = 900;
+/** Smoothing (s) of hum position and pitch between the ~10 updates a second. */
+const HUM_SMOOTH = 0.12;
+const SHIELD_RELEASE_MS = 1500;
 
 // Chord roots (MIDI) for a gentle I–vi–IV–V loop in C, and a pentatonic scale for melody.
 const BAR_ROOTS = [48, 45, 41, 43];
@@ -74,7 +79,12 @@ export class WebAudioService implements IAudioService {
   private layers: AmbienceLayers = ambienceLayers('off', 0);
   private ambienceNodes: Partial<Record<'wind' | 'traffic' | 'crowd', GainNode>> = {};
   private hums: HumVoice[] = [];
-  private shieldHum: GainNode | null = null;
+  private shieldHum: { out: GainNode; oscs: OscillatorNode[] } | null = null;
+  private shieldWanted = false;
+  private shieldOff: ReturnType<typeof setTimeout> | null = null;
+  private humRelease: ReturnType<typeof setTimeout> | null = null;
+  /** The device's speech voices (filled asynchronously; see build). */
+  private voices: SpeechSynthesisVoice[] = [];
   private voiceUntil = 0;
   private alertUntil = 0;
   private sirenUntil = 0;
@@ -158,6 +168,14 @@ export class WebAudioService implements IAudioService {
 
     this.buildAmbience();
     this.applyMix();
+    if (this.shieldWanted) this.setShieldHum(true);
+    // Speech voices load asynchronously in most browsers: ask now (at the first tap, long before the
+    // first callout) and keep the list current.
+    if ('speechSynthesis' in window) {
+      const synth = window.speechSynthesis;
+      this.voices = synth.getVoices();
+      synth.addEventListener?.('voiceschanged', () => { this.voices = synth.getVoices(); });
+    }
     this.nextStepTime = ctx.currentTime + 0.1;
     // One look-ahead scheduler for music, ambience events and ducking: every 50 ms.
     setInterval(() => this.tick(), 50);
@@ -208,7 +226,9 @@ export class WebAudioService implements IAudioService {
     if (!ctx || ctx.state !== 'running') return;
     if (name === 'win' || name === 'lose') { this.setMusic(name === 'win' ? 'victory' : 'defeat'); return; }
     const cue = name === 'alert';
-    if (!cue && this.mix.sfx <= 0) return;
+    // Each sound is silenced only by its own channel: the radio chirp belongs to the voice.
+    const volume = name === 'chirp' ? this.mix.voice : this.mix.sfx;
+    if (!cue && volume <= 0) return;
     const now = ctx.currentTime;
     const gap = MIN_GAP_SECONDS[name] ?? DEFAULT_GAP;
     if (now - (this.lastPlayed.get(name) ?? -1) < gap) return;
@@ -352,7 +372,10 @@ export class WebAudioService implements IAudioService {
     const synth = 'speechSynthesis' in window ? window.speechSynthesis : null;
     if (!synth) return;
     const code = lang === 'ar' ? 'ar' : 'en';
-    const voice = synth.getVoices().find((v) => v.lang.toLowerCase().startsWith(code));
+    if (!this.voices.length) this.voices = synth.getVoices();
+    // No voice for the language (or the list hasn't loaded): chirp and subtitle only, never a
+    // voice reading the text in the wrong language.
+    const voice = this.voices.find((v) => v.lang.toLowerCase().startsWith(code));
     if (!voice) return;
     synth.cancel();
     const u = new SpeechSynthesisUtterance(text);
@@ -369,7 +392,16 @@ export class WebAudioService implements IAudioService {
   setThreats(list: MovingSound[]): void {
     const ctx = this.ctx;
     if (!ctx || ctx.state !== 'running') return;
-    if (!this.hums.length && list.length) this.buildHums();
+    if (!list.length) {
+      // Fade out, then stop the voices entirely so nothing runs in menus or on the result screen.
+      if (this.hums.length && !this.humRelease) {
+        for (const h of this.hums) { h.id = null; h.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.15); }
+        this.humRelease = setTimeout(() => this.releaseHums(), HUM_RELEASE_MS);
+      }
+      return;
+    }
+    if (this.humRelease) { clearTimeout(this.humRelease); this.humRelease = null; }
+    if (!this.hums.length) this.buildHums();
     const t = ctx.currentTime;
     // The nearest few to the city are heard.
     const chosen = [...list].sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y)).slice(0, HUM_VOICES);
@@ -386,13 +418,24 @@ export class WebAudioService implements IAudioService {
       const l = this.listener ?? { x: 0, y: 0, upAngle: -Math.PI / 2, radius: 600 };
       const sp = spatialize(s, l);
       const rate = doppler(s, l);
-      h.gain.gain.setTargetAtTime(HUM_LEVEL[s.kind] * sp.gain * (this.mix.sfx > 0 ? 1 : 0), t, 0.08);
-      h.pan?.pan.setTargetAtTime(sp.pan, t, 0.08);
-      h.lowpass.frequency.setTargetAtTime(sp.lowpass, t, 0.08);
-      h.osc.frequency.setTargetAtTime(h.base * rate, t, 0.08);
-      h.noise.playbackRate.setTargetAtTime(rate, t, 0.08);
+      h.gain.gain.setTargetAtTime(HUM_LEVEL[s.kind] * sp.gain, t, HUM_SMOOTH);
+      h.pan?.pan.setTargetAtTime(sp.pan, t, HUM_SMOOTH);
+      h.lowpass.frequency.setTargetAtTime(sp.lowpass, t, HUM_SMOOTH);
+      h.osc.frequency.setTargetAtTime(h.base * rate, t, HUM_SMOOTH);
+      h.noise.playbackRate.setTargetAtTime(rate, t, HUM_SMOOTH);
     }
     for (const h of this.hums) if (h.id == null) h.gain.gain.setTargetAtTime(0, t, 0.15);
+  }
+
+  /** Stops and disconnects the threat voices (they are rebuilt when threats fly again). */
+  private releaseHums(): void {
+    this.humRelease = null;
+    for (const h of this.hums) {
+      h.osc.stop();
+      h.noise.stop();
+      h.lowpass.disconnect();
+    }
+    this.hums = [];
   }
 
   private buildHums(): void {
@@ -439,23 +482,39 @@ export class WebAudioService implements IAudioService {
   }
 
   setShieldHum(on: boolean): void {
+    // Remembered even before sound is unlocked, and applied once it is (see build).
+    this.shieldWanted = on;
     const ctx = this.ctx;
     if (!ctx) return;
-    if (!this.shieldHum) {
-      if (!on) return;
-      this.shieldHum = ctx.createGain();
-      this.shieldHum.gain.value = 0;
-      this.shieldHum.connect(this.sfxIn);
-      for (const [f, v] of [[110, 0.6], [165, 0.35], [330, 0.12]]) {
-        const o = ctx.createOscillator();
-        const g = ctx.createGain();
-        o.frequency.value = f;
-        g.gain.value = v;
-        o.connect(g).connect(this.shieldHum);
-        o.start();
+    if (on) {
+      if (this.shieldOff) { clearTimeout(this.shieldOff); this.shieldOff = null; }
+      if (!this.shieldHum) {
+        const out = ctx.createGain();
+        out.gain.value = 0;
+        out.connect(this.sfxIn);
+        const oscs = ([[110, 0.6], [165, 0.35], [330, 0.12]] as const).map(([f, v]) => {
+          const o = ctx.createOscillator();
+          const g = ctx.createGain();
+          o.frequency.value = f;
+          g.gain.value = v;
+          o.connect(g).connect(out);
+          o.start();
+          return o;
+        });
+        this.shieldHum = { out, oscs };
       }
+      this.shieldHum.out.gain.setTargetAtTime(0.05, ctx.currentTime, 0.15);
+    } else if (this.shieldHum && !this.shieldOff) {
+      // Fade out, then stop the oscillators.
+      this.shieldHum.out.gain.setTargetAtTime(0, ctx.currentTime, 0.3);
+      const hum = this.shieldHum;
+      this.shieldOff = setTimeout(() => {
+        this.shieldOff = null;
+        for (const o of hum.oscs) o.stop();
+        hum.out.disconnect();
+        if (this.shieldHum === hum) this.shieldHum = null;
+      }, SHIELD_RELEASE_MS);
     }
-    this.shieldHum.gain.setTargetAtTime(on ? 0.05 : 0, ctx.currentTime, on ? 0.15 : 0.3);
   }
 
   // ---------- the scheduler: music, ambience, ducking ----------

@@ -1,5 +1,5 @@
 // Milestone 23: the audio system (project spec, section 10 "Audio Design").
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   ambienceLayers, AUDIO_CHANNELS, callout, CalloutQueue, CALLOUT_GAP, doppler, DOPPLER_LIMIT, duckLevels, hapticFor, INTENSITY,
   musicLayers, musicTempo, OFFSCREEN_FLOOR, secondsToCity, SIREN_NOTES, SIREN_SECONDS, spatialize, type CalloutKind, type Listener,
@@ -8,7 +8,7 @@ import { DEFAULT_SETTINGS, Profile } from '../src/core/Profile';
 import { StageSim } from '../src/core/StageSim';
 import { NullAudioService } from '../src/services/AudioService';
 import { NullHapticsService } from '../src/services/HapticsService';
-import { StageAudio } from '../src/scenes/StageAudio';
+import { PING_SPACING_MS, StageAudio } from '../src/scenes/StageAudio';
 import type { ISaveService } from '../src/services/interfaces';
 import { loadRealContent, readPublicJson, seededRng } from './helpers';
 
@@ -282,6 +282,28 @@ describe('battle sound (StageAudio)', () => {
     sa.end(true);
     expect(audio.music).toBe('victory');
     expect(audio.threats).toEqual([]);
+  });
+
+  it('a wave from several directions gets a radar ping from each, a moment apart', async () => {
+    vi.useFakeTimers();
+    try {
+      const { c, audio, sa } = await setup();
+      const lanes = ['north', 'east', 'southwest'];
+      // A wave with three directions (the stage data only matters for this event).
+      (sa as unknown as { stage: { waves: unknown[] } }).stage = {
+        ...c.stages.w1_s1,
+        waves: [{ delaySeconds: 1, spawns: lanes.map((lane) => ({ threat: 'fast_rocket', lane, count: 1, intervalSeconds: 1 })) }],
+      } as never;
+      sa.onEvent({ type: 'wave_started', wave: 1 });
+      vi.advanceTimersByTime(lanes.length * PING_SPACING_MS);
+      const pings = audio.played.filter((p) => p.sfx === 'ping');
+      expect(pings).toHaveLength(lanes.length);
+      expect(new Set(pings.map((p) => `${Math.round(p.at!.x)},${Math.round(p.at!.y)}`)).size).toBe(lanes.length);
+      // Spaced wider than the audio service's per-sound gap, so none is merged away.
+      expect(PING_SPACING_MS / 1000).toBeGreaterThan(0.12);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('a margin alert when the selected threat turns red with nothing on its way', async () => {

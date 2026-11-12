@@ -12,6 +12,10 @@ import type { Hud } from '../ui/Hud';
 
 /** Shield share under which "Shield low" is called out (once per stage). */
 const SHIELD_LOW = 0.3;
+/** Milliseconds between radar pings for the directions of one wave (longer than the ping's own gap). */
+export const PING_SPACING_MS = 180;
+/** Seconds between updates of the threat hums (position, distance, Doppler). */
+const HUM_UPDATE_SECONDS = 0.1;
 /** Seconds a subtitle stays up. */
 const SUBTITLE_SECONDS = 3;
 
@@ -20,6 +24,9 @@ export class StageAudio {
   private clock = 0;
   private shieldLowSaid = false;
   private shieldHum = false;
+  private humClock = 0;
+  /** True while the hums were told to go quiet (paused, ended, or not started yet). */
+  private humsQuiet = true;
   /** Margin colour last shown for the selected threat (an alert plays when it turns red). */
   private lastTarget: { id: number; color: MarginColor } | null = null;
   /** Callouts said this stage (reported with the result). */
@@ -43,7 +50,17 @@ export class StageAudio {
     const w3d = this.ctx.world3d;
     const b = w3d.battle;
     audio.setListener({ x: b.fx, y: b.fy, upAngle: w3d.battleUpAngle, radius: this.ctx.content.world.viewRadius / Math.max(0.1, b.zoom) });
-    audio.setThreats(paused || ended ? [] : this.movingThreats());
+    // Threat hums: about ten updates a second is plenty (the service smooths over 80 ms).
+    if (paused || ended) {
+      if (!this.humsQuiet) { audio.setThreats([]); this.humsQuiet = true; }
+    } else {
+      this.humClock += dt;
+      if (this.humsQuiet || this.humClock >= HUM_UPDATE_SECONDS) {
+        audio.setThreats(this.movingThreats());
+        this.humClock = 0;
+        this.humsQuiet = false;
+      }
+    }
     const shieldOn = !ended && this.sim.defenses.some((d) => d.activeTime > 0);
     if (shieldOn !== this.shieldHum) { this.shieldHum = shieldOn; audio.setShieldHum(shieldOn); }
     if (paused || ended) return;
@@ -148,7 +165,11 @@ export class StageAudio {
       const a = bearingToAngle(world.lanes[lane].angle);
       return { x: Math.cos(a) * world.spawnRadius, y: Math.sin(a) * world.spawnRadius };
     };
-    for (const lane of lanes.keys()) audio.play('ping', point(lane));
+    // One ping per direction, a moment apart (the same sound twice at once would be merged).
+    [...lanes.keys()].forEach((lane, i) => {
+      if (i === 0) audio.play('ping', point(lane));
+      else setTimeout(() => audio.play('ping', point(lane)), i * PING_SPACING_MS);
+    });
     const boss = [...lanes.entries()].find(([, v]) => v.boss);
     if (wave === 1 || boss) audio.siren();
 
