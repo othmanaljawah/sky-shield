@@ -98,7 +98,34 @@ export interface ShotRecord {
   hits: number;
   /** Stage time when the outcome was known. */
   resolvedAt?: number;
+  /** Where it was launched from and where it was sent (for the replay). */
+  fromX: number;
+  fromY: number;
+  meetX: number;
+  meetY: number;
+  flightTime: number;
+  timeToImpact: number;
 }
+
+/** A threat's flight, kept for the loss replay and the result screen (section 6A, teaching tool). */
+export interface ThreatTrack {
+  uid: number;
+  threatId: string;
+  /** Flat list of samples: time, x, y, time, x, y, ... (stage time, about every TRACK_STEP s). */
+  points: number[];
+  /** Stage time when it first came into view. */
+  seenAt?: number;
+  end?: 'destroyed' | 'base';
+  endAt?: number;
+  /** Shield damage it did on reaching the base (after the energy shield). */
+  damage?: number;
+  absorbed?: number;
+  /** The last reason an order to fire at it was refused (reloading, out of range, ...). */
+  lastBlock?: FireBlock;
+}
+
+/** Seconds between samples of a threat's track. */
+const TRACK_STEP = 0.25;
 
 export interface BlastState {
   id: number;
@@ -213,6 +240,8 @@ export class StageSim {
   readonly abilities: AbilityState[] = [];
   /** Every order to fire this stage, oldest first. */
   readonly shots: ShotRecord[] = [];
+  /** Every threat's flight this stage, by threat id (uid). */
+  readonly tracks = new Map<number, ThreatTrack>();
   /** Total cost of the interceptors fired. */
   costSpent = 0;
   events: SimEvent[] = [];
@@ -437,6 +466,8 @@ export class StageSim {
     const d = this.defenses.find((q) => q.uid === (opts.defenseUid ?? this.selectedUid));
     const block = (reason: FireBlock, x: number, y: number) => {
       if (!opts.quiet) this.events.push({ type: 'fire_blocked', reason, x, y });
+      const track = t && this.tracks.get(t.id);
+      if (track && reason !== 'not_interceptor') track.lastBlock = reason;
       return false;
     };
     if (!t) return block('no_target', 0, 0);
@@ -456,6 +487,7 @@ export class StageSim {
       shotId, time: this.time, defenseId: d.def.defenseId, defenseUid: d.uid, threatId: t.def.threatId, threatUid: t.id, shots,
       margin: sol.margin, color: sol.color, hitChance: sol.hitChance, successChance: salvoChance(sol.hitChance, shots), cost,
       outcome: 'pending', pending: shots, hits: 0,
+      fromX: d.x, fromY: d.y, meetX: sol.meetX, meetY: sol.meetY, flightTime: sol.flightTime, timeToImpact: sol.timeToImpact,
     });
     for (let i = 0; i < shots; i++) {
       this.interceptors.push({
@@ -611,8 +643,10 @@ export class StageSim {
     const dy = Math.sin(a) * k - y;
     const speed = def.speed * speedScale * (this.assist?.threatSpeedScale ?? 1);
     const len = Math.hypot(dx, dy) || 1;
+    const id = this.nextId++;
+    this.tracks.set(id, { uid: id, threatId: def.threatId, points: [this.time, x, y] });
     this.threats.push({
-      id: this.nextId++, def, x, y, vx: (dx / len) * speed, vy: (dy / len) * speed,
+      id, def, x, y, vx: (dx / len) * speed, vy: (dy / len) * speed,
       hp: def.hp, wobble: this.rng() * Math.PI * 2,
       // First launch comes soon after the boss becomes visible.
       launchTimer: def.launches ? def.launches.everySeconds * 0.5 : 0,
@@ -722,6 +756,7 @@ export class StageSim {
       const t = this.threats[i];
       if (t.hp <= 0) {
         this.threats.splice(i, 1);
+        this.endTrack(t, 'destroyed');
         this.events.push({ type: 'threat_destroyed', x: t.x, y: t.y, color: t.def.color, threatId: t.def.threatId });
         continue;
       }
@@ -735,6 +770,11 @@ export class StageSim {
         t.y += (t.vx / len) * w;
       }
       const dist = StageSim.distance(t);
+      const track = this.tracks.get(t.id);
+      if (track) {
+        if (track.seenAt == null && dist <= viewRadius) track.seenAt = this.time;
+        if (this.time - track.points[track.points.length - 3] >= TRACK_STEP) track.points.push(this.time, t.x, t.y);
+      }
       if (t.def.launches && dist < viewRadius) {
         t.launchTimer -= dt;
         if (t.launchTimer <= 0 && dist > baseRadius + 200) {
@@ -762,7 +802,18 @@ export class StageSim {
       }
     }
     this.shield = Math.max(0, this.shield - damage);
+    const track = this.endTrack(t, 'base');
+    if (track) { track.damage = damage; track.absorbed = absorbed; }
     this.events.push({ type: 'base_hit', x: t.x, y: t.y, damage, absorbed, threatId: t.def.threatId });
+  }
+
+  private endTrack(t: ThreatState, how: 'destroyed' | 'base'): ThreatTrack | undefined {
+    const track = this.tracks.get(t.id);
+    if (!track || track.end) return track;
+    track.points.push(this.time, t.x, t.y);
+    track.end = how;
+    track.endAt = this.time;
+    return track;
   }
 
   private checkEnd(): void {

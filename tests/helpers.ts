@@ -20,6 +20,7 @@ export function placeThreat(s: StageSim, threatId: string, x: number, y: number,
   const len = Math.hypot(x, y) || 1;
   const t: ThreatState = { id: 100000 + s.threats.length, def, x, y, vx: (-x / len) * v, vy: (-y / len) * v, hp: def.hp, wobble: 0, launchTimer: 99 };
   s.threats.push(t);
+  s.tracks.set(t.id, { uid: t.id, threatId, points: [s.time, x, y] });
   return t;
 }
 

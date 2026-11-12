@@ -3,7 +3,11 @@
 // encoding can never corrupt them.
 
 import type { Language } from '../services/interfaces';
+import type { Debrief } from '../core/debrief';
 import { h, type UiRoot } from './UiRoot';
+
+/** Failure reasons shown on the result screen (the most frequent first). */
+const MAX_REASONS = 3;
 
 const COIN = '\u{1FA99}';
 const STAR = '★';
@@ -113,9 +117,14 @@ export function showResult(
     onMenu: () => void;
     /** Present when there is a next stage to go to. */
     onNext?: () => void;
+    /** Fire-control debrief: how the orders went and why any failed (section 6A). */
+    debrief?: Pick<Debrief, 'orders' | 'hits' | 'reached' | 'reasons'>;
+    /** Present after a loss with something to replay. */
+    onReplay?: () => void;
   },
 ): void {
   const t = ui.loc.t.bind(ui.loc);
+  const d = opts.debrief;
   ui.show(() =>
     h('div', { class: 'screen modal' },
       h('div', { class: `panel result ${opts.won ? 'win' : 'lose'}` },
@@ -123,7 +132,23 @@ export function showResult(
         h('div', { class: 'stars', 'aria-label': t('result.stars', { stars: opts.stars }) },
           ...[1, 2, 3].map((i) => h('span', { class: i <= opts.stars ? 'star on' : 'star' }, STAR)),
         ),
-        !opts.won && h('p', {}, t('result.lose_tip')),
+        d && (d.orders > 0 || d.reasons.length > 0) && h('div', { class: 'debrief' },
+          h('p', { class: 'debrief-sum' },
+            t('result.orders', { hits: d.hits, orders: d.orders }),
+            d.reached > 0 ? ` · ${t('result.reached', { n: d.reached })}` : ''),
+          d.reasons.length
+            ? h('ul', { class: 'reasons', 'aria-label': t('result.why') },
+              ...d.reasons.slice(0, MAX_REASONS).map((r) =>
+                h('li', { class: `reason ${r.reason}` },
+                  h('b', {}, t(`reason.${r.reason}`), r.count > 1 ? h('span', { class: 'reason-count' }, ` ×${r.count}`) : null),
+                  h('span', {}, t(`fix.${r.reason}`)),
+                ),
+              ),
+            )
+            : h('p', { class: 'note' }, t('result.all_hit')),
+        ),
+        !opts.won && !d?.reasons.length && h('p', {}, t('result.lose_tip')),
+        opts.onReplay && h('button', { class: 'btn replay-btn', onclick: opts.onReplay }, t('replay.watch')),
         opts.won && opts.coins > 0 && h('p', { class: 'reward' }, `${COIN} `, t('result.coins', { coins: opts.coins })),
         opts.won && opts.speedBonus > 0 && h('p', { class: 'bonus' }, t('result.speed_bonus', { coins: opts.speedBonus })),
         opts.won && (opts.cityBonus ?? 0) > 0 && h('p', { class: 'bonus' }, `${CITY} `, t('result.city_bonus', { coins: opts.cityBonus ?? 0 })),

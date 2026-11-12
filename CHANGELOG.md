@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.22.0 (milestone 22: failure reasons and the loss replay) — 2026-11-12
+- **Every failed interception is explained** (section 6A fairness rule). The result screen shows "Shots: X of Y hit", how many threats reached the city, and up to three reasons with a count and a tip each:
+  - too late, low hit chance, missed at good odds, jammed (not used in World 1), hit but not stopped;
+  - out of range, blind spot, out of interceptors, launcher reloading (the last refused order at a threat that then got through);
+  - nothing fired at it.
+- **Loss replay** (teaching tool). After a loss, "▶ Watch what happened" replays the last (up to three) threats that damaged the shield on a small top-down map: the threat's flight, the launcher, the interceptor flying to the meeting point (marked in the margin colour), and the impact. A timeline under it marks seen, launch, meeting point and city, with the margin drawn between meeting point and city. The panel names the reason and a tip. Previous / Next / Play again / Back.
+- `StageSim` now records every threat's flight (`tracks`: samples every 0.25 s, when it came into view, how it ended, damage) and where each order was launched from and sent (`ShotRecord.fromX/fromY/meetX/meetY/flightTime/timeToImpact`).
+- `src/core/debrief.ts`: pure functions (`debrief`, `shotFailReason`, `incidentReason`, `replayIncidents`, `timelineOf`, `trackAt`, `interceptorAt`), with tests. `src/ui/replay.ts` draws the replay as SVG.
+- **Analytics:** `stage_win` / `stage_fail` add `reachedCity` and `fail_<reason>` counts; new `replay_watched` event. `npm run summarize` adds `fireControl.failReasons`, `replaysWatched` and `playersWhoWatched`.
+- The loss tip now teaches the margin instead of "aim ahead".
+- Tests: 164 (12 new in `tests/milestone22.test.ts`, including "in real losses, every failed order and every threat that got through is explained").
+
 ## 0.21.0 (milestone 21: the fire-control display) — 2026-11-12
 - **Select, read, fire.** Tapping a threat selects it (a pulsing ring); tapping it again, or pressing **Fire**, launches one interceptor. **Fire ×2** sends a salvo where the stage allows it (stages 4 and 5). Desktop: Space and Shift+Space. Hold-to-fire is gone.
 - **Fire-control panel** (bottom centre in landscape, above the launcher row in portrait). It shows:

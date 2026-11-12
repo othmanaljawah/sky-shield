@@ -139,6 +139,76 @@ html[data-quality='high']:not([data-view='stage']) #game::before {
 .bonus { margin: 0; font-weight: 700; color: #2a8a55; }
 .panel.help h2 { font-size: 1.4rem; }
 
+/* ---------- result debrief (why shots failed) ---------- */
+.panel.result { max-height: 100%; overflow-y: auto; }
+.debrief { display: flex; flex-direction: column; gap: 0.35rem; width: 100%; max-width: 30rem; }
+.debrief-sum { margin: 0; font-weight: 700; }
+.reasons { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.3rem; text-align: start; }
+.reason {
+  display: flex; flex-direction: column; gap: 0.05rem; padding: 0.35rem 0.7rem; border-radius: 10px;
+  background: #eef3fa; border-inline-start: 5px solid #8a96ad; font-size: 0.92rem; line-height: 1.3;
+}
+.reason b { font-size: 0.98rem; }
+.reason > span { color: #4a5670; }
+.reason-count { color: inherit; font-variant-numeric: tabular-nums; }
+.reason.too_late, .reason.not_fired { border-inline-start-color: #D55E00; }
+.reason.low_chance, .reason.out_of_range, .reason.blind_spot, .reason.reloading { border-inline-start-color: #E69F00; }
+.reason.unlucky, .reason.too_tough, .reason.out_of_ammo, .reason.jammed { border-inline-start-color: #56B4E9; }
+.replay-btn { min-height: 44px; }
+
+/* ---------- loss replay ---------- */
+.panel.replay {
+  display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr); grid-template-areas:
+    'top top' 'map facts' 'map bar' 'map why' 'map row';
+  align-items: center; gap: 0.5rem 1.2rem; max-height: 100%; max-width: min(860px, 96vw); padding: 1rem 1.3rem;
+}
+.replay-top { grid-area: top; display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; width: 100%; }
+.replay-top h2 { font-size: 1.4rem; }
+.replay-map {
+  grid-area: map; width: min(52vh, 42vw); height: min(52vh, 42vw); border-radius: 50%;
+  background: radial-gradient(circle, #24406a 0%, #172b4a 100%);
+  overflow: hidden; clip-path: circle(50%);
+}
+.rp-view { fill: none; stroke: rgba(255, 255, 255, 0.25); stroke-width: 4; }
+.rp-city { fill: rgba(110, 200, 255, 0.25); stroke: #6ec8ff; stroke-width: 6; }
+.rp-north { fill: rgba(255, 255, 255, 0.7); font: 700 44px system-ui, sans-serif; }
+.rp-pad { fill: rgba(255, 255, 255, 0.3); }
+.rp-path-ghost { fill: none; stroke-width: 5; stroke-dasharray: 14 14; opacity: 0.35; }
+.rp-path { fill: none; stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }
+.rp-threat { stroke: #fff; stroke-width: 4; }
+.rp-launcher { fill: #fff; stroke: #2b4f7a; stroke-width: 5; }
+.rp-ipath { stroke: #fff; stroke-width: 5; stroke-dasharray: 10 8; }
+.rp-interceptor { fill: #fff; }
+.rp-meet circle, .rp-meet line { fill: none; stroke-width: 7; }
+.rp-impact { fill: rgba(255, 170, 60, 0.45); stroke: #ffb347; stroke-width: 6; }
+.rp-facts { grid-area: facts; display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; justify-content: center; }
+.rp-name { font-weight: 800; margin-inline-end: 0.3rem; text-shadow: 0 1px 0 rgba(0, 0, 0, 0.25); }
+.rp-bar { grid-area: bar; position: relative; height: 46px; margin: 18px 1.6rem 0; }
+.rp-track { position: absolute; inset-inline: 0; top: 14px; height: 6px; border-radius: 3px; background: #d4dbe6; }
+.rp-gap { position: absolute; top: 12px; height: 10px; border-radius: 5px; opacity: 0.85; }
+.rp-mark { position: absolute; top: 8px; width: 0; height: 18px; border-inline-start: 3px solid #2b4f7a; }
+.rp-mark span {
+  position: absolute; top: 20px; inset-inline-start: 0; transform: translateX(-50%); white-space: nowrap;
+  font-size: 0.78rem; font-weight: 700; color: #4a5670;
+}
+[dir='rtl'] .rp-mark span { transform: translateX(50%); }
+.rp-mark.meet { border-inline-start-width: 4px; }
+.rp-mark.impact { border-inline-start-color: #D55E00; }
+/* Launch and meeting labels above the line, seen and city below, so close moments never overlap:
+   launch reads back from its mark, meeting forward from it. */
+.rp-mark.launch span, .rp-mark.meet span { top: -18px; }
+.rp-mark.launch span { transform: translateX(-100%); padding-inline-end: 3px; }
+.rp-mark.meet span { transform: none; padding-inline-start: 3px; }
+[dir='rtl'] .rp-mark.launch span { transform: translateX(100%); }
+[dir='rtl'] .rp-mark.meet span { transform: none; }
+.rp-head { position: absolute; top: 4px; width: 4px; height: 26px; margin-inline-start: -2px; background: var(--ink); border-radius: 2px; }
+.rp-why { grid-area: why; margin: 0; font-size: 0.95rem; line-height: 1.4; max-width: 28rem; }
+.panel.replay > .row { grid-area: row; }
+html[data-orientation='portrait'] .panel.replay {
+  grid-template-columns: minmax(0, 1fr); grid-template-areas: 'top' 'map' 'facts' 'bar' 'why' 'row'; overflow-y: auto;
+}
+html[data-orientation='portrait'] .replay-map { width: min(80vw, 44vh); height: min(80vw, 44vh); justify-self: center; }
+
 /* ---------- stage select ---------- */
 .stage-select { gap: 1rem; }
 .select-head {

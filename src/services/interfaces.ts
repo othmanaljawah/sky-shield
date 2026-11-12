@@ -31,7 +31,9 @@ export type AnalyticsEventName =
   | 'building_built'
   | 'building_upgraded'
   /** Build mode: a defence's starting pad chosen (pad id, or "auto") (0.15.0). */
-  | 'defense_placed';
+  | 'defense_placed'
+  /** Loss replay opened from the result screen (0.22.0). */
+  | 'replay_watched';
 
 export interface AnalyticsEvent {
   name: AnalyticsEventName;

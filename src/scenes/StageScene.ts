@@ -17,6 +17,8 @@ import type { GameContent, StageDef } from '../core/types';
 import { orientationFor, type Orientation } from '../core/orientation';
 import { Hud, type HudButton } from '../ui/Hud';
 import { showHelp, showHint, showPause, showResult } from '../ui/screens';
+import { showReplay } from '../ui/replay';
+import { debrief, replayIncidents } from '../core/debrief';
 import { openSettings } from '../app/settings';
 import { TEST_HOOKS } from '../app/testHooks';
 import { colorOf, MARGIN_COLORS } from './art';
@@ -728,6 +730,8 @@ export class StageScene extends Phaser.Scene {
     const reward = rewardFor(this.stage, stars, this.sim.time, replay ? this.ctx.content.economy.replayRewardFactor : 1);
     const cityBonus = won ? cityCoinBonus(reward.total, this.cityFx) : 0;
     const usage = Object.fromEntries(Object.entries(this.usage).map(([k, v]) => [`used_${k}`, v]));
+    const report = debrief(this.sim);
+    const failures = Object.fromEntries(report.reasons.map((r) => [`fail_${r.reason}`, r.count]));
     services.analytics.log(won ? 'stage_win' : 'stage_fail', {
       stageId: this.stage.stageId,
       timeSeconds: round1(this.sim.time),
@@ -744,6 +748,8 @@ export class StageScene extends Phaser.Scene {
       shotsMissed: this.sim.shots.filter((s) => s.outcome === 'missed').length,
       shotsTooLate: this.sim.shots.filter((s) => s.outcome === 'too_late').length,
       costSpent: this.sim.costSpent,
+      reachedCity: report.reached,
+      ...failures,
       ...usage,
     });
     profile.recordResult(this.stage.stageId, won, stars);
@@ -754,18 +760,38 @@ export class StageScene extends Phaser.Scene {
     const order = this.ctx.content.world.stages;
     const next = order[order.indexOf(this.stage.stageId) + 1];
 
+    // A loss replay shows the threats that got through (section 6A, teaching tool).
+    const incidents = won ? [] : replayIncidents(report);
+    let replays = 0;
+    const result = () => showResult(ui, {
+      won, stars, coins: reward.total + cityBonus, speedBonus: reward.speed, cityBonus,
+      replayPercent: replay ? Math.round(this.ctx.content.economy.replayRewardFactor * 100) : undefined,
+      // Nudge toward the workshop whenever an upgrade is affordable (this teaches upgrades).
+      onWorkshop: this.ctx.shop.anyAffordable() ? () => { ui.clear(); this.scene.start('Menu', { screen: 'workshop' }); } : undefined,
+      onRetry: () => { ui.clear(); this.scene.restart({ stageId: this.stage.stageId }); },
+      onMenu: () => { ui.clear(); this.scene.start('Menu', { screen: 'select' }); },
+      onNext: next ? () => { ui.clear(); this.scene.start('Stage', { stageId: next }); } : undefined,
+      debrief: report,
+      onReplay: incidents.length ? () => {
+        replays++;
+        services.analytics.log('replay_watched', { stageId: this.stage.stageId, incidents: incidents.length, times: replays });
+        showReplay(ui, {
+          incidents,
+          baseRadius: this.content.world.baseRadius,
+          viewRadius: this.content.world.viewRadius,
+          pads: this.content.world.pads,
+          threatColor: (id) => colorOf(this.content.threats[id], this.colorBlind),
+          threatName: (id) => ui.loc.t(this.content.threats[id].name_key),
+          marginColors: MARGIN_COLORS,
+          onClose: result,
+        });
+      } : undefined,
+    });
+
     // Short pause so the last sparks land before the result panel.
     this.time.delayedCall(900, () => {
       services.audio.play(won ? 'win' : 'lose');
-      showResult(ui, {
-        won, stars, coins: reward.total + cityBonus, speedBonus: reward.speed, cityBonus,
-        replayPercent: replay ? Math.round(this.ctx.content.economy.replayRewardFactor * 100) : undefined,
-        // Nudge toward the workshop whenever an upgrade is affordable (this teaches upgrades).
-        onWorkshop: this.ctx.shop.anyAffordable() ? () => { ui.clear(); this.scene.start('Menu', { screen: 'workshop' }); } : undefined,
-        onRetry: () => { ui.clear(); this.scene.restart({ stageId: this.stage.stageId }); },
-        onMenu: () => { ui.clear(); this.scene.start('Menu', { screen: 'select' }); },
-        onNext: next ? () => { ui.clear(); this.scene.start('Stage', { stageId: next }); } : undefined,
-      });
+      result();
     });
   }
 

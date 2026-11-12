@@ -47,6 +47,8 @@ export interface PlaytestSummary {
   /** Portrait vs landscape (from 0.11.0): the playtest decides which layout to keep. Older events count as landscape. */
   byOrientation: Record<string, { players: number; starts: number; wins: number; fails: number; quits: number; winRate: number | null }>;
   tutorialSteps: Record<string, number>;
+  /** Fire control (0.22.0): why shots failed, summed over all finished stages, and loss replays opened. */
+  fireControl: { failReasons: Record<string, number>; replaysWatched: number; playersWhoWatched: number };
 }
 
 const round = (n: number, d = 1) => Math.round(n * 10 ** d) / 10 ** d;
@@ -93,8 +95,12 @@ export function summarize(exports: PlayerExport[], stageOrder: string[]): Playte
     };
   }).filter((s) => s.players > 0 || stageOrder.includes(s.stageId));
 
+  const failReasons: Record<string, number> = {};
+  let replaysWatched = 0;
+  let playersWhoWatched = 0;
   for (const p of exports) {
     if (p.events.some((e) => e.name === 'building_built')) playersWhoBuilt++;
+    if (p.events.some((e) => e.name === 'replay_watched')) playersWhoWatched++;
     for (const e of p.events) {
       const b = String(e.data.buildingId ?? '');
       if (e.name === 'building_built') builtBy[b] = (builtBy[b] ?? 0) + 1;
@@ -103,8 +109,10 @@ export function summarize(exports: PlayerExport[], stageOrder: string[]): Playte
       if (e.name === 'stage_win' || e.name === 'stage_fail') {
         for (const [k, v] of Object.entries(e.data)) {
           if (k.startsWith('used_')) usage[k.slice(5)] = (usage[k.slice(5)] ?? 0) + Number(v);
+          if (k.startsWith('fail_')) failReasons[k.slice(5)] = (failReasons[k.slice(5)] ?? 0) + Number(v);
         }
       }
+      if (e.name === 'replay_watched') replaysWatched++;
       const id = String(e.data.defenseId ?? '');
       if (e.name === 'defense_bought') bought[id] = (bought[id] ?? 0) + 1;
       if (e.name === 'defense_upgraded') upgraded[id] = (upgraded[id] ?? 0) + 1;
@@ -141,6 +149,7 @@ export function summarize(exports: PlayerExport[], stageOrder: string[]): Playte
     players, stages, dropOff, usage, purchases: { bought, upgraded }, tutorialSteps,
     city: { builtBy, upgrades: cityUpgrades, bonusCoins, playersWhoBuilt },
     byOrientation,
+    fireControl: { failReasons, replaysWatched, playersWhoWatched },
   };
 }
 

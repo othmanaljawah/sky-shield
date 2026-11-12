@@ -85,7 +85,7 @@ After any change to the game, run `npm run cap:sync` to copy the new web build i
 2. Allow "install unknown apps" when asked.
 3. Or, with USB debugging on, run:
    ```bash
-   adb install -r builds/sky-shield-0.21.0-debug.apk
+   adb install -r builds/sky-shield-0.22.0-debug.apk
    ```
    `adb` is in the SDK's `platform-tools` folder.
 
@@ -262,6 +262,7 @@ To get the data out, use **Settings → Playtest → Export play data**. `npm ru
   - Every threat in view shows its predicted path and impact point. A ring in the margin colour marks where the selected launcher would meet it.
   - Press **Fire** (or tap the selected threat again) for one interceptor, or **Fire ×2** (stages 4 and 5) for a salvo. Desktop: Space and Shift+Space.
   - Tapping empty sky fires nothing. "Missed" and "Too late" appear where a shot fails.
+  - **After a stage** the result screen says how many shots hit and lists the three most common reasons shots failed, each with a tip. After a loss, **▶ Watch what happened** replays the last threats that got through on a small map, with a timeline: seen, launch, meeting point, city, and the margin.
   - **Settings → Fire-control help:** *Assisted* (default) adds an advisor tip and picks the best launcher; *Standard* shows the numbers and you choose the launcher; *Expert* shows only the two times.
 - **Switch launcher:** tap a launcher button at the bottom, or tap the launcher itself.
 - **Move a launcher:** press it and drag it to another pad (free pads light up). It turns to face away from the city there.
@@ -300,7 +301,19 @@ Every shot is calculated (`src/core/intercept.ts`, section 6A of the build promp
 | Hit chance | `accuracy` × range factor (1 at the launcher, `rangeFactorAtMaxRange` at the edge) × (1 − `maneuver`) × `jammingFactor`, clamped to `hitChanceMin`..`hitChanceMax` (5–95 %). A red margin is always 0 % |
 | Salvo of two | 1 − (1 − p)², twice the ammo and cost, and `salvoReloadFactor` × the reload |
 
-Whether each interceptor hits is decided at launch from the chance shown, so the numbers on screen are the real odds. A miss bursts beside the target and never damages it. Stages switch on the optional features with `"fireControl": { "salvo": true, "ammo": true }` (stage 4: salvos; stage 5: salvos and limited ammo). `targetTapRadius` is how close a tap must be to a threat to target it. Every order is kept in `StageSim.shots` with its margin, chance and outcome (`hit`, `missed`, `too_late`, `target_gone`).
+Whether each interceptor hits is decided at launch from the chance shown, so the numbers on screen are the real odds. A miss bursts beside the target and never damages it. Stages switch on the optional features with `"fireControl": { "salvo": true, "ammo": true }` (stage 4: salvos; stage 5: salvos and limited ammo). `targetTapRadius` is how close a tap must be to a threat to target it. Every order is kept in `StageSim.shots` with its margin, chance and outcome (`hit`, `missed`, `too_late`, `target_gone`), and every threat's flight in `StageSim.tracks`.
+
+`src/core/debrief.ts` turns these into the result screen's failure reasons and the loss replay. Every failed order, and every threat that reached the city, gets one reason:
+
+| Reason | When |
+| --- | --- |
+| Too late | The margin was red, or the interceptor was still flying when the threat arrived |
+| Low hit chance | Missed with a chance below 60 % (for ×2, the chance of the pair) |
+| Missed at good odds | Missed with a chance of 60 % or more |
+| Jammed | Missed while `jammingFactor` is below 1 (not used in World 1) |
+| Hit but not stopped | Hit, but a tough threat kept going |
+| Out of range / blind spot / out of interceptors / reloading | The last order to fire at it was refused for that reason |
+| Nothing fired at it | No order was given |
 
 A completely new *behaviour* (for example a threat that changes course) is the only case that needs code, in `src/core/StageSim.ts`.
 

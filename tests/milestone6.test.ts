@@ -20,7 +20,7 @@ function sourceFiles(dir: string): string[] {
   });
 }
 
-const NAMESPACES = 'app|menu|lang|hud|pause|result|feedback|hint|tip|stage|threat|defense|ability|select|help|workshop|stat|settings|city|building';
+const NAMESPACES = 'app|menu|lang|hud|pause|result|feedback|hint|tip|stage|threat|defense|ability|select|help|workshop|stat|settings|city|building|replay';
 
 describe('localisation coverage', () => {
   it('every translation key written in the code exists in English and Arabic', async () => {

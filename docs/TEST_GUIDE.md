@@ -37,7 +37,7 @@ For each player, record player number, age group, language, device and the follo
 | --- | --- |
 | Did they understand *tap to fire* without help? | Time until first deliberate shot; any confusion |
 | Did they **read the fire-control panel** before firing? | Looked at the margin colour or hit chance? Waited for green? Or just tapped twice? |
-| **Can they explain why a shot failed?** (ask after a miss or "Too late") | Their words. Pass = they name the reason (too late, low chance, out of range, blind spot, out of interceptors). |
+| **Can they explain why a shot failed?** (ask after a miss or "Too late") | Their words. Pass = they name the reason (too late, low chance, out of range, blind spot, out of interceptors). Ask again after a lost stage: did the result screen's reasons, or **▶ Watch what happened**, help them say why? (`replay_watched` in the export) |
 | Did they use **Fire ×2** (stages 4–5)? Did they notice the interceptor counter (stage 5)? | `used_salvo` in the export; note if they ran out. |
 | Which **fire-control help** did they play with? | `difficulty` in the export (Assisted is the default; note if anyone changed it). |
 | Did they discover **switching launchers** (stage 2)? | Tapped buttons? Tapped launchers? |
@@ -94,6 +94,7 @@ This prints a table and writes two files:
 - **`playtest-summary.json`**: the same table, plus:
   - **early drop-off:** how many players never won stages 1, 2 and 3
   - **defence and ability use**
+  - **fire control:** why shots failed, summed over all stages (`failReasons`), and how many loss replays were watched, by how many players
   - **purchases**
   - **tutorial steps completed**
 
