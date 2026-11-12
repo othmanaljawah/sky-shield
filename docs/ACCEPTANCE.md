@@ -1,6 +1,6 @@
-# Acceptance Status (0.23.0)
+# Acceptance Status (0.24.0)
 
-This checks the prototype against `build-prompt.md`, section 11 (acceptance criteria) and the updated section 3 (scope), on 2026-11-08.
+This checks the prototype against `build-prompt.md`, section 11 (acceptance criteria) and the updated sections 3, 6A and 10 (scope), on 2026-11-12 (milestone 24 device pass).
 
 **Status:**
 - **Met:** done and checked.
@@ -12,13 +12,13 @@ This checks the prototype against `build-prompt.md`, section 11 (acceptance crit
 | # | Criterion | Status | How it was checked / what is left |
 | --- | --- | --- | --- |
 | 1 | A new player can finish the 5 tutorial stages without outside help | **Playtest** | Each stage teaches one idea with a hint panel. Adaptive help appears after 2 losses in a row, and an Easy assist setting exists. Scripted beginner-level players win all 5 stages in both layouts (unit tests). Real players: count who needed help (TEST_GUIDE). |
-| 2 | Controls are direct and continuous; the player is never reduced to watching | **Met** (confirm in playtest) | Tap or hold to fire, tap to switch launchers, drag launchers between pads to face the threats, Shield and Slow abilities with cooldowns, radar and edge-arrow warnings. The TEST_GUIDE asks observers to note any "just watching" moment. |
+| 2 | Controls are direct and continuous; the player is never reduced to watching | **Met** (confirm in playtest) | Tap a threat to select it, read the fire-control panel and fire one or two interceptors (or tap it again), tap to switch launchers, drag launchers between pads to face the threats, Shield and Slow abilities with cooldowns, radar and edge-arrow warnings. The TEST_GUIDE asks observers to note any "just watching" moment. |
 | 3 | 3 threats and 3 defences behave as described and feel different | **Met** (feel: playtest) | Fast Rocket, Drone Swarm, Heavy Shell (plus the Big Carrier boss). Short-range, Long-range and Energy Shield defences. A unit test checks that no single defence beats every threat. |
 | 4 | Coins can be earned, spent and upgraded, with a local wallet event log | **Met** | Wallet is an append-only event log with verification. Wins, the city bonus, defence purchases and upgrades, and building purchases are all logged events (unit tests; checked on the emulator). |
 | 5 | Progress is saved and restored after closing the app | **Met**, with a caveat | Stages, stars, coins, defences, buildings and settings survived force-stops on the emulator. Caveat: a change made under a second before a force-stop can be lost (KNOWN_ISSUES #29). |
 | 6 | Arabic (right-to-left) and English display correctly; no hard-coded text | **Met** (native review pending) | A unit test checks that every key used in code exists in both languages with matching placeholders. Arabic and RTL were checked on the emulator in both layouts. A native-speaker review is still needed (#6). |
-| 7 | Stable frame rate on a low-end Android device and a mid-range iPhone | **Partly** | Emulated budget phone, 0.18.0 with the full 360° city: boss stage 54–59 fps in landscape and 40–50 fps in portrait at every graphics level, after a fresh emulator start (docs/PERF_BUDGETS.md). Real low-end Android and iPhone are **not tested** (#1, #2). |
-| 8 | Build installs and runs on Android and iOS | **Partly** | Android: APK installed and played on the emulator. iOS: project and Codemagic workflow are ready, but no build has run (needs accounts, #19). |
+| 7 | Stable frame rate on a low-end Android device and a mid-range iPhone | **Partly** | Emulated budget phone, 0.24.0 with fire control and the audio system: boss stage 58 fps (landscape) and 59 fps (portrait) on Medium after a fresh emulator start, sound on; all 5 stages 41–59 fps. A GPU-model leak that slowed long sessions was found and fixed in this pass (docs/PERF_BUDGETS.md). Real low-end Android and iPhone are **not tested** (#1, #2). |
+| 8 | Build installs and runs on Android and iOS | **Partly** | Android: the 0.24.0 APK installed and all 5 stages played on the emulator in both layouts, English and Arabic, with sound and haptics plugin present. iOS: project and Codemagic workflow are ready, but no build has run (needs accounts, #19). |
 | 9 | Analytics events are logged and exportable | **Met** | All required events plus Build mode and orientation data. Settings → Playtest → Export play data; `npm run summarize` combines files (unit tests). |
 | 10 | All section 7 guardrails are respected | **Met** (review pending) | Fictional world and names; the player only defends. Intercepted threats burst into sparks; base hits only reduce the shield. No casualties, real weapons or gambling. The Independent Critic and Legal Advisor should still review before the test. |
 | 11 | README explains how to build, run, add a stage and add a threat or defence through data | **Met** | README sections: Run it, Build for phones, Add a stage, Add a threat or defence, Build mode, Economy, Portrait and landscape. |
@@ -59,7 +59,7 @@ This checks the prototype against `build-prompt.md`, section 11 (acceptance crit
 | Deliverable | Status |
 | --- | --- |
 | Source code and project files | This repository (git, branch `feature/3d-view`). |
-| Playable builds | Android APK: `builds/sky-shield-0.23.0-debug.apk`. iOS: TestFlight via Codemagic, instructions in README (not run yet). |
+| Playable builds | Android APK: `builds/sky-shield-0.24.0-debug.apk`. iOS: TestFlight via Codemagic, instructions in README (not run yet). |
 | Data files for 5 stages, 3 threats, 3 defences | `public/data/` (plus buildings and the boss). |
 | README, CHANGELOG, KNOWN_ISSUES | Yes. |
 | Test guide for the 30-player test | `docs/TEST_GUIDE.md`. |

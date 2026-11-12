@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.24.0 (milestone 24: device pass) — 2026-11-12
+- **Emulator pass** (Android 15 budget-phone emulator, test-hooks build, scripted player that reads the fire-control numbers):
+  - all 5 stages won in portrait (English) and landscape (Arabic), with sound running, callout subtitles shown, result screens and no page errors;
+  - boss stage on Medium after a fresh start: **58 fps landscape, 59 fps portrait** (0.8 % slow frames); start-up 4.4–5.2 s; memory 114 MB;
+  - sound costs nothing measurable (Web Audio running vs suspended, alternating);
+  - Android WebView has no speech voice, so callouts are the radio chirp plus subtitles there (as planned); the Haptics plugin is present.
+- **Fixed: a GPU memory leak between stages.** Each stage left about 60 geometries and materials behind (threat, launcher and blast models were removed but never freed), and long sessions slowed down (25 → 10 fps over four boss-stage starts on the emulator). New `disposeModel` frees them; the city's launcher models use it too. Counts now stay flat stage after stage. Changing the graphics level was checked and does not leak.
+- Docs: PERF_BUDGETS "Device pass (0.24.0)", KNOWN_ISSUES #1, #2, #22, ACCEPTANCE criteria 2, 7 and 8.
+- Tests: 182 (1 new in `tests/milestone24.test.ts`: disposal frees a model's own geometry and materials and keeps the shared ones).
+
 ## 0.23.0 (milestone 23: the audio system) — 2026-11-12
 - **Audio manager with four channels:** music, effects, voice and ambience, each with its own volume in Settings → Sound. Warning cues (siren, margin alert) skip ducking; a limiter keeps bursts from clipping.
 - **Realistic, spatial sound** (placeholder synthesis, no files):

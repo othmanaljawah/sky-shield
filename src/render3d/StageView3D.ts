@@ -47,6 +47,23 @@ const DARK = new MeshLambertMaterial({ color: 0x3c4660 });
 const GOLD = new MeshBasicMaterial({ color: 0xffd34d });
 const FLAME = new MeshBasicMaterial({ color: 0xffd34d });
 const COCKPIT = new MeshLambertMaterial({ color: 0xdff6ff, transparent: true, opacity: 0.85 });
+/** Colours shared by every model (kept when a model is disposed). */
+const SHARED_MATERIALS = new Set<Material>([WHITE, SLATE, DARK, GOLD, FLAME, COCKPIT]);
+
+/**
+ * Removes a model (or a whole group of them) and frees its GPU geometry and materials, keeping the
+ * shared shapes and colours other models still use.
+ */
+export function disposeModel(root: Object3D): void {
+  const sharedGeo = new Set<BufferGeometry>(Object.values(GEO));
+  root.removeFromParent();
+  root.traverse((o) => {
+    if (!(o instanceof Mesh)) return;
+    if (!sharedGeo.has(o.geometry)) o.geometry.dispose();
+    for (const m of Array.isArray(o.material) ? o.material : [o.material]) if (!SHARED_MATERIALS.has(m)) m.dispose();
+  });
+  root.clear();
+}
 
 interface ThreatModel {
   root: Group;
@@ -99,9 +116,17 @@ export class StageView3D {
 
   dispose(): void {
     this.group.removeFromParent();
-    this.reach.geometry.dispose();
-    this.reachEdge.geometry.dispose();
-    this.coverage.geometry.dispose();
+    // Free everything built for this stage (merged threat and launcher models, pooled blasts,
+    // overlays); only the shared shapes and colours stay. Without this every stage left about
+    // 60 geometries behind on the GPU, and long sessions slowed down (found in the 0.24.0 pass).
+    disposeModel(this.group);
+    this.threats.clear();
+    this.threatPool.clear();
+    this.interceptors.clear();
+    this.interceptorPool.length = 0;
+    this.blasts.clear();
+    this.blastPool.length = 0;
+    this.defenses.clear();
     this.world.dome.scale.y = DOME_HEIGHT;
     this.world.dome.visible = false;
     this.world.domeRim.material.opacity = RIM_OPACITY;

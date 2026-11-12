@@ -53,6 +53,28 @@ The districts add about 3,000 triangles (Medium) and **no draw calls**. Their wa
 
 The island replaces the old flat field in the same single ground mesh. On Medium and High three small extras add a draw call each: birds and flags (instanced) and the coast ripple ring. Low leaves them out and spends its last draw call on the countryside chunks, which now cover the whole island. The tilt-shift edge blur (`backdrop-filter`) is drawn on High only and never in battle; the vignette is a plain CSS gradient. In the browser on Medium, the city view drew 74 calls and 23k triangles. Each long-range launcher's radar dish adds 3 draw calls in battle.
 
+## Device pass (0.24.0): fire control and the audio system
+
+Same emulated budget phone and host GPU, after a fresh emulator start and a minute's cool-down, boss stage on Medium, scripted player that reads the fire-control numbers (salvos on tough targets), sound on (Web Audio running, Soft intensity):
+
+| Layout | Medium | Slow frames (> 33 ms) | Game work per frame (median) |
+| --- | --- | --- | --- |
+| Landscape | 58 fps | 0.8% | 2.7 ms |
+| Portrait | 59 fps | 0.8% | 2.6 ms |
+
+- **Busiest frame:** 120–127 draw calls and 42–48k triangles on Medium (Low about 116–120 calls and 38–41k; High about 220–235 calls and 85–94k). All inside the budgets.
+- **Start-up:** 4.4–5.2 s to the menu on a settled emulator (14.5 s on the first launch after boot while the emulator was still busy).
+- **Memory:** 114 MB total PSS; JavaScript heap 25–35 MB.
+- **Sound costs nothing measurable:** the boss stage with Web Audio running and with it suspended, alternating in one session: 59 / 59 / 59 / 49 fps (the 49 was with sound *off*).
+- **Play-through of all 5 stages** (scripted player, every stage won, no page errors):
+  - portrait, English: 41–59 fps;
+  - landscape, Arabic: 43–59 fps.
+  The boss stage is the slowest in both.
+
+**Leak found and fixed.** Every stage left about 60 GPU geometries behind: the merged threat and launcher models and the blast materials were removed from the scene but never freed. Over a session the emulator slowed from 25 to 10 fps across four boss-stage starts. `disposeModel` (StageView3D) now frees them, and the city's launcher models too. After the fix the count stays flat (74 → 85 once, then 85 over four more stages) and the frame rate no longer falls stage by stage. Changing the graphics level does not leak (61 / 65 / 76 geometries for Low / Medium / High every time).
+
+**Still noisy:** in a long session (30+ minutes of back-to-back runs) the emulator slowed down again, while the game's memory and object counts stayed flat. The game's own work per frame also rose (2.2 → 5 ms), which points at the emulator or the laptop (the CPU throttling or the host busy), not the game. Measure after a fresh start, as in the recipe below; a real phone is still needed (#1, #2).
+
 ## Device pass (0.18.0): the 360° city
 
 Emulated budget phone (Android 15, 2 cores, 2 GB, 720×1600), host GPU (Intel Iris Xe). Fresh emulator start, nothing else running on the host, boss stage (`w1_s5`), 360° scripted player, full city and Build mode buildings:

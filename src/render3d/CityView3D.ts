@@ -6,7 +6,7 @@
 import { BoxGeometry, BufferGeometry, ConeGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial, TorusGeometry } from 'three';
 import type { PlacedBuilding } from '../core/Profile';
 import type { CityDef, DefenseDef, InterceptorLevel, PadDef, PlotDef } from '../core/types';
-import { defenseModel, GEO, ModelBuilder, reachGeometry } from './StageView3D';
+import { defenseModel, disposeModel, GEO, ModelBuilder, reachGeometry } from './StageView3D';
 import { CITY_CENTER_Z } from './World3D';
 
 /** A defence shown on its launch pad in the city view. */
@@ -140,7 +140,7 @@ export class CityView3D {
     for (const [padId, m] of this.padModels) {
       const want = wanted.get(padId);
       if (want && m.key === `${want.def.defenseId}|${want.color}`) continue;
-      m.root.removeFromParent();
+      disposeModel(m.root);
       this.padModels.delete(padId);
     }
     for (const d of items) {
