@@ -1,4 +1,4 @@
-# Acceptance Status (0.22.0)
+# Acceptance Status (0.23.0)
 
 This checks the prototype against `build-prompt.md`, section 11 (acceptance criteria) and the updated section 3 (scope), on 2026-11-08.
 
@@ -34,6 +34,7 @@ This checks the prototype against `build-prompt.md`, section 11 (acceptance crit
 | 3D performance: budgets documented, level-of-detail models, low/medium/high quality | **Met** (real-device numbers pending) | docs/PERF_BUDGETS.md; budgets checked by unit tests; LOD countryside chunks; Graphics setting. |
 | Portrait and landscape layouts, both tested | **Met** (emulator, 0.18.0: all 5 stages won in both layouts; turning mid-battle pauses with a cover) | Both layouts play the same stage data; the same view circle fills the short side of the screen. Analytics compare the layouts so the playtest can choose. |
 | Calculated interception (section 6A): meeting point, margin colour, hit chance, salvo, ammo and cost, Assisted / Standard / Expert, fire-control display, failure reasons, loss replay | **Met** (0.22.0; playtest check pending) | The maths is in a pure module with unit tests (margin, hit chance, salvo, "a red shot never succeeds", hit rate matches the shown chance). Every shot is calculated and recorded; salvos are on in stage 4, ammo in stage 5. Fire-control display (0.21.0): predicted paths and impact points, meeting-point marker, margin colour with a word, live hit chance, ammo and cost, advisor tip. Assisted / Standard / Expert setting. Result screen (0.22.0): shots hit, and the top reasons why shots failed, each with a tip; a test checks that in real losses every failed order and every threat that got through has a reason. Loss replay (0.22.0): map and timeline (seen, launch, meeting point, city, margin). Checked in the browser in English landscape and Arabic portrait. Left for the playtest: can players explain a failed shot (#32). |
+| Realistic, spatial audio (section 10 / build prompt 9): positional sound with falloff and Doppler, off-screen threats heard from their side, city ambience by time of day that goes quiet at a siren, adaptive layered music, calm callouts in Arabic and English (can be turned off, with subtitles), separate volumes for music / effects / voice / ambience, ducking, haptics, Sound intensity (Soft default), invented siren, licensed or original sounds in a register | **Partly** (0.23.0) | All built, with synthesised placeholder sounds (allowed for the prototype; register in docs/AUDIO_LICENSES.md, no third-party audio). The rules are unit-tested (17 tests), including "a callout's time is never more than the truth" for every threat in stages 1–5. Every sound path ran in the browser without errors. Left: listening on a real phone, feeling the vibration, and a recorded voice (the device speech voice is a stand-in and often missing on Android) (#3). |
 | Original placeholder art only | **Met** | All models, icon and UI are original shapes drawn in code; no assets from other games. |
 | Service interfaces and stubs (ads, purchases, cloud save, save, analytics, localisation) | **Met** | `src/services`. |
 | Engine | Changed by agreement | Phaser 3 + three.js + Capacitor instead of Unity (chosen 2026-11-07, 3D added 2026-11-08). |
@@ -58,7 +59,7 @@ This checks the prototype against `build-prompt.md`, section 11 (acceptance crit
 | Deliverable | Status |
 | --- | --- |
 | Source code and project files | This repository (git, branch `feature/3d-view`). |
-| Playable builds | Android APK: `builds/sky-shield-0.22.0-debug.apk`. iOS: TestFlight via Codemagic, instructions in README (not run yet). |
+| Playable builds | Android APK: `builds/sky-shield-0.23.0-debug.apk`. iOS: TestFlight via Codemagic, instructions in README (not run yet). |
 | Data files for 5 stages, 3 threats, 3 defences | `public/data/` (plus buildings and the boss). |
 | README, CHANGELOG, KNOWN_ISSUES | Yes. |
 | Test guide for the 30-player test | `docs/TEST_GUIDE.md`. |

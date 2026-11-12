@@ -139,6 +139,19 @@ html[data-quality='high']:not([data-view='stage']) #game::before {
 .bonus { margin: 0; font-weight: 700; color: #2a8a55; }
 .panel.help h2 { font-size: 1.4rem; }
 
+/* ---------- callout subtitles (radar and fire-control voice) ---------- */
+.callout-sub {
+  position: absolute; left: 50%; transform: translateX(-50%);
+  top: calc(max(10px, env(safe-area-inset-top)) + 58px);
+  max-width: min(560px, 80vw); padding: 0.35rem 0.9rem; border-radius: 999px;
+  background: rgba(20, 35, 60, 0.82); color: #fff; font-weight: 700; font-size: 0.98rem; text-align: center;
+  border: 2px solid rgba(110, 200, 255, 0.7); pointer-events: none; z-index: 2;
+}
+.callout-sub[hidden] { display: none; }
+.callout-sub.shield_low, .callout-sub.too_late { border-color: #D55E00; }
+.callout-sub.boss, .callout-sub.last_wave { border-color: #E69F00; }
+html[data-orientation='portrait'] .callout-sub { top: calc(max(10px, env(safe-area-inset-top)) + 104px); max-width: 88vw; border-radius: 16px; }
+
 /* ---------- result debrief (why shots failed) ---------- */
 .panel.result { max-height: 100%; overflow-y: auto; }
 .debrief { display: flex; flex-direction: column; gap: 0.35rem; width: 100%; max-width: 30rem; }

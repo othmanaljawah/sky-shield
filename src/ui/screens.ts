@@ -187,6 +187,13 @@ export interface SettingsView {
   assist: boolean;
   quality: 'low' | 'medium' | 'high';
   difficulty: 'assisted' | 'standard' | 'expert';
+  voiceVolume: number;
+  ambienceVolume: number;
+  audioIntensity: 'soft' | 'normal' | 'full';
+  callouts: boolean;
+  subtitles: boolean;
+  haptics: boolean;
+  clearMix: boolean;
 }
 
 export function showSettings(
@@ -279,8 +286,6 @@ export function showSettings(
       ),
       h('div', { class: 'panel settings-panel' },
         group('menu.language', ['en', 'ar'] as Language[], s.language, (l) => t(`lang.${l}`), (l) => opts.onLanguage(l), (l) => ({ lang: l })),
-        slider('settings.music', s.musicVolume, (v) => opts.onChange({ musicVolume: v })),
-        slider('settings.sfx', s.sfxVolume, (v) => opts.onChange({ sfxVolume: v })),
         group('settings.difficulty', ['assisted', 'standard', 'expert'] as const, s.difficulty, (v) => t(`settings.difficulty_${v}`), (v) => opts.onChange({ difficulty: v })),
         h('p', { class: 'note' }, t('settings.difficulty_note')),
         group('settings.text_size', ['small', 'medium', 'large'] as const, s.textSize, (v) => t(`settings.text_${v}`), (v) => opts.onChange({ textSize: v })),
@@ -288,6 +293,20 @@ export function showSettings(
         ...toggle('s-cb', 'settings.color_blind', 'settings.color_blind_note', s.colorBlind, (v) => opts.onChange({ colorBlind: v })),
         group('settings.quality', ['low', 'medium', 'high'] as const, s.quality, (v) => t(`settings.quality_${v}`), (v) => opts.onChange({ quality: v })),
         h('p', { class: 'note' }, t('settings.quality_note')),
+      ),
+      // Sound: one volume per channel (music, effects, voice, ambience), intensity, callouts, haptics.
+      h('div', { class: 'panel settings-panel' },
+        h('h3', { class: 'section-title' }, t('settings.sound')),
+        slider('settings.music', s.musicVolume, (v) => opts.onChange({ musicVolume: v })),
+        slider('settings.sfx', s.sfxVolume, (v) => opts.onChange({ sfxVolume: v })),
+        slider('settings.voice', s.voiceVolume, (v) => opts.onChange({ voiceVolume: v })),
+        slider('settings.ambience', s.ambienceVolume, (v) => opts.onChange({ ambienceVolume: v })),
+        group('settings.intensity', ['soft', 'normal', 'full'] as const, s.audioIntensity, (v) => t(`settings.intensity_${v}`), (v) => opts.onChange({ audioIntensity: v })),
+        h('p', { class: 'note' }, t('settings.intensity_note')),
+        ...toggle('s-callouts', 'settings.callouts', 'settings.callouts_note', s.callouts, (v) => opts.onChange({ callouts: v })),
+        ...toggle('s-subtitles', 'settings.subtitles', 'settings.subtitles_note', s.subtitles, (v) => opts.onChange({ subtitles: v })),
+        ...toggle('s-clear', 'settings.clear_mix', 'settings.clear_mix_note', s.clearMix, (v) => opts.onChange({ clearMix: v })),
+        ...toggle('s-haptics', 'settings.haptics', 'settings.haptics_note', s.haptics, (v) => opts.onChange({ haptics: v })),
       ),
       h('div', { class: 'panel settings-panel' },
         h('h3', { class: 'section-title' }, t('settings.playtest')),

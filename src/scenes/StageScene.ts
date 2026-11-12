@@ -18,6 +18,7 @@ import { orientationFor, type Orientation } from '../core/orientation';
 import { Hud, type HudButton } from '../ui/Hud';
 import { showHelp, showHint, showPause, showResult } from '../ui/screens';
 import { showReplay } from '../ui/replay';
+import { StageAudio } from './StageAudio';
 import { debrief, replayIncidents } from '../core/debrief';
 import { openSettings } from '../app/settings';
 import { TEST_HOOKS } from '../app/testHooks';
@@ -72,6 +73,8 @@ export class StageScene extends Phaser.Scene {
   /** Part of the canvas not covered by the HUD (measured lazily; reset when the screen changes). */
   private freeRect: ScreenRect | null = null;
   private clock = 0;
+  /** Battle sound: positional effects, threat hums, callouts, siren, haptics. */
+  private stageAudio!: StageAudio;
   /** Coverage overlay switched on by the player (HUD toggle). */
   private coverageOn = false;
 
@@ -159,6 +162,7 @@ export class StageScene extends Phaser.Scene {
     this.input.on('gameout', release);
 
     this.hud = new Hud(ui, () => this.pause(), (key) => this.onHudButton(key));
+    this.stageAudio = new StageAudio(this.ctx, this.sim, this.stage, () => this.hud);
     // Leaving the app mid-stage (home button, app switch, closing) counts as a quit for drop-off analysis.
     let hiddenLogged = false;
     const onHidden = () => {
@@ -180,6 +184,7 @@ export class StageScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       ui.clearHud();
       this.view.dispose();
+      this.stageAudio.dispose();
       document.removeEventListener('visibilitychange', onHidden);
       window.removeEventListener('resize', onTurn);
       this.ctx.layoutLocked = false;
@@ -191,9 +196,10 @@ export class StageScene extends Phaser.Scene {
     services.analytics.log('stage_start', {
       stageId: this.stage.stageId, assisted: this.assisted, easyAssist: this.sim.assist != null, orientation: this.orientation,
       difficulty: this.difficulty,
+      audioIntensity: this.ctx.profile.settings.audioIntensity,
+      callouts: this.ctx.profile.settings.callouts,
       cityShield: this.cityFx.bonusShield, cityRechargePercent: Math.round((1 - this.cityFx.shieldRechargeScale) * 100), cityCoinPercent: this.cityFx.coinBonusPercent,
     });
-    services.audio.setMusic('stage');
     for (const id of this.earned) services.analytics.log('defense_bought', { defenseId: id, source: 'earned', stageId: this.stage.stageId, price: 0 });
 
     if (TEST_HOOKS) {
@@ -250,7 +256,14 @@ export class StageScene extends Phaser.Scene {
     this.ctx.world3d.update(visualDt);
     this.drawFx(visualDt);
     this.slowOverlay.setVisible(this.sim.threatTimeScale < 1);
-    this.hud.update(this.hudState(), visualDt);
+    const state = this.hudState();
+    this.hud.update(state, visualDt);
+    // Sound follows the view; a margin alert needs the selected threat's colour (not when blocked).
+    const f = state.fire;
+    const target = f && f.color && !f.blocked && Number.isFinite(f.margin)
+      ? { id: f.threatUid, color: f.color, covered: this.sim.interceptors.some((p) => p.targetId === f.threatUid) }
+      : null;
+    this.stageAudio.update(visualDt, this.paused, this.ended, target);
     // Music builds with how busy the sky is.
     const inView = this.sim.threats.filter((t) => this.sim.isVisible(t)).length;
     this.ctx.services.audio.setIntensity(this.ended ? 0 : Math.min(1, inView / 14));
@@ -454,40 +467,29 @@ export class StageScene extends Phaser.Scene {
 
   private handleEvents(events: SimEvent[]): void {
     const { ui, services } = this.ctx;
-    const sfx = services.audio;
     for (const e of events) {
+      // Sound and haptics for every event (positional, see StageAudio).
+      this.stageAudio.onEvent(e);
       switch (e.type) {
         case 'threat_destroyed':
           this.burst(e.threatId === 'drone_swarm' ? 10 : e.threatId === 'fast_rocket' ? 18 : e.threatId === 'carrier_boss' ? 90 : 40, e.x, e.y);
           if (e.threatId === 'carrier_boss') {
             this.cameras.main.flash(250, 255, 240, 200);
-            sfx.play('big_sparkle');
-          } else {
-            sfx.play('sparkle');
           }
           break;
         case 'threat_launched':
           this.burst(6, e.x, e.y);
-          sfx.play('drop');
           break;
         case 'threat_hit':
           this.view.flashThreat(e.id);
           break;
-        case 'blast':
-          sfx.play('pop');
-          break;
-        case 'wave_started':
-          sfx.play('wave');
-          break;
         case 'defense_moved':
-          sfx.play('click');
           this.countUse('moved');
           break;
         case 'fired': {
           const d = this.sim.defenses.find((x) => x.uid === e.defenseUid);
           if (d) this.countUse(d.def.defenseId);
           this.targets.push({ x: e.tx, y: e.ty, age: 0 });
-          sfx.play(d?.def.defenseId === 'long_range_aa' ? 'launch_heavy' : 'launch_light');
           break;
         }
         case 'base_hit':
@@ -495,9 +497,6 @@ export class StageScene extends Phaser.Scene {
           if (e.damage > 0) {
             this.cameras.main.shake(140, 0.004);
             this.ctx.world3d.shake(0.14, 0.004);
-            sfx.play('thud');
-          } else {
-            sfx.play('pop'); // fully absorbed by the energy shield
           }
           break;
         case 'shot_resolved': {
@@ -515,12 +514,10 @@ export class StageScene extends Phaser.Scene {
           if (e.reason !== 'not_interceptor' && p) {
             const v = this.toViewport(p.x, p.y);
             ui.toast(ui.loc.t(`feedback.${e.reason}`), v.x, v.y);
-            sfx.play('blocked');
           }
           break;
         }
         case 'shield_on': {
-          sfx.play('shield');
           const d = this.sim.defenses.find((x) => x.uid === e.defenseUid);
           if (d) {
             this.countUse(d.def.defenseId);
@@ -529,7 +526,6 @@ export class StageScene extends Phaser.Scene {
           break;
         }
         case 'ability_used':
-          sfx.play('slow');
           this.countUse(e.abilityId);
           services.analytics.log('ability_used', { stageId: this.stage.stageId, abilityId: e.abilityId, timeSeconds: round1(this.sim.time) });
           break;
@@ -749,6 +745,7 @@ export class StageScene extends Phaser.Scene {
       shotsTooLate: this.sim.shots.filter((s) => s.outcome === 'too_late').length,
       costSpent: this.sim.costSpent,
       reachedCity: report.reached,
+      callouts: this.stageAudio.said,
       ...failures,
       ...usage,
     });
@@ -790,7 +787,7 @@ export class StageScene extends Phaser.Scene {
 
     // Short pause so the last sparks land before the result panel.
     this.time.delayedCall(900, () => {
-      services.audio.play(won ? 'win' : 'lose');
+      this.stageAudio.end(won);
       result();
     });
   }

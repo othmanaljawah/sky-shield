@@ -51,11 +51,15 @@ export class MenuScene extends Phaser.Scene {
   }
 
   update(_time: number, deltaMs: number): void {
-    this.ctx.world3d.update(Math.min(deltaMs / 1000, 0.05));
+    const w3d = this.ctx.world3d;
+    w3d.update(Math.min(deltaMs / 1000, 0.05));
+    // City ambience follows the view and the day/night clock (more birds by day, crickets at night).
+    this.ctx.services.audio.setAmbience(w3d.mode3d === 'city' ? 'city' : 'menu', w3d.night);
   }
 
   private showMain(devStage: string | null): void {
     const { profile, ui, services } = this.ctx;
+    services.audio.setMusic('menu');
     syncCityDefenses(this.ctx); // owned defences or colours may have changed (workshop, settings)
     showMenu(ui, {
       coins: profile.wallet.balance,
@@ -84,6 +88,8 @@ export class MenuScene extends Phaser.Scene {
     let previewId: string | null = null;
     let intro = !profile.hasSeenHint(CITY_INTRO);
     world3d.setMode('city');
+    // Build mode gets the calmest music.
+    services.audio.setMusic('city');
     syncCityDefenses(this.ctx);
     world3d.cityView?.setLocked(city.lockedPlots());
     const select = (plotId: string | null) => {

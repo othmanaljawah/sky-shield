@@ -54,7 +54,7 @@ For each player, record player number, age group, language, device and the follo
 | **Portrait or landscape?** | Which way did they hold the phone without being told? Did they turn it during a stage (the game pauses and asks them to turn back)? Was aiming easier one way? Note the device's screen size. |
 | Did adaptive help appear ("Need a hand?") and did it help? | Stage, outcome |
 | Text, Arabic and layout issues | Anything unclear, cut off, mirrored wrongly, or too small |
-| Sound | Too loud, annoying, or pleasant? Did they turn it down? |
+| Sound | Too loud, annoying, or pleasant? Did they turn it down? Did any sound feel scary (siren, bursts)? Did the voice callouts or subtitles help them find threats ("it said north-east")? Did children's parents prefer Soft? (`audioIntensity`, `callouts` in the export) |
 | Stability | Crashes, freezes, slowdowns (note the stage and what was on screen) |
 | Content concerns | Anything that felt scary, violent or inappropriate for children |
 

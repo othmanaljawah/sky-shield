@@ -10,7 +10,11 @@ const TEXT_SCALE: Record<TextSize, number> = { small: 0.9, medium: 1, large: 1.2
 /** Pushes current settings to audio, text size and colour mode. Call at startup and after every change. */
 export function applySettings(ctx: AppContext): void {
   const s = ctx.profile.settings;
-  ctx.services.audio.setVolumes(s.musicVolume, s.sfxVolume);
+  ctx.services.audio.setMix({
+    music: s.musicVolume, sfx: s.sfxVolume, voice: s.voiceVolume, ambience: s.ambienceVolume,
+    intensity: s.audioIntensity, clearMix: s.clearMix,
+  });
+  ctx.services.haptics.setEnabled(s.haptics, s.audioIntensity);
   const root = document.documentElement;
   root.style.setProperty('--ui-scale', String(TEXT_SCALE[s.textSize] ?? 1));
   root.dataset.colorBlind = String(s.colorBlind);
@@ -30,6 +34,10 @@ export function openSettings(ctx: AppContext, onBack: () => void): void {
       applySettings(ctx);
       // Let players hear the new effects volume right away.
       if (change.sfxVolume != null) services.audio.play('click');
+      if (change.voiceVolume != null) services.audio.play('chirp');
+      // Let players hear what the intensity setting does.
+      if (change.audioIntensity != null) services.audio.play('pop');
+      if (change.haptics) services.haptics.pulse('impact');
       void profile.persist();
     },
     onLanguage: async (lang) => {

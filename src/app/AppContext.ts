@@ -4,7 +4,7 @@ import type { City } from '../core/City';
 import type { GameContent } from '../core/types';
 import type { Orientation } from '../core/orientation';
 import type {
-  IAdsService, IAnalyticsService, IAudioService, ICloudSaveService, IFileExportService, ILocalizationService, IPurchaseService, ISaveService,
+  IAdsService, IAnalyticsService, IAudioService, ICloudSaveService, IFileExportService, IHapticsService, ILocalizationService, IPurchaseService, ISaveService,
 } from '../services/interfaces';
 import type { UiRoot } from '../ui/UiRoot';
 import type { World3D } from '../render3d/World3D';
@@ -30,6 +30,7 @@ export interface AppContext {
     save: ISaveService;
     analytics: IAnalyticsService;
     audio: IAudioService;
+    haptics: IHapticsService;
     exporter: IFileExportService;
     ads: IAdsService;
     purchases: IPurchaseService;

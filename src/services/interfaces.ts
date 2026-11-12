@@ -1,6 +1,8 @@
 // Platform service contracts. Game code depends only on these interfaces, so a
 // local or stub implementation can be swapped for a real one later.
 
+import type { AmbienceContext, AudioIntensity, HapticEvent, Listener, MusicMode } from '../core/audioMix';
+
 export type Language = 'en' | 'ar';
 
 export interface ILocalizationService {
@@ -67,19 +69,70 @@ export type SfxName =
   | 'wave'
   | 'win'
   | 'lose'
-  | 'coin';
+  | 'coin'
+  /** Margin alert: the selected threat just turned red (always cuts through the mix). */
+  | 'alert'
+  /** Radar ping from the direction of a new wave. */
+  | 'ping'
+  /** Short radio tone before a callout (also stands in for the voice where none is available). */
+  | 'chirp';
 
-export type MusicMode = 'menu' | 'stage' | 'off';
+export type { MusicMode, AmbienceContext, AudioIntensity, Listener, HapticEvent } from '../core/audioMix';
 
-/** Sound effects and music with separate volumes. */
+/** The audio manager's mix: one volume per channel (0..1), the intensity setting and the clear mix. */
+export interface AudioMixSettings {
+  music: number;
+  sfx: number;
+  voice: number;
+  ambience: number;
+  intensity: AudioIntensity;
+  /** Hearing-friendly mix: music and ambience lower, cues and speech clearer. */
+  clearMix: boolean;
+}
+
+/** A moving sound source (a threat in flight), in map units. */
+export interface MovingSound {
+  id: number;
+  kind: 'rocket' | 'drone' | 'heavy' | 'boss';
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+}
+
+/**
+ * The audio manager: music, effects, voice and ambience on separate channels, positional
+ * effects, ducking, and the intensity setting (see core/audioMix.ts for the rules).
+ */
 export interface IAudioService {
-  play(sfx: SfxName): void;
+  /** Plays an effect; with `at` (map point) it comes from there (pan, distance, muffling). */
+  play(sfx: SfxName, at?: { x: number; y: number }): void;
   setMusic(mode: MusicMode): void;
   /** 0..1: how busy the stage is; music builds with it. */
   setIntensity(level: number): void;
-  setVolumes(music: number, sfx: number): void;
+  setMix(mix: AudioMixSettings): void;
+  /** The battle view the positional sounds are heard from; null outside battles. */
+  setListener(listener: Listener | null): void;
+  /** Threats in flight: the nearest few hum from where they are, with a gentle Doppler shift. */
+  setThreats(list: MovingSound[]): void;
+  setAmbience(context: AmbienceContext, night: number): void;
+  /** The invented warning tone; the city ambience goes quiet while it sounds. */
+  siren(): void;
+  /** The energy shield's hum while it is up. */
+  setShieldHum(on: boolean): void;
+  /**
+   * A calm voice callout: a radio chirp, then the device's speech voice where one exists for the
+   * language (placeholder until a recorded voice). Ducks the other channels while it plays.
+   */
+  say(text: string, lang: string, at?: { x: number; y: number }): void;
   /** Browsers only allow sound after a user gesture; call from the first tap. */
   unlock(): void;
+}
+
+/** Light vibration for launches and impacts; does nothing where vibration isn't supported. */
+export interface IHapticsService {
+  setEnabled(on: boolean, intensity: AudioIntensity): void;
+  pulse(event: HapticEvent): void;
 }
 
 export type ExportResult = 'shared' | 'downloaded' | 'failed';

@@ -19,6 +19,7 @@ import { StubAdsService, StubCloudSaveService, StubPurchaseService } from './ser
 import { UiRoot } from './ui/UiRoot';
 import { applySettings } from './app/settings';
 import { WebAudioService } from './services/AudioService';
+import { HapticsService } from './services/HapticsService';
 import { FileExportService } from './services/FileExportService';
 import { TEST_HOOKS } from './app/testHooks';
 import { SCREEN_SIZES, World3D } from './render3d/World3D';
@@ -72,6 +73,7 @@ async function start(): Promise<void> {
       save,
       analytics: new LocalAnalyticsService(localStorage, __APP_VERSION__),
       audio: new WebAudioService(),
+      haptics: new HapticsService(),
       exporter: new FileExportService(),
       ads: new StubAdsService(),
       purchases: new StubPurchaseService(),

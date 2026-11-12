@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.23.0 (milestone 23: the audio system) — 2026-11-12
+- **Audio manager with four channels:** music, effects, voice and ambience, each with its own volume in Settings → Sound. Warning cues (siren, margin alert) skip ducking; a limiter keeps bursts from clipping.
+- **Realistic, spatial sound** (placeholder synthesis, no files):
+  - launch whooshes, mid-air bursts with a crack and a boom, a round thud on shield hits, radar pings;
+  - effects come from where they are on screen, follow the turned or zoomed view, fall off with distance and are muffled (never silent) off screen;
+  - the four threats nearest the city hum from their direction with a gentle Doppler shift (±6 % at most).
+- **Ducking:** callouts duck music, ambience and effects so explosions never drown out the voice; margin alerts and the siren duck too.
+- **City ambience:** wind, traffic and passing cars, crowd, birds, crickets and a rare distant bell; it changes with the day/night clock, thins out in battle and goes quiet under the siren.
+- **Adaptive music:** five layered stems. Calm in the menu, calmest in "My city", building with the wave in a stage; short victory and gentle defeat themes.
+- **Invented siren:** a stepped three-note chime (no sweep, no two-tone alternation), on the first wave and when the boss comes.
+- **Radar and fire-control callouts** with subtitles: approach direction and an honest "about N seconds" at each wave (a test checks it is never more than the truth for every threat in stages 1–5, and it counts down if a callout waits), Big Carrier, last wave, shield low, and "too late for that one" with a margin alert when the selected threat turns red. A radio chirp plays, and the device's speech voice is used where it has the language (stand-in for a recorded voice).
+- **Haptics:** light vibration for launches and impacts (Capacitor Haptics 8.0.2 on phones; `navigator.vibrate` in browsers).
+- **Settings → Sound:** music, effects, voice callouts and city sounds volumes; Sound intensity Soft (default) / Normal / Full; radar callouts, subtitles, Clear mix (hearing-friendly) and vibration toggles. Older saves get the defaults.
+- `src/core/audioMix.ts` (pure rules), `src/services/AudioService.ts` (rewritten), `src/services/HapticsService.ts`, `src/scenes/StageAudio.ts`.
+- **License register:** `docs/AUDIO_LICENSES.md` (every sound is original synthesis; no third-party audio).
+- **Analytics:** `stage_start` adds `audioIntensity` and `callouts`; `stage_win` / `stage_fail` add `callouts` (how many were said).
+- Tests: 181 (17 new in `tests/milestone23.test.ts`).
+
 ## 0.22.0 (milestone 22: failure reasons and the loss replay) — 2026-11-12
 - **Every failed interception is explained** (section 6A fairness rule). The result screen shows "Shots: X of Y hit", how many threats reached the city, and up to three reasons with a count and a tip each:
   - too late, low hit chance, missed at good odds, jammed (not used in World 1), hit but not stopped;

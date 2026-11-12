@@ -85,7 +85,7 @@ After any change to the game, run `npm run cap:sync` to copy the new web build i
 2. Allow "install unknown apps" when asked.
 3. Or, with USB debugging on, run:
    ```bash
-   adb install -r builds/sky-shield-0.22.0-debug.apk
+   adb install -r builds/sky-shield-0.23.0-debug.apk
    ```
    `adb` is in the SDK's `platform-tools` folder.
 
@@ -136,7 +136,7 @@ public/
   i18n/en.json, ar.json   every on-screen string
 src/
   core/        game rules only, no rendering (StageSim, Wallet, Profile, content loader)
-  services/    service interfaces + local/stub implementations (save, analytics, ads, purchases, cloud, localisation)
+  services/    service interfaces + local/stub implementations (save, analytics, audio, haptics, ads, purchases, cloud, localisation)
   scenes/      Phaser scenes: pass taps to core/, draw 2D effects (sparks, aim markers, health bars)
   render3d/    three.js 3D world: city, countryside, dome (World3D), moving models (StageView3D),
                city-builder camera (CityCamera), Build mode plots and buildings (CityView3D),
@@ -231,10 +231,18 @@ Adding a building type with an existing effect needs only data plus a model: the
 
 ## Settings, audio and accessibility
 
-- **Settings** (menu ⚙️ or pause menu): language, music and sound-effects volume, text size (S/M/L), colour-blind friendly colours and graphics quality (Low/Medium/High; the first launch picks Low or Medium from the phone's cores and memory). They are saved with the player profile.
-- **Audio** goes through `IAudioService`.
-  - The current `WebAudioService` synthesises placeholder sounds and music, with no files.
-  - To use produced audio later, write another implementation of the same interface; game code calls only `play('pop')`, `setMusic('stage')` and so on.
+- **Settings** (menu ⚙️ or pause menu): language, fire-control help, text size (S/M/L), easy assist, colour-blind friendly colours, graphics quality (Low/Medium/High; the first launch picks Low or Medium from the phone's cores and memory), and the **Sound** section below. They are saved with the player profile.
+- **Sound settings:** four volumes (music, effects, voice callouts, city sounds); **Sound intensity** Soft (default, for children) / Normal / Full, where Soft lowers the bass, sharp bursts and the siren; radar callouts on/off; subtitles on/off; **Clear mix** (hearing-friendly: quieter music and city sounds); vibration on/off.
+- **Audio** goes through `IAudioService` (`src/services/AudioService.ts`). The rules are pure functions in `src/core/audioMix.ts`, with tests. Battle sound is wired in `src/scenes/StageAudio.ts`.
+  - **Channels:** music, effects, voice and ambience each have a volume. Warning cues (the siren, margin alerts) skip the ducking so they always cut through. A limiter on the output keeps many bursts from clipping.
+  - **Positional sound:** effects with a map position (launches, bursts, impacts, radar pings) are panned to where they are on screen, follow the view when it turns or zooms, get quieter with distance, and are muffled off screen, but never silent, so threats are heard from their side. The four threats nearest the city hum (rocket rush, drone buzz, heavy rumble, carrier drone) with a gentle Doppler shift (at most ±6 %).
+  - **Ducking:** while a callout plays, music drops to 40 %, city sounds to 35 % and effects to 55 %; a margin alert and the siren duck too; the city goes quiet under the siren.
+  - **Ambience:** wind, traffic and passing cars, crowd murmur, birds, crickets and a rare distant bell. It changes with the day/night clock in "My city" and the title screen, and thins out in battle.
+  - **Music:** five layers (pad, bass, melody, percussion, tension). Calm in the menu and calmest in "My city"; in a stage the layers and tempo build with how busy the sky is; a short theme after a win and a gentle one after a loss.
+  - **Siren:** an invented stepped three-note chime (not a sweep, not a two-tone alternation), on the first wave and when the boss comes.
+  - **Callouts:** "North-east: threats approaching, about 12 seconds." at each wave, plus the Big Carrier, last wave, shield low, and "too late for that one" when the selected threat's margin turns red. The time is an honest lower bound (a test checks every threat in stages 1–5) and is counted down if a callout waits. Each callout plays a radio chirp, shows a subtitle, and uses the device's speech voice where it has one for the language (a stand-in for a recorded voice).
+  - **Haptics** (`HapticsService`, Capacitor Haptics on phones, `navigator.vibrate` in browsers that have it): light for launches, stronger for shield hits (always light on Soft).
+  - Every sound is synthesised in code; see the license register [docs/AUDIO_LICENSES.md](docs/AUDIO_LICENSES.md). To use produced audio later, write another implementation of the same interface.
 - **Colour-blind colours:** add `colorBlindColor` next to `color` for any new threat, defence or ability. A test checks every one has it and that no two threats share a colour.
 - **Easy assist** (Settings): bigger interceptor blasts, slower threats, larger tap targets and buttons. Its strength is set in `public/data/assist.json`, and validation keeps it helpful-only.
 

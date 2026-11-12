@@ -79,6 +79,17 @@ export class Hud {
   private lastShield = -1;
   private radarClock = 0;
   private pulse = 0;
+  private readonly subtitle: HTMLElement;
+  private subtitleTimer: ReturnType<typeof setTimeout> | null = null;
+
+  /** Shows a callout's subtitle for a few seconds (`kind` styles warnings differently). */
+  showSubtitle(text: string, kind: string, seconds = 3): void {
+    this.subtitle.textContent = text;
+    this.subtitle.className = `callout-sub ${kind}`;
+    this.subtitle.hidden = false;
+    if (this.subtitleTimer) clearTimeout(this.subtitleTimer);
+    this.subtitleTimer = setTimeout(() => { this.subtitle.hidden = true; }, seconds * 1000);
+  }
 
   constructor(private readonly ui: UiRoot, private readonly onPause: () => void, private readonly onButton: (key: string) => void) {
     const t = ui.loc.t.bind(ui.loc);
@@ -95,6 +106,8 @@ export class Hud {
       swatch(COVERAGE_COLORS.strong, 'hud.coverage_strong'), swatch(COVERAGE_COLORS.weak, 'hud.coverage_weak'), swatch(COVERAGE_COLORS.none, 'hud.coverage_none'));
     // Taps on the panel never reach the battle underneath.
     this.fcPanel = h('div', { class: 'fire-control', 'aria-live': 'polite', onpointerdown: (e: Event) => e.stopPropagation() });
+    // Subtitles for radar and fire-control callouts (a visual alternative to the voice).
+    this.subtitle = h('div', { class: 'callout-sub', role: 'status', 'aria-live': 'polite', hidden: true });
     ui.hudLayer.replaceChildren(
       h('div', { class: 'hud-top' },
         h('div', { class: 'shield' },
@@ -107,6 +120,7 @@ export class Hud {
         h('button', { class: 'btn icon', 'aria-label': t('hud.pause'), onclick: () => this.onPause() }, 'II'),
       ),
       this.legend,
+      this.subtitle,
       this.fcPanel,
       this.buttonBar,
       this.radar,

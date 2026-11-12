@@ -3,6 +3,7 @@
 
 import type { ISaveService, Language } from '../services/interfaces';
 import { Wallet, type WalletEvent } from './Wallet';
+import { AUDIO_INTENSITIES, type AudioIntensity } from './audioMix';
 
 export const PROFILE_VERSION = 1;
 const SAVE_KEY = 'profile';
@@ -53,11 +54,32 @@ export interface Settings {
   quality: GraphicsQuality;
   /** Fire-control help level; Assisted is the default for children and new players. */
   difficulty: Difficulty;
+  /** 0..1: radar and fire-control callouts. */
+  voiceVolume: number;
+  /** 0..1: city sounds (traffic, birds, wind). */
+  ambienceVolume: number;
+  /** Realistic Audio Intensity: Soft (default, for children) lowers bass, sharp blasts and the siren. */
+  audioIntensity: AudioIntensity;
+  /** Radar and fire-control callouts (voice and subtitles). */
+  callouts: boolean;
+  /** Subtitles for callouts. */
+  subtitles: boolean;
+  /** Light vibration for launches and impacts. */
+  haptics: boolean;
+  /** Hearing-friendly mix: music and ambience lower, cues and speech clearer. */
+  clearMix: boolean;
 }
 
 export const DEFAULT_SETTINGS: Omit<Settings, 'language'> = {
   musicVolume: 0.6,
   sfxVolume: 0.8,
+  voiceVolume: 0.8,
+  ambienceVolume: 0.5,
+  audioIntensity: 'soft',
+  callouts: true,
+  subtitles: true,
+  haptics: true,
+  clearMix: false,
   textSize: 'medium',
   colorBlind: false,
   assist: false,
@@ -235,6 +257,9 @@ export class Profile {
     const s = { ...this.data.settings, ...change };
     s.musicVolume = Math.max(0, Math.min(1, s.musicVolume));
     s.sfxVolume = Math.max(0, Math.min(1, s.sfxVolume));
+    s.voiceVolume = Math.max(0, Math.min(1, s.voiceVolume));
+    s.ambienceVolume = Math.max(0, Math.min(1, s.ambienceVolume));
+    if (!AUDIO_INTENSITIES.includes(s.audioIntensity)) s.audioIntensity = DEFAULT_SETTINGS.audioIntensity;
     if (!QUALITIES.includes(s.quality)) s.quality = DEFAULT_SETTINGS.quality;
     if (!DIFFICULTIES.includes(s.difficulty)) s.difficulty = DEFAULT_SETTINGS.difficulty;
     this.data.settings = s;
