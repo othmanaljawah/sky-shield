@@ -85,7 +85,7 @@ After any change to the game, run `npm run cap:sync` to copy the new web build i
 2. Allow "install unknown apps" when asked.
 3. Or, with USB debugging on, run:
    ```bash
-   adb install -r builds/sky-shield-0.20.0-debug.apk
+   adb install -r builds/sky-shield-0.21.0-debug.apk
    ```
    `adb` is in the SDK's `platform-tools` folder.
 
@@ -257,7 +257,12 @@ To get the data out, use **Settings → Playtest → Export play data**. `npm ru
 
 ## Controls
 
-- **Fire:** tap a threat to fire the selected launcher at it; hold to keep firing at threats under the finger. Tapping empty sky fires nothing. The launcher computes the meeting point (shown by the marker) and the hit chance; a miss or a shot that is too late is labelled where it happens. (The full fire-control panel with margin colour, hit chance and salvos arrives in 0.21.)
+- **Fire control:**
+  - Tap a threat to select it. A ring marks it, and the panel at the bottom shows when it lands, the interceptor's flight time, the margin (with a word: Comfortable, Tight or Too late), the hit chance, and (stage 5) interceptors left and the cost against what it stops.
+  - Every threat in view shows its predicted path and impact point. A ring in the margin colour marks where the selected launcher would meet it.
+  - Press **Fire** (or tap the selected threat again) for one interceptor, or **Fire ×2** (stages 4 and 5) for a salvo. Desktop: Space and Shift+Space.
+  - Tapping empty sky fires nothing. "Missed" and "Too late" appear where a shot fails.
+  - **Settings → Fire-control help:** *Assisted* (default) adds an advisor tip and picks the best launcher; *Standard* shows the numbers and you choose the launcher; *Expert* shows only the two times.
 - **Switch launcher:** tap a launcher button at the bottom, or tap the launcher itself.
 - **Move a launcher:** press it and drag it to another pad (free pads light up). It turns to face away from the city there.
 - **Turn and zoom the view:** two fingers (twist to turn, pinch to zoom). Desktop: mouse wheel, Q / E, arrow keys.

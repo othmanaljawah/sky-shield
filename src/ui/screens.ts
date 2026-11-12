@@ -161,6 +161,7 @@ export interface SettingsView {
   colorBlind: boolean;
   assist: boolean;
   quality: 'low' | 'medium' | 'high';
+  difficulty: 'assisted' | 'standard' | 'expert';
 }
 
 export function showSettings(
@@ -255,6 +256,8 @@ export function showSettings(
         group('menu.language', ['en', 'ar'] as Language[], s.language, (l) => t(`lang.${l}`), (l) => opts.onLanguage(l), (l) => ({ lang: l })),
         slider('settings.music', s.musicVolume, (v) => opts.onChange({ musicVolume: v })),
         slider('settings.sfx', s.sfxVolume, (v) => opts.onChange({ sfxVolume: v })),
+        group('settings.difficulty', ['assisted', 'standard', 'expert'] as const, s.difficulty, (v) => t(`settings.difficulty_${v}`), (v) => opts.onChange({ difficulty: v })),
+        h('p', { class: 'note' }, t('settings.difficulty_note')),
         group('settings.text_size', ['small', 'medium', 'large'] as const, s.textSize, (v) => t(`settings.text_${v}`), (v) => opts.onChange({ textSize: v })),
         ...toggle('s-assist', 'settings.assist', 'settings.assist_note', s.assist, (v) => opts.onChange({ assist: v })),
         ...toggle('s-cb', 'settings.color_blind', 'settings.color_blind_note', s.colorBlind, (v) => opts.onChange({ colorBlind: v })),

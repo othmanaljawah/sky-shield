@@ -241,8 +241,44 @@ html[dir='rtl'] .bar { transform: scaleX(-1); } /* bar drains toward the reading
 .coverage-legend[hidden] { display: none; }
 .coverage-legend .legend-item { display: flex; align-items: center; gap: 0.3rem; }
 .coverage-legend .swatch { width: 12px; height: 12px; border-radius: 3px; }
-/* Portrait: above the launcher row, clear of the radar in the top corner. */
-html[data-orientation='portrait'] .coverage-legend { top: auto; bottom: calc(max(10px, env(safe-area-inset-bottom)) + 66px); inset-inline: 12px; justify-content: center; }
+
+/* Fire-control panel (section 6A): bottom centre between the launcher dock and the radar in
+   landscape; a full-width card above the launcher row in portrait. */
+.fire-control {
+  position: absolute; bottom: max(10px, env(safe-area-inset-bottom));
+  left: 50%; transform: translateX(-50%);
+  width: min(560px, calc(100vw - 2 * clamp(120px, 20vh, 190px)));
+  display: flex; flex-direction: column; gap: 0.3rem;
+  background: var(--panel); border-radius: 16px; padding: 0.45rem 0.7rem;
+  font-size: 0.85rem; pointer-events: auto;
+  box-shadow: 0 4px 14px rgba(29, 42, 68, 0.25);
+}
+.fire-control.empty { width: auto; border-radius: 999px; padding: 0.35rem 0.9rem; opacity: 0.92; }
+.fc-pick { font-weight: 700; }
+.fc-head { display: flex; align-items: baseline; gap: 0.6rem; flex-wrap: wrap; }
+.fc-name { font-weight: 800; font-size: 0.95rem; }
+.fc-via { color: #5a6680; }
+.fc-numbers { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.fc-chip { background: #eef3fa; border-radius: 999px; padding: 0.12rem 0.55rem; font-weight: 700; white-space: nowrap; border: 2px solid transparent; }
+.fc-chip.margin { background: #fff; }
+.fc-chip.margin.red { color: #a3330f; }
+.fc-chip.chance { background: #e3f1ff; }
+.fc-chip.low { background: #ffe3d6; }
+.fc-advice { margin: 0; font-weight: 700; color: #2b4f7a; }
+.fc-advice.too_late, .fc-advice.blocked { color: #a3330f; }
+.fc-actions { display: flex; align-items: center; gap: 0.5rem; justify-content: flex-end; }
+.fc-status { margin-inline-end: auto; color: #5a6680; font-weight: 700; }
+.fc-fire { min-width: 92px; padding-block: 0.4rem; }
+html[data-assist='true'] .fc-fire { min-height: 54px; min-width: 110px; }
+html[data-orientation='portrait'] .fire-control {
+  left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right));
+  transform: none; width: auto; bottom: calc(max(10px, env(safe-area-inset-bottom)) + 66px);
+}
+html[data-orientation='portrait'] .fire-control.empty { left: 50%; right: auto; transform: translateX(-50%); }
+html[data-orientation='portrait'] .coverage-legend {
+  top: calc(max(10px, env(safe-area-inset-top)) + 96px); bottom: auto;
+  inset-inline-start: max(12px, env(safe-area-inset-left)); inset-inline-end: auto; justify-content: flex-start;
+}
 
 /* Round radar of the whole battle map, in the bottom corner opposite the launcher dock. */
 .radar {

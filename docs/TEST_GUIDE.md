@@ -36,7 +36,10 @@ For each player, record player number, age group, language, device and the follo
 | Question | What to write down |
 | --- | --- |
 | Did they understand *tap to fire* without help? | Time until first deliberate shot; any confusion |
-| Did they lead moving targets (aim ahead)? | Yes / after a few tries / never |
+| Did they **read the fire-control panel** before firing? | Looked at the margin colour or hit chance? Waited for green? Or just tapped twice? |
+| **Can they explain why a shot failed?** (ask after a miss or "Too late") | Their words. Pass = they name the reason (too late, low chance, out of range, blind spot, out of interceptors). |
+| Did they use **Fire ×2** (stages 4–5)? Did they notice the interceptor counter (stage 5)? | `used_salvo` in the export; note if they ran out. |
+| Which **fire-control help** did they play with? | `difficulty` in the export (Assisted is the default; note if anyone changed it). |
 | Did they discover **switching launchers** (stage 2)? | Tapped buttons? Tapped launchers? |
 | Did they **move launchers to the side the arrows show** (stage 2 onward)? | Dragged a launcher to another pad? Looked at the radar before a wave? Lost track of where threats came from? |
 | Did they **turn or zoom the view**, or use 🎯 and the coverage button? | Two-finger twist found without help? Used 🎯 when a threat was off screen? (`used_focus`, `used_coverage` in the export) |

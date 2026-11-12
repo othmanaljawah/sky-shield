@@ -1,4 +1,4 @@
-# Acceptance Status (0.20.0)
+# Acceptance Status (0.21.0)
 
 This checks the prototype against `build-prompt.md`, section 11 (acceptance criteria) and the updated section 3 (scope), on 2026-11-08.
 
@@ -33,7 +33,7 @@ This checks the prototype against `build-prompt.md`, section 11 (acceptance crit
 | City scene: grid plots; 5+ variants each of houses, apartments and shops; school, hospital with ambulance, power station, water plant, helipad/airfield, park, fire station; roads with cars and buses; pedestrians; defence equipment; day/night | **Met** (0.16.0) | Power station and water plant are the Build mode buildings; everything else is the ready-made districts (render3d/CityDistricts.ts). Variety and placement are checked by tests. | Buildings have light, capped effects in battles. Cars, citizens and a 150 s day/night cycle; battles stay in daylight. |
 | 3D performance: budgets documented, level-of-detail models, low/medium/high quality | **Met** (real-device numbers pending) | docs/PERF_BUDGETS.md; budgets checked by unit tests; LOD countryside chunks; Graphics setting. |
 | Portrait and landscape layouts, both tested | **Met** (emulator, 0.18.0: all 5 stages won in both layouts; turning mid-battle pauses with a cover) | Both layouts play the same stage data; the same view circle fills the short side of the screen. Analytics compare the layouts so the playtest can choose. |
-| Calculated interception (section 6A): meeting point, margin colour, hit chance, salvo, ammo and cost, Assisted / Standard / Expert, fire-control display, failure reasons, loss replay | **Partly** (0.20.0) | The maths is in a pure module with unit tests (margin, hit chance, salvo, "a red shot never succeeds", hit rate matches the shown chance). Every shot is calculated and recorded, salvos are on in stage 4, ammo in stage 5. Still to do: the fire-control display and difficulty levels (milestone 21), failure reasons on the result screen and the loss replay (milestone 22) (#32). |
+| Calculated interception (section 6A): meeting point, margin colour, hit chance, salvo, ammo and cost, Assisted / Standard / Expert, fire-control display, failure reasons, loss replay | **Partly** (0.21.0) | The maths is in a pure module with unit tests (margin, hit chance, salvo, "a red shot never succeeds", hit rate matches the shown chance). Every shot is calculated and recorded; salvos are on in stage 4, ammo in stage 5. Fire-control display (0.21.0): predicted paths and impact points, meeting-point marker, margin colour with a word, live hit chance, ammo and cost, advisor tip. Assisted / Standard / Expert setting. Still to do: failure reasons on the result screen and the loss replay (milestone 22), and the playtest check that players can explain a failed shot (#32). |
 | Original placeholder art only | **Met** | All models, icon and UI are original shapes drawn in code; no assets from other games. |
 | Service interfaces and stubs (ads, purchases, cloud save, save, analytics, localisation) | **Met** | `src/services`. |
 | Engine | Changed by agreement | Phaser 3 + three.js + Capacitor instead of Unity (chosen 2026-11-07, 3D added 2026-11-08). |
@@ -58,7 +58,7 @@ This checks the prototype against `build-prompt.md`, section 11 (acceptance crit
 | Deliverable | Status |
 | --- | --- |
 | Source code and project files | This repository (git, branch `feature/3d-view`). |
-| Playable builds | Android APK: `builds/sky-shield-0.20.0-debug.apk`. iOS: TestFlight via Codemagic, instructions in README (not run yet). |
+| Playable builds | Android APK: `builds/sky-shield-0.21.0-debug.apk`. iOS: TestFlight via Codemagic, instructions in README (not run yet). |
 | Data files for 5 stages, 3 threats, 3 defences | `public/data/` (plus buildings and the boss). |
 | README, CHANGELOG, KNOWN_ISSUES | Yes. |
 | Test guide for the 30-player test | `docs/TEST_GUIDE.md`. |

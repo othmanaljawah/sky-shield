@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.21.0 (milestone 21: the fire-control display) — 2026-11-12
+- **Select, read, fire.** Tapping a threat selects it (a pulsing ring); tapping it again, or pressing **Fire**, launches one interceptor. **Fire ×2** sends a salvo where the stage allows it (stages 4 and 5). Desktop: Space and Shift+Space. Hold-to-fire is gone.
+- **Fire-control panel** (bottom centre in landscape, above the launcher row in portrait). It shows:
+  - the threat and the launcher;
+  - "Lands in" and "Interceptor" times;
+  - the margin, with its colour and a word (Comfortable / Tight / Too late), so colour is never the only cue;
+  - the hit chance, and the chance with ×2;
+  - in stage 5, interceptors left and cost against the threat's value;
+  - a status line (reloading, blind spot, out of range…) and the fire buttons.
+- **On the battlefield:** a dashed predicted path and an impact mark for every threat in view; the selected one is brighter. The meeting point of the selected launcher is drawn in the margin colour (white in Expert).
+- **Difficulty setting** (Settings → Fire-control help), saved with the profile; older saves get Assisted.
+  - **Assisted** (default): adds an advisor tip and picks the best launcher when a threat is selected. If the chosen launcher can't reach the target or is reloading, the shot goes to a ready one.
+  - **Standard:** the same numbers, no tips, your own launcher choice.
+  - **Expert:** only the two times.
+- **Advisor tips:** fire now, fire two, wait for green, too late (use Shield), switch launcher, move a launcher, save interceptors (costly shot at a small threat when ammo is limited), interceptor on its way.
+- **No misleading numbers:** a shot that can't be fired hides its margin and hit chance and says why.
+- `src/core/fireControl.ts`: pure display logic (`fireControlView`, `advise`, `suggestedLauncher`), with tests.
+- **Analytics:**
+  - `stage_start` adds `difficulty`.
+  - `stage_win` / `stage_fail` add `difficulty`, `shotOrders`, `interceptors`, `shotsHit`, `shotsMissed`, `shotsTooLate`, `costSpent` and `used_target` / `used_salvo`.
+- Hints for stages 1, 2, 4 and 5 teach the panel, the quick double tap, salvos and the ammo counter (EN and AR).
+- In portrait the coverage legend moved to the top corner opposite the radar (the panel now sits above the launcher row).
+- Tests: 152 (10 new in `tests/milestone21.test.ts`).
+
 ## 0.20.0 (milestone 20: calculated interception) — 2026-11-12
 - **Interception is now a calculation** (build prompt section 6A). There is a new pure module, `src/core/intercept.ts`, with unit tests. It works out:
   - time to impact, meeting point and flight time;

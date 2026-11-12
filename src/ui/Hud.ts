@@ -1,9 +1,10 @@
 // In-stage HUD: shield bar, wave counter, radar, pause, and the buttons for
 // defences and abilities. Built once; update() only touches values that change.
 
+import type { FireControlView } from '../core/fireControl';
 import type { ThreatBehavior } from '../core/types';
 import { h, type UiRoot } from './UiRoot';
-import { COVERAGE_COLORS } from '../scenes/art';
+import { COVERAGE_COLORS, MARGIN_COLORS } from '../scenes/art';
 
 export interface HudButton {
   /** Stable key, e.g. "d:3" for a defence or "a:slow_time" for an ability. */
@@ -54,7 +55,12 @@ export interface HudState {
   };
   /** Coverage overlay on (shows the legend and lights the toggle). */
   coverage: boolean;
+  /** Fire-control panel for the selected threat; null shows the "tap a threat" prompt. */
+  fire: FireControlView | null;
 }
+
+/** Seconds with one decimal, signed for the margin. */
+const secs = (s: number, signed = false) => `${signed && s > 0 ? '+' : ''}${(Math.round(s * 10) / 10).toFixed(1)}`;
 
 export class Hud {
   private readonly shieldFill: HTMLElement;
@@ -64,6 +70,9 @@ export class Hud {
   private readonly radarCtx: CanvasRenderingContext2D;
   private readonly coverageBtn: HTMLElement;
   private readonly legend: HTMLElement;
+  /** Fire-control panel: rebuilt only when what it shows changes (times in tenths of a second). */
+  private readonly fcPanel: HTMLElement;
+  private fcKey = '';
   private lastCoverage: boolean | null = null;
   private buttons = new Map<string, { btn: HTMLElement; fill: HTMLElement; state: string }>();
   private lastWave = -1;
@@ -84,6 +93,8 @@ export class Hud {
     const swatch = (color: string, key: string) => h('span', { class: 'legend-item' }, h('span', { class: 'swatch', style: { background: color } }), t(key));
     this.legend = h('div', { class: 'coverage-legend', hidden: true },
       swatch(COVERAGE_COLORS.strong, 'hud.coverage_strong'), swatch(COVERAGE_COLORS.weak, 'hud.coverage_weak'), swatch(COVERAGE_COLORS.none, 'hud.coverage_none'));
+    // Taps on the panel never reach the battle underneath.
+    this.fcPanel = h('div', { class: 'fire-control', 'aria-live': 'polite', onpointerdown: (e: Event) => e.stopPropagation() });
     ui.hudLayer.replaceChildren(
       h('div', { class: 'hud-top' },
         h('div', { class: 'shield' },
@@ -96,9 +107,58 @@ export class Hud {
         h('button', { class: 'btn icon', 'aria-label': t('hud.pause'), onclick: () => this.onPause() }, 'II'),
       ),
       this.legend,
+      this.fcPanel,
       this.buttonBar,
       this.radar,
     );
+  }
+
+  /** The fire-control display: times, margin, hit chance, ammo and cost, advice, and the fire buttons. */
+  private drawFireControl(v: FireControlView | null): void {
+    const t = this.ui.loc.t.bind(this.ui.loc);
+    const key = v
+      ? [v.threatUid, v.defenseUid, secs(v.timeToImpact), secs(v.flightTime), v.margin == null ? '' : secs(v.margin), v.color, v.hitChance == null ? '' : Math.round(v.hitChance * 100),
+        v.salvoChance == null ? '' : Math.round(v.salvoChance * 100), v.ammoLeft, v.blocked, v.canFire, v.canSalvo, v.advice, this.ui.loc.language].join('|')
+      : `none|${this.ui.loc.language}`;
+    if (key === this.fcKey) return;
+    this.fcKey = key;
+    const p = this.fcPanel;
+    if (!v) {
+      p.classList.add('empty');
+      p.replaceChildren(h('span', { class: 'fc-pick' }, t('fc.pick')));
+      return;
+    }
+    p.classList.remove('empty');
+    const chip = (text: string, cls = '', style?: Record<string, string>) => h('span', { class: `fc-chip ${cls}`, style }, text);
+    const finite = (s: number) => Number.isFinite(s);
+    const numbers = [
+      finite(v.timeToImpact) ? chip(t('fc.impact', { s: secs(v.timeToImpact) })) : null,
+      finite(v.flightTime) ? chip(t('fc.flight', { s: secs(v.flightTime) })) : null,
+      v.margin != null && v.color
+        // Colour plus a word, so colour is never the only cue.
+        ? chip(`${t('fc.margin', { s: secs(v.margin, true) })} · ${t(`fc.margin_${v.color}`)}`, `margin ${v.color}`, { borderColor: MARGIN_COLORS[v.color] })
+        : null,
+      v.hitChance != null ? chip(t('fc.chance', { p: Math.round(v.hitChance * 100) }), 'chance') : null,
+      v.salvoChance != null ? chip(t('fc.salvo_chance', { p: Math.round(v.salvoChance * 100) }), 'chance') : null,
+      v.ammoLeft != null ? chip(t('fc.ammo', { n: v.ammoLeft }), v.ammoLeft < 5 ? 'low' : '') : null,
+      v.ammoLeft != null ? chip(t('fc.cost', { cost: v.shotCost, value: v.threatValue })) : null,
+    ];
+    const fire = (shots: number) => (e: Event) => { e.stopPropagation(); this.onButton(`f:${shots}`); };
+    const status = v.blocked ? t(`feedback.${v.blocked}`) : v.reload > 0 ? t('fc.reloading') : '';
+    const parts: (HTMLElement | null)[] = [
+      h('div', { class: 'fc-head' },
+        h('span', { class: 'fc-name' }, t(v.threatNameKey)),
+        h('span', { class: 'fc-via' }, `${t('fc.launcher')}: ${t(v.defenseNameKey)}`),
+      ),
+      h('div', { class: 'fc-numbers' }, ...numbers),
+      v.advice ? h('p', { class: `fc-advice ${v.advice}` }, t(`advice.${v.advice}`)) : null,
+      h('div', { class: 'fc-actions' },
+        status ? h('span', { class: 'fc-status' }, status) : null,
+        h('button', { class: 'btn primary fc-fire', disabled: !v.canFire, onpointerdown: fire(1) }, t('fc.fire')),
+        v.salvoAllowed ? h('button', { class: 'btn fc-fire', disabled: !v.canSalvo, onpointerdown: fire(2) }, t('fc.fire2')) : null,
+      ),
+    ];
+    p.replaceChildren(...parts.filter((x): x is HTMLElement => x != null));
   }
 
   update(s: HudState, dt: number): void {
@@ -130,6 +190,7 @@ export class Hud {
       this.coverageBtn.setAttribute('aria-pressed', String(s.coverage));
       this.legend.hidden = !s.coverage;
     }
+    this.drawFireControl(s.fire);
     this.pulse += dt;
     // The radar is a small minimap: 30 redraws a second is plenty.
     this.radarClock += dt;

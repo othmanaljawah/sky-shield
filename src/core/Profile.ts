@@ -21,6 +21,12 @@ export const HELP_AFTER_LOSSES = 2;
 export const HELP_BONUS_SHIELD = 20;
 
 export type TextSize = 'small' | 'medium' | 'large';
+/**
+ * Fire-control help (section 6A). Assisted: the display does the maths, picks the best launcher
+ * and advises. Standard: numbers but no advice. Expert: only the times; the player judges.
+ */
+export type Difficulty = 'assisted' | 'standard' | 'expert';
+const DIFFICULTIES: Difficulty[] = ['assisted', 'standard', 'expert'];
 /** 3D graphics level: scenery detail, level-of-detail distances and sun shadows (render3d/World3D). */
 export type GraphicsQuality = 'low' | 'medium' | 'high';
 const QUALITIES: GraphicsQuality[] = ['low', 'medium', 'high'];
@@ -45,6 +51,8 @@ export interface Settings {
   /** Easy assist: bigger blasts, slower threats, larger tap targets (data/assist.json). */
   assist: boolean;
   quality: GraphicsQuality;
+  /** Fire-control help level; Assisted is the default for children and new players. */
+  difficulty: Difficulty;
 }
 
 export const DEFAULT_SETTINGS: Omit<Settings, 'language'> = {
@@ -54,6 +62,7 @@ export const DEFAULT_SETTINGS: Omit<Settings, 'language'> = {
   colorBlind: false,
   assist: false,
   quality: 'medium',
+  difficulty: 'assisted',
 };
 
 export interface ProfileData {
@@ -227,6 +236,7 @@ export class Profile {
     s.musicVolume = Math.max(0, Math.min(1, s.musicVolume));
     s.sfxVolume = Math.max(0, Math.min(1, s.sfxVolume));
     if (!QUALITIES.includes(s.quality)) s.quality = DEFAULT_SETTINGS.quality;
+    if (!DIFFICULTIES.includes(s.difficulty)) s.difficulty = DEFAULT_SETTINGS.difficulty;
     this.data.settings = s;
   }
 

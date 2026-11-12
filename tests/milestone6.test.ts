@@ -67,11 +67,14 @@ describe('settings', () => {
   it('saves and restores every setting, clamping volumes', async () => {
     const save = new MemorySave();
     const p = await Profile.load(save, 'en');
-    p.updateSettings({ musicVolume: 1.7, sfxVolume: -1, textSize: 'large', colorBlind: true, assist: true });
+    p.updateSettings({ musicVolume: 1.7, sfxVolume: -1, textSize: 'large', colorBlind: true, assist: true, difficulty: 'expert' });
     p.setLanguage('ar');
     await p.persist();
     const again = await Profile.load(save, 'en');
-    expect(again.settings).toEqual({ language: 'ar', musicVolume: 1, sfxVolume: 0, textSize: 'large', colorBlind: true, assist: true, quality: 'medium' });
+    expect(again.settings).toEqual({ language: 'ar', musicVolume: 1, sfxVolume: 0, textSize: 'large', colorBlind: true, assist: true, quality: 'medium', difficulty: 'expert' });
+    // An unknown difficulty falls back to Assisted.
+    again.updateSettings({ difficulty: 'hard' as never });
+    expect(again.settings.difficulty).toBe('assisted');
   });
 
   it('fills settings missing from older saves', async () => {
@@ -82,7 +85,7 @@ describe('settings', () => {
     raw.settings = { language: 'ar', musicVolume: 0.3, sfxVolume: 0.4 }; // milestone-1 shape
     save.store.set('profile', JSON.stringify(raw));
     const old = await Profile.load(save, 'en');
-    expect(old.settings).toEqual({ language: 'ar', musicVolume: 0.3, sfxVolume: 0.4, textSize: 'medium', colorBlind: false, assist: false, quality: 'medium' });
+    expect(old.settings).toEqual({ language: 'ar', musicVolume: 0.3, sfxVolume: 0.4, textSize: 'medium', colorBlind: false, assist: false, quality: 'medium', difficulty: 'assisted' });
   });
 
   it('ignores an unknown graphics quality', async () => {

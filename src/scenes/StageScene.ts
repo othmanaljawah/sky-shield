@@ -8,16 +8,18 @@
 import Phaser from 'phaser';
 import type { AppContext } from '../app/AppContext';
 import { buildLoadout } from '../core/loadout';
-import { HELP_BONUS_SHIELD } from '../core/Profile';
+import { HELP_BONUS_SHIELD, type Difficulty } from '../core/Profile';
 import { cityCoinBonus, NO_CITY_EFFECTS, type CityEffects } from '../core/City';
-import { bearingToAngle, rewardFor, StageSim, starsFor, type SimEvent } from '../core/StageSim';
+import { fireControlView, suggestedLauncher } from '../core/fireControl';
+import { timeToImpact } from '../core/intercept';
+import { bearingToAngle, rewardFor, StageSim, starsFor, type DefenseState, type SimEvent, type ThreatState } from '../core/StageSim';
 import type { GameContent, StageDef } from '../core/types';
 import { orientationFor, type Orientation } from '../core/orientation';
 import { Hud, type HudButton } from '../ui/Hud';
 import { showHelp, showHint, showPause, showResult } from '../ui/screens';
 import { openSettings } from '../app/settings';
 import { TEST_HOOKS } from '../app/testHooks';
-import { colorOf } from './art';
+import { colorOf, MARGIN_COLORS } from './art';
 import { interceptorHeight, LAUNCH_HEIGHT, StageView3D } from '../render3d/StageView3D';
 import { FLIGHT_ALT } from '../render3d/World3D';
 
@@ -58,8 +60,8 @@ export class StageScene extends Phaser.Scene {
   private sparks!: Phaser.GameObjects.Particles.ParticleEmitter;
   /** Target markers (map points) that fade out after a shot. */
   private targets: { x: number; y: number; age: number }[] = [];
-  /** Where a finger is held down on the sky (map point); launchers keep firing there while held. */
-  private hold: { x: number; y: number } | null = null;
+  /** The threat selected for the fire-control display (tap a threat; tap it again or press Fire to shoot). */
+  private targetId: number | null = null;
   /** A finger pressed on a launcher: a tap selects it, a drag moves it to another pad. */
   private press: { uid: number; startX: number; startY: number; moved: boolean } | null = null;
   /** Shots per defence and uses per ability, reported with the stage result. */
@@ -101,7 +103,7 @@ export class StageScene extends Phaser.Scene {
     this.paused = false;
     this.ended = false;
     this.targets = [];
-    this.hold = null;
+    this.targetId = null;
     this.press = null;
     this.usage = {};
     this.freeRect = null;
@@ -138,10 +140,10 @@ export class StageScene extends Phaser.Scene {
           const g = w3d.screenToMap(p.worldX, p.worldY, 0);
           if (g) this.sim.moveDefense(this.press.uid, g.x, g.y);
         }
-      } else if (this.hold) {
-        this.hold = w3d.screenToMap(p.worldX, p.worldY) ?? this.hold;
       }
     });
+    // Desktop: Space fires one interceptor at the selected threat, Shift+Space a salvo of two.
+    this.input.keyboard?.on('keydown-SPACE', (e: KeyboardEvent) => this.fire(e.shiftKey ? 2 : 1));
     const release = () => {
       // A tap (no drag) on the shield launcher switches it on.
       if (this.press && !this.press.moved && !this.paused) {
@@ -149,7 +151,6 @@ export class StageScene extends Phaser.Scene {
         if (d?.def.kind === 'shield') this.onHudButton(`d:${d.uid}`);
       }
       this.press = null;
-      this.hold = null;
     };
     this.input.on('pointerup', release);
     this.input.on('pointerupoutside', release);
@@ -187,6 +188,7 @@ export class StageScene extends Phaser.Scene {
     // `assisted` = adaptive help after losses; `easyAssist` = the player's assist setting.
     services.analytics.log('stage_start', {
       stageId: this.stage.stageId, assisted: this.assisted, easyAssist: this.sim.assist != null, orientation: this.orientation,
+      difficulty: this.difficulty,
       cityShield: this.cityFx.bonusShield, cityRechargePercent: Math.round((1 - this.cityFx.shieldRechargeScale) * 100), cityCoinPercent: this.cityFx.coinBonusPercent,
     });
     services.audio.setMusic('stage');
@@ -232,14 +234,11 @@ export class StageScene extends Phaser.Scene {
 
   update(_time: number, deltaMs: number): void {
     const dt = Math.min(deltaMs / 1000, MAX_DT);
-    // A second finger turns or zooms the view: stop firing and dragging with the first one.
-    if (this.ctx.world3d.battleControls?.gesture) {
-      this.hold = null;
-      this.press = null;
-    }
+    // A second finger turns or zooms the view: stop dragging with the first one.
+    if (this.ctx.world3d.battleControls?.gesture) this.press = null;
     if (!this.paused) {
-      if (this.hold && !this.ended) this.sim.fireAt(this.hold.x, this.hold.y, true);
       this.sim.update(dt);
+      this.keepTarget();
       this.handleEvents(this.sim.events);
       this.sim.events = [];
     }
@@ -304,7 +303,15 @@ export class StageScene extends Phaser.Scene {
         rotation: this.ctx.world3d.battle.yaw,
       },
       coverage: this.coverageOn,
+      fire: this.fireView(),
     };
+  }
+
+  /** Fire-control numbers for the selected threat and launcher, at the player's difficulty. */
+  private fireView() {
+    const t = this.target;
+    const d = this.selectedLauncher ?? this.sim.defenses.find((q) => q.def.kind === 'interceptor');
+    return t && d ? fireControlView(this.sim, t, d, this.difficulty) : null;
   }
 
   /** Screen position (game pixels) of a map point at a height; null when behind the camera. */
@@ -330,10 +337,72 @@ export class StageScene extends Phaser.Scene {
       if (hit.kind === 'interceptor') this.sim.select(hit.uid);
       return;
     }
+    // A tap on a threat selects it for the fire-control display; tapping the selected one again
+    // fires a single interceptor (a quick shot once the numbers have been read).
     const m = this.ctx.world3d.screenToMap(gx, gy);
-    if (!m) return;
-    this.sim.fireAt(m.x, m.y);
-    this.hold = m;
+    const t = m ? this.sim.threatNear(m.x, m.y) : undefined;
+    if (!t) return;
+    if (t.id === this.targetId) this.fire(1);
+    else this.selectTarget(t.id);
+  }
+
+  private get difficulty(): Difficulty {
+    return this.ctx.profile.settings.difficulty;
+  }
+
+  /** Selects a threat; in Assisted the game also picks the best launcher for it. */
+  private selectTarget(id: number): void {
+    const t = this.sim.threats.find((q) => q.id === id);
+    if (!t) return;
+    this.targetId = id;
+    this.countUse('target');
+    this.ctx.services.audio.play('click');
+    if (this.difficulty === 'assisted') {
+      const d = suggestedLauncher(this.sim, t);
+      if (d && d.def.kind === 'interceptor') this.sim.select(d.uid);
+    }
+  }
+
+  /** The selected threat while it is alive and in view (else nothing is selected). */
+  private get target(): ThreatState | undefined {
+    if (this.targetId == null) return undefined;
+    return this.sim.threats.find((q) => q.id === this.targetId && q.hp > 0 && this.sim.isVisible(q));
+  }
+
+  /**
+   * Clears a target that is gone. In Assisted, swaps to a better launcher when the chosen one
+   * can no longer engage the target (out of range, blind spot, out of ammo).
+   */
+  private keepTarget(): void {
+    const t = this.target;
+    if (!t) {
+      this.targetId = null;
+      return;
+    }
+    if (this.difficulty !== 'assisted') return;
+    const d = this.selectedLauncher;
+    if (d && !this.sim.solution(d, t).blocked) return;
+    const best = this.sim.bestSolution(t);
+    if (best) this.sim.select(best.defenseUid);
+  }
+
+  private get selectedLauncher(): DefenseState | undefined {
+    return this.sim.defenses.find((q) => q.uid === this.sim.selectedUid && q.def.kind === 'interceptor');
+  }
+
+  /** Fire button (or a second tap on the target): one interceptor, or a salvo of two. */
+  private fire(shots: number): void {
+    if (this.paused || this.ended) return;
+    const t = this.target;
+    if (!t) return;
+    if (this.difficulty === 'assisted') {
+      // The advisor hands the shot to a ready launcher if the selected one is reloading or can't reach.
+      const d = this.selectedLauncher;
+      const sol = d ? this.sim.solution(d, t) : undefined;
+      const best = this.sim.bestSolution(t);
+      if (best && best.ready && (!sol || sol.blocked || !sol.ready)) this.sim.select(best.defenseUid);
+    }
+    if (this.sim.fireAtThreat(t.id, { shots }) && shots > 1) this.countUse('salvo');
   }
 
   private onHudButton(key: string): void {
@@ -341,6 +410,7 @@ export class StageScene extends Phaser.Scene {
     const [kind, id] = key.split(':');
     if (kind === 'a') this.sim.useAbility(id);
     else if (kind === 'v') this.onViewButton(id);
+    else if (kind === 'f') this.fire(Number(id));
     else this.sim.select(Number(id));
   }
 
@@ -515,6 +585,50 @@ export class StageScene extends Phaser.Scene {
       }
     }
 
+    // Fire control: a predicted path and impact point for every threat in view (brighter for the
+    // selected one), a ring round the selected threat, and the meeting point of the selected launcher.
+    const k = sim.threatTimeScale;
+    const target = this.target;
+    for (const t of sim.threats) {
+      if (!sim.isVisible(t)) continue;
+      const tti = timeToImpact({ x: t.x, y: t.y, vx: t.vx * k, vy: t.vy * k }, world.baseRadius + t.def.radius * 0.5);
+      if (!Number.isFinite(tti)) continue;
+      const a = this.screenOf(t.x, t.y);
+      const b = this.screenOf(t.x + t.vx * k * tti, t.y + t.vy * k * tti);
+      if (!a || !b) continue;
+      const sel = t === target;
+      dashed(g, a, b, sel ? 3 : 2, 0xffffff, sel ? 0.85 : 0.3);
+      g.lineStyle(sel ? 3 : 2, 0xff5a3d, sel ? 0.95 : 0.45)
+        .lineBetween(b.x - 7, b.y - 7, b.x + 7, b.y + 7).lineBetween(b.x - 7, b.y + 7, b.x + 7, b.y - 7);
+    }
+    if (target) {
+      const p = this.screenOf(target.x, target.y);
+      const side = this.screenOf(target.x + target.def.radius * THREAT_ART_SCALE, target.y);
+      if (p) {
+        const r = (side ? Math.max(14, Math.abs(side.x - p.x)) : 22) + 8 + Math.sin(this.clock * 6) * 2;
+        g.lineStyle(3, 0xffffff, 0.95).strokeCircle(p.x, p.y, r);
+        // Corner ticks make the selection readable against any background.
+        for (let i = 0; i < 4; i++) {
+          const a = i * Math.PI / 2 + Math.PI / 4;
+          g.lineBetween(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r, p.x + Math.cos(a) * (r + 8), p.y + Math.sin(a) * (r + 8));
+        }
+      }
+      const d = this.selectedLauncher;
+      const sol = d ? sim.solution(d, target) : undefined;
+      if (sol && Number.isFinite(sol.flightTime) && (!sol.blocked || sol.blocked === 'out_of_ammo')) {
+        const m = this.screenOf(sol.meetX, sol.meetY);
+        // In Expert the marker carries no colour: the player judges the margin from the times.
+        const hex = this.difficulty === 'expert' ? '#ffffff' : MARGIN_COLORS[sol.color];
+        const color = Phaser.Display.Color.HexStringToColor(hex).color;
+        if (m) {
+          g.lineStyle(3, 0x1d2a44, 0.7).strokeCircle(m.x, m.y, 13);
+          g.lineStyle(3, color, sol.blocked ? 0.5 : 1).strokeCircle(m.x, m.y, 11)
+            .lineBetween(m.x - 17, m.y, m.x - 7, m.y).lineBetween(m.x + 7, m.y, m.x + 17, m.y)
+            .lineBetween(m.x, m.y - 17, m.x, m.y - 7).lineBetween(m.x, m.y + 7, m.x, m.y + 17);
+        }
+      }
+    }
+
     for (const t of sim.threats) {
       const p = this.screenOf(t.x, t.y);
       const onScreen = p != null && p.x >= free.left && p.x <= free.right && p.y >= free.top && p.y <= free.bottom;
@@ -574,7 +688,6 @@ export class StageScene extends Phaser.Scene {
   private pause(): void {
     if (this.ended || this.paused) return;
     this.paused = true;
-    this.hold = null;
     this.showPauseMenu();
   }
 
@@ -608,7 +721,6 @@ export class StageScene extends Phaser.Scene {
     // The result screen may follow the phone again; the next attempt starts in the new layout.
     this.ctx.layoutLocked = false;
     document.documentElement.dataset.rotateBack = 'false';
-    this.hold = null;
     const { profile, services, ui } = this.ctx;
     const stars = starsFor(this.stage, won, this.sim.shieldFraction);
     // Winning a stage again pays less than the first win (economy.replayRewardFactor).
@@ -624,6 +736,14 @@ export class StageScene extends Phaser.Scene {
       assisted: this.assisted,
       orientation: this.orientation,
       cityBonusCoins: cityBonus,
+      difficulty: this.difficulty,
+      // Fire control: orders, interceptors, and how they ended (section 6A).
+      shotOrders: this.sim.shots.length,
+      interceptors: this.sim.shots.reduce((n, s) => n + s.shots, 0),
+      shotsHit: this.sim.shots.filter((s) => s.outcome === 'hit').length,
+      shotsMissed: this.sim.shots.filter((s) => s.outcome === 'missed').length,
+      shotsTooLate: this.sim.shots.filter((s) => s.outcome === 'too_late').length,
+      costSpent: this.sim.costSpent,
       ...usage,
     });
     profile.recordResult(this.stage.stageId, won, stars);
@@ -654,6 +774,18 @@ export class StageScene extends Phaser.Scene {
     const rect = this.game.canvas.getBoundingClientRect();
     const k = rect.width / this.scale.gameSize.width;
     return { x: rect.left + x * k, y: rect.top + Math.max(40, y) * k };
+  }
+}
+
+/** A dashed line (Phaser graphics have no dash style). */
+function dashed(g: Phaser.GameObjects.Graphics, a: { x: number; y: number }, b: { x: number; y: number }, width: number, color: number, alpha: number): void {
+  const len = Math.hypot(b.x - a.x, b.y - a.y);
+  if (len < 1) return;
+  const ux = (b.x - a.x) / len, uy = (b.y - a.y) / len;
+  g.lineStyle(width, color, alpha);
+  for (let s = 0; s < len; s += 16) {
+    const e = Math.min(len, s + 9);
+    g.lineBetween(a.x + ux * s, a.y + uy * s, a.x + ux * e, a.y + uy * e);
   }
 }
 
