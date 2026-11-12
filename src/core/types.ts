@@ -24,6 +24,26 @@ export interface ThreatDef {
   spread?: number;
   /** Boss behaviour: releases smaller threats while it flies. */
   launches?: { threat: string; everySeconds: number; count: number };
+  /** How hard it is to predict (0 = flies straight, 0.3 = dodges a lot); lowers the hit chance. */
+  maneuver?: number;
+}
+
+/** Fire-control rules shared by every launcher (data/firecontrol.json); see core/intercept.ts. */
+export interface FireControlDef {
+  /** Margin (seconds) above this is green; between marginYellowAbove and this is yellow; below is red. */
+  marginGreenAbove: number;
+  marginYellowAbove: number;
+  /** Hit chance is always clamped into this range (except a red margin, which is 0). */
+  hitChanceMin: number;
+  hitChanceMax: number;
+  /** Range factor at the very edge of a launcher's range (1 at the launcher itself). */
+  rangeFactorAtMaxRange: number;
+  /** Jamming factor (1 = no jamming; World 1 has none). */
+  jammingFactor: number;
+  /** A salvo of two takes this many times the normal reload (so it is safer, not simply twice the fire). */
+  salvoReloadFactor: number;
+  /** A tap selects the nearest threat within this many world units of the finger. */
+  targetTapRadius: number;
 }
 
 export type DefenseKind = 'interceptor' | 'shield';
@@ -35,6 +55,10 @@ export interface InterceptorLevel {
   reloadSeconds: number;
   projectileSpeed: number;
   blastRadius: number;
+  /** Base chance (0..1) that one interceptor hits, before range and maneuver factors. */
+  accuracy: number;
+  /** Interceptors carried into a stage (used only where the stage turns ammo on). */
+  ammo: number;
   price: number;
 }
 
@@ -62,6 +86,10 @@ export interface DefenseDef {
   arcDegrees?: number;
   /** Interceptors only: blind spot around the launcher; it cannot hit anything closer than this. */
   minRange?: number;
+  /** Interceptors only: seconds on the pad between the order and the launch. */
+  launchDelay?: number;
+  /** Interceptors only: cost of one interceptor, shown against the value of the threat it stops. */
+  shotCost?: number;
   levels: InterceptorLevel[] | ShieldLevel[];
 }
 
@@ -110,6 +138,8 @@ export interface StageDef {
   abilities?: string[];
   /** Whether launchers can be dragged along the ground (default true). */
   allowReposition?: boolean;
+  /** Optional fire-control features, introduced late in World 1: salvos of two, limited ammo. */
+  fireControl?: { salvo?: boolean; ammo?: boolean };
   starThresholds: { oneStar: string; twoStars: string; threeStars: string };
   waves: WaveDef[];
   rewardCoins: { base: number; perStar: number; speedBonus?: number };
@@ -216,6 +246,7 @@ export interface GameContent {
   economy: EconomyDef;
   city: CityDef;
   assist: AssistDef;
+  fireControl: FireControlDef;
   world: WorldDef;
   threats: Record<string, ThreatDef>;
   defenses: Record<string, DefenseDef>;

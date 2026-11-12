@@ -2,13 +2,26 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { loadContent } from '../src/core/content';
 import { angleDiff, StageSim, type DefenseState, type ThreatState } from '../src/core/StageSim';
-import type { InterceptorLevel, PadDef } from '../src/core/types';
+import type { PadDef } from '../src/core/types';
 
 const PUBLIC = resolve(__dirname, '..', 'public');
 
 export const readPublicJson = async (path: string): Promise<unknown> => JSON.parse(readFileSync(resolve(PUBLIC, path), 'utf8'));
 
 export const loadRealContent = () => loadContent(readPublicJson);
+
+/**
+ * Puts a threat into a running stage at a map point, flying straight at the city centre
+ * (tests use it to aim at known positions). Returns its state.
+ */
+export function placeThreat(s: StageSim, threatId: string, x: number, y: number, speed?: number): ThreatState {
+  const def = s.content.threats[threatId];
+  const v = speed ?? def.speed;
+  const len = Math.hypot(x, y) || 1;
+  const t: ThreatState = { id: 100000 + s.threats.length, def, x, y, vx: (-x / len) * v, vy: (-y / len) * v, hp: def.hp, wobble: 0, launchTimer: 99 };
+  s.threats.push(t);
+  return t;
+}
 
 /** Deterministic random numbers so simulation tests are repeatable. */
 export function seededRng(seed: number): () => number {
@@ -41,29 +54,31 @@ export function humanLikeMixedPlayer(seed: number, skill: Skill = GOOD): (s: Sta
 }
 
 export interface Skill {
-  /** Minimum seconds between taps on one launcher. */
+  /** Minimum seconds between orders to one launcher. */
   tapInterval: number;
-  /** Aim error: up to ± half this many world units. */
-  aimError: number;
-  /** Fraction of the needed lead the player actually aims ahead (1 = perfect, 0 = aims at the threat itself). */
-  lead: number;
   /** Seconds a launcher sits with nothing to shoot before the player moves it toward the threats. */
   moveReaction: number;
+  /** Reads the fire-control display: holds fire on red margins and waits for green when there is time. */
+  readsMargin: boolean;
+  /** Fires a salvo of two (where the stage allows) when one interceptor's chance is below this. 0 = never. */
+  salvoBelow: number;
+  /** Chance of picking a random reachable threat instead of the most urgent one. */
+  distraction: number;
+  /** Chance of firing a salvo of two at a threat that needs several hits (heavy shell, boss). */
+  salvoOnTough: number;
+  /** Long-range leaves drones to the short-range launcher when anything else is in reach. */
+  usesRoles: boolean;
 }
-export const GOOD: Skill = { tapInterval: 0.25, aimError: 50, lead: 1, moveReaction: 0.6 };
-export const BEGINNER: Skill = { tapInterval: 0.5, aimError: 90, lead: 0.4, moveReaction: 1.5 };
+export const GOOD: Skill = { tapInterval: 0.25, moveReaction: 0.6, readsMargin: true, salvoBelow: 0.7, distraction: 0, salvoOnTough: 1, usesRoles: true };
+export const BEGINNER: Skill = { tapInterval: 0.5, moveReaction: 1.5, readsMargin: false, salvoBelow: 0, distraction: 0.3, salvoOnTough: 0.5, usesRoles: false };
 
-/** Where a player would aim to hit a threat with a launcher (leading it by a share of the flight time). */
-function aimPoint(s: StageSim, d: DefenseState, q: ThreatState, lead: number): { x: number; y: number } {
-  const lv = s.stats(d) as InterceptorLevel;
-  const f = (Math.hypot(q.x - d.x, q.y - d.y) / lv.projectileSpeed) * lead;
-  const k = s.threatTimeScale;
-  return { x: q.x + q.vx * k * f, y: q.y + q.vy * k * f };
-}
+/** Seconds to impact under which a player stops waiting for a green margin. */
+const URGENT_SECONDS = 4;
 
 /**
- * A human-like player using one launcher: taps at a limited rate, leads the threat
- * closest to the city among those it can hit, and misses by a random amount.
+ * A human-like player using one launcher: gives orders at a limited rate, picks the threat
+ * closest to the city among those the launcher can engage (sometimes another one when
+ * distracted), reads the margin and hit chance, and fires one or two interceptors.
  */
 export function humanLikeShooter(defenseId: string, seed: number, skill: Skill = GOOD): (s: StageSim, t: number) => void {
   const rng = seededRng(seed + 1000);
@@ -71,14 +86,28 @@ export function humanLikeShooter(defenseId: string, seed: number, skill: Skill =
   return (s, t) => {
     const d = s.defenses.find((x) => x.def.defenseId === defenseId);
     if (!d || d.cooldown > 0 || t < nextTap) return;
-    const hittable = s.threats.filter((q) => s.isVisible(q) && s.coverage(d, ...xy(aimPoint(s, d, q, 1))) === 'ok');
+    // A threat that interceptors in the air could already finish is left alone (players see the markers).
+    const incoming = new Map<number, number>();
+    for (const p of s.interceptors) incoming.set(p.targetId, (incoming.get(p.targetId) ?? 0) + p.damage);
+    const covered = (q: ThreatState) => (incoming.get(q.id) ?? 0) - (q.def.armor ?? 0) >= q.hp;
+    const options = s.threats
+      .filter((q) => s.isVisible(q) && !covered(q))
+      .map((q) => ({ q, sol: s.solution(d, q) }))
+      .filter((o) => o.sol.possible && !o.sol.blocked && (!skill.readsMargin || o.sol.color !== 'red'));
+    if (!options.length) return;
     // Long-range focuses a boss (as the stage hint tells players); otherwise the threat closest to the city.
-    const boss = defenseId === 'long_range_aa' ? hittable.find((q) => q.def.launches) : undefined;
-    const tg = boss ?? hittable.sort((a, b) => StageSim.distance(a) - StageSim.distance(b))[0];
-    if (!tg) return;
-    const p = aimPoint(s, d, tg, skill.lead);
-    s.select(d.uid);
-    s.fireAt(p.x + (rng() - 0.5) * skill.aimError, p.y + (rng() - 0.5) * skill.aimError, true);
+    const long = defenseId === 'long_range_aa';
+    const boss = long ? options.find((o) => o.q.def.launches) : undefined;
+    const roleOptions = long && skill.usesRoles && options.some((o) => o.q.def.behavior !== 'swarm')
+      ? options.filter((o) => o.q.def.behavior !== 'swarm') : options;
+    let pick = boss ?? [...roleOptions].sort((a, b) => a.sol.timeToImpact - b.sol.timeToImpact)[0];
+    if (!boss && rng() < skill.distraction) pick = options[Math.floor(rng() * options.length)];
+    // A careful player waits for green while the threat is still far off.
+    if (skill.readsMargin && pick.sol.color === 'yellow' && pick.sol.timeToImpact > URGENT_SECONDS) return;
+    const tough = pick.q.hp > d.def.levels[d.level - 1].level && pick.q.hp > (s.stats(d) as { damage: number }).damage - (pick.q.def.armor ?? 0);
+    const salvo = s.salvoAllowed && d.ammoLeft >= 2
+      && (pick.sol.hitChance < skill.salvoBelow || (tough && rng() < skill.salvoOnTough));
+    s.fireAtThreat(pick.q.id, { defenseUid: d.uid, shots: salvo ? 2 : 1, quiet: true });
     nextTap = t + skill.tapInterval;
   };
 }
@@ -121,5 +150,3 @@ export function humanLikeMover(skill: Skill = GOOD): (s: StageSim, t: number) =>
     }
   };
 }
-
-const xy = (p: { x: number; y: number }): [number, number] => [p.x, p.y];

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { StageSim } from '../src/core/StageSim';
 import type { GameContent, InterceptorLevel, ShieldLevel, SpawnGroup, StageDef } from '../src/core/types';
-import { humanLikeMover, humanLikeShooter, loadRealContent, seededRng } from './helpers';
+import { humanLikeMover, humanLikeShooter, loadRealContent, placeThreat, seededRng } from './helpers';
 
 const DT = 1 / 60;
 
@@ -69,7 +69,8 @@ describe('Slow Time', () => {
     // Launchers reload at normal speed during slow time.
     const launcher = slowed.defenses.find((d) => d.def.defenseId === 'short_range_aa')!;
     slowed.select(launcher.uid);
-    expect(slowed.fireAt(launcher.x, launcher.y - 200)).toBe(true);
+    const near = placeThreat(slowed, 'drone_swarm', launcher.x * 1.5, launcher.y * 1.5);
+    expect(slowed.fireAtThreat(near.id)).toBe(true);
     step(slowed, (slowed.stats(launcher) as InterceptorLevel).reloadSeconds + 0.05);
     expect(launcher.cooldown).toBe(0);
 
@@ -125,7 +126,8 @@ describe('balance: no single defence is best against every threat', () => {
 
   it('long-range beats short-range against fast rockets', async () => {
     const c = await loadRealContent();
-    const rockets = [one('fast_rocket', 8, 1.2), { ...one('fast_rocket', 4, 2), lane: 'east' }];
+    // Both lanes inside the long-range launcher's firing sector (it stands on the north pad, facing out).
+    const rockets = [one('fast_rocket', 8, 1.2), { ...one('fast_rocket', 4, 2), lane: 'northeast' }];
     expect(shieldLeft(c, rockets, 'long_range_aa')).toBeGreaterThan(shieldLeft(c, rockets, 'short_range_aa'));
   });
 

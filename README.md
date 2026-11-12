@@ -1,6 +1,6 @@
 # Sky Shield — World 1 Prototype
 
-A 3D-look base-defense game for phones and tablets set in a fictional world. You protect a city from incoming threats by aiming and firing interceptors yourself. This prototype exists to test, with about 30 players, whether the gameplay is fun, easy to understand and stable.
+A 3D-look base-defense game for phones and tablets set in a fictional world. You protect a city from incoming threats by choosing targets and firing interceptors yourself; every interception is a calculated decision (meeting point, time margin and hit chance). This prototype exists to test, with about 30 players, whether the gameplay is fun, easy to understand and stable.
 
 "Sky Shield" is a working title only. The name still needs a trademark search (NTR-17).
 
@@ -85,7 +85,7 @@ After any change to the game, run `npm run cap:sync` to copy the new web build i
 2. Allow "install unknown apps" when asked.
 3. Or, with USB debugging on, run:
    ```bash
-   adb install -r builds/sky-shield-0.19.0-debug.apk
+   adb install -r builds/sky-shield-0.20.0-debug.apk
    ```
    `adb` is in the SDK's `platform-tools` folder.
 
@@ -257,7 +257,7 @@ To get the data out, use **Settings → Playtest → Export play data**. `npm ru
 
 ## Controls
 
-- **Fire:** tap the sky to fire the selected launcher; hold to keep firing there.
+- **Fire:** tap a threat to fire the selected launcher at it; hold to keep firing at threats under the finger. Tapping empty sky fires nothing. The launcher computes the meeting point (shown by the marker) and the hit chance; a miss or a shot that is too late is labelled where it happens. (The full fire-control panel with margin colour, hit chance and salvos arrives in 0.21.)
 - **Switch launcher:** tap a launcher button at the bottom, or tap the launcher itself.
 - **Move a launcher:** press it and drag it to another pad (free pads light up). It turns to face away from the city there.
 - **Turn and zoom the view:** two fingers (twist to turn, pinch to zoom). Desktop: mouse wheel, Q / E, arrow keys.
@@ -274,14 +274,28 @@ To get the data out, use **Settings → Playtest → Export play data**. `npm ru
 - **Threat:** add an entry to `threats.json`.
   - Pick `behavior` from `straight`, `swarm` or `heavy`.
   - Set `hp`, `speed`, `damage`, `radius` and `color`.
-  - Optional: `armor` (removed from every hit), `spread` (swarms only), and `launches: { threat, everySeconds, count }` for bosses that drop smaller threats.
+  - Optional: `armor` (removed from every hit), `spread` (swarms only), `maneuver` (0 to under 1: how hard it is to predict; lowers the hit chance), and `launches: { threat, everySeconds, count }` for bosses that drop smaller threats.
   - Add its `name_key` to both translation files.
 - **Ability:** add an entry to `abilities.json` and list its id in a stage's `abilities`.
 - **Defence:** add an entry to `defenses.json`.
   - `kind` is `interceptor` or `shield`.
-  - Interceptors: optional `arcDegrees` (firing sector, default 360 = all round) and `minRange` (blind spot around the launcher, default 0).
+  - Interceptors: optional `arcDegrees` (firing sector, default 360 = all round), `minRange` (blind spot around the launcher, default 0), `launchDelay` (seconds on the pad before launch) and `shotCost` (cost of one interceptor). Each level needs `accuracy` (base hit chance, 0 to 1) and `ammo` (interceptors per stage, used only where the stage turns ammo on).
   - Give it 5 `levels`, numbered 1 to 5 in order.
   - Add its `name_key` and `short_key` (the HUD label) to both translation files.
+
+### Fire control (`firecontrol.json`)
+
+Every shot is calculated (`src/core/intercept.ts`, section 6A of the build prompt):
+
+| Number | How it is worked out |
+| --- | --- |
+| Time to impact | Straight-line flight time until the threat reaches the base edge |
+| Meeting point and flight time | Where an interceptor fired now meets the threat: `launchDelay` + distance / `projectileSpeed` |
+| Margin | Time to impact − flight time. Green above `marginGreenAbove` (1.5 s), yellow down to `marginYellowAbove` (0), red below |
+| Hit chance | `accuracy` × range factor (1 at the launcher, `rangeFactorAtMaxRange` at the edge) × (1 − `maneuver`) × `jammingFactor`, clamped to `hitChanceMin`..`hitChanceMax` (5–95 %). A red margin is always 0 % |
+| Salvo of two | 1 − (1 − p)², twice the ammo and cost, and `salvoReloadFactor` × the reload |
+
+Whether each interceptor hits is decided at launch from the chance shown, so the numbers on screen are the real odds. A miss bursts beside the target and never damages it. Stages switch on the optional features with `"fireControl": { "salvo": true, "ammo": true }` (stage 4: salvos; stage 5: salvos and limited ammo). `targetTapRadius` is how close a tap must be to a threat to target it. Every order is kept in `StageSim.shots` with its margin, chance and outcome (`hit`, `missed`, `too_late`, `target_gone`).
 
 A completely new *behaviour* (for example a threat that changes course) is the only case that needs code, in `src/core/StageSim.ts`.
 

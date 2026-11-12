@@ -6,6 +6,7 @@
 // from every side toward it, and defences stand on launch pads around it. Each interceptor
 // launcher covers a range, a firing sector facing away from the city, and has a blind spot.
 
+import { hitChance, marginColor, meetingPoint, salvoChance, timeToImpact, type MarginColor } from './intercept';
 import type { AbilityDef, AssistDef, DefenseDef, GameContent, InterceptorLevel, LaneDef, PadDef, ShieldLevel, SpawnGroup, StageDef, ThreatDef } from './types';
 
 export interface ThreatState {
@@ -30,11 +31,73 @@ export interface InterceptorState {
   sy: number;
   x: number;
   y: number;
+  /** The meeting point it flies to. */
   tx: number;
   ty: number;
   speed: number;
   damage: number;
   blastRadius: number;
+  /** Seconds it still waits on the pad (launch delay). */
+  wait: number;
+  /** The threat it was fired at, and the shot it belongs to (ShotRecord). */
+  targetId: number;
+  shotId: number;
+  /** Decided at launch from the shown hit chance, so the odds on screen are the real odds. */
+  willHit: boolean;
+}
+
+/** Why an order to fire could not be carried out. */
+export type FireBlock = 'out_of_range' | 'blind_spot' | 'reloading' | 'not_interceptor' | 'no_target' | 'no_solution' | 'out_of_ammo';
+
+/** The fire-control numbers for one launcher against one threat (core/intercept.ts). */
+export interface FireSolution {
+  defenseUid: number;
+  threatId: number;
+  /** False when the launcher cannot engage at all (see `blocked`). Reloading still counts as possible. */
+  possible: boolean;
+  blocked?: FireBlock;
+  /** Ready to fire this instant (not reloading, ammo left). */
+  ready: boolean;
+  meetX: number;
+  meetY: number;
+  /** Launcher to meeting point (world units). */
+  distance: number;
+  flightTime: number;
+  timeToImpact: number;
+  margin: number;
+  color: MarginColor;
+  hitChance: number;
+  /** Chance with a salvo of two (only offered where the stage allows salvos). */
+  salvoChance: number;
+  /** Cost of one interceptor and the value (base damage) of the threat it would stop. */
+  shotCost: number;
+  threatValue: number;
+}
+
+export type ShotOutcome = 'pending' | 'hit' | 'missed' | 'too_late' | 'target_gone';
+
+/** One order to fire (one or two interceptors at one threat), kept for the result screen and replay. */
+export interface ShotRecord {
+  shotId: number;
+  /** Stage time when it was fired. */
+  time: number;
+  defenseId: string;
+  defenseUid: number;
+  threatId: string;
+  threatUid: number;
+  shots: number;
+  margin: number;
+  color: MarginColor;
+  hitChance: number;
+  /** Chance that at least one interceptor of this order hits. */
+  successChance: number;
+  cost: number;
+  outcome: ShotOutcome;
+  /** Interceptors still flying, and how many of this order hit. */
+  pending: number;
+  hits: number;
+  /** Stage time when the outcome was known. */
+  resolvedAt?: number;
 }
 
 export interface BlastState {
@@ -62,6 +125,8 @@ export interface DefenseState {
   /** Shield only: seconds left while active, and points it can still absorb. */
   activeTime: number;
   absorbLeft: number;
+  /** Interceptors left this stage (Infinity unless the stage turns ammo on). */
+  ammoLeft: number;
 }
 
 export interface AbilityState {
@@ -90,9 +155,10 @@ export type SimEvent =
   | { type: 'threat_launched'; x: number; y: number; count: number }
   | { type: 'ability_used'; abilityId: string }
   | { type: 'ability_ended'; abilityId: string }
-  | { type: 'base_hit'; x: number; y: number; damage: number; absorbed: number }
-  | { type: 'fired'; defenseUid: number; tx: number; ty: number }
-  | { type: 'fire_blocked'; reason: 'out_of_range' | 'blind_spot' | 'reloading' | 'not_interceptor'; x: number; y: number }
+  | { type: 'base_hit'; x: number; y: number; damage: number; absorbed: number; threatId: string }
+  | { type: 'fired'; defenseUid: number; tx: number; ty: number; shotId: number; threatId: number; shots: number }
+  | { type: 'fire_blocked'; reason: FireBlock; x: number; y: number }
+  | { type: 'shot_resolved'; shotId: number; outcome: ShotOutcome; x: number; y: number }
   | { type: 'defense_moved'; defenseUid: number; pad: string }
   | { type: 'blast'; x: number; y: number; radius: number }
   | { type: 'shield_on'; defenseUid: number }
@@ -145,7 +211,13 @@ export class StageSim {
   readonly blasts: BlastState[] = [];
   readonly defenses: DefenseState[] = [];
   readonly abilities: AbilityState[] = [];
+  /** Every order to fire this stage, oldest first. */
+  readonly shots: ShotRecord[] = [];
+  /** Total cost of the interceptors fired. */
+  costSpent = 0;
   events: SimEvent[] = [];
+  /** Threats that reached the base (so a shot at them can be explained as "too late"). */
+  private readonly reachedBase = new Set<number>();
 
   status: StageStatus = 'running';
   /** Real stage time (used for results and analytics). */
@@ -182,9 +254,11 @@ export class StageSim {
     for (const l of loadout) {
       const def = content.defenses[l.defenseId];
       const pad = this.pads.get(l.pad) ?? content.world.pads[0];
+      const lvl = def.levels[l.level - 1] as InterceptorLevel;
       this.defenses.push({
         uid: this.nextId++, def, level: l.level, pad: pad.padId, x: pad.x, y: pad.y, facing: Math.atan2(pad.y, pad.x),
         cooldown: 0, activeTime: 0, absorbLeft: 0,
+        ammoLeft: def.kind === 'interceptor' && stage.fireControl?.ammo ? lvl.ammo : Infinity,
       });
     }
     this.selectedUid = this.defenses.find((d) => d.def.kind === 'interceptor')?.uid ?? this.defenses[0].uid;
@@ -303,29 +377,122 @@ export class StageSim {
     else this.selectedUid = uid;
   }
 
+  /** Whether this stage offers salvos of two. */
+  get salvoAllowed(): boolean {
+    return !!this.stage.fireControl?.salvo;
+  }
+
+  /** The fire-control numbers for a launcher against a threat, right now (section 6A). */
+  solution(d: DefenseState, t: ThreatState): FireSolution {
+    const fc = this.content.fireControl;
+    const k = this.threatTimeScale;
+    const mover = { x: t.x, y: t.y, vx: t.vx * k, vy: t.vy * k };
+    const tti = timeToImpact(mover, this.content.world.baseRadius + t.def.radius * 0.5);
+    const base: FireSolution = {
+      defenseUid: d.uid, threatId: t.id, possible: false, ready: false, meetX: t.x, meetY: t.y, distance: 0,
+      flightTime: Infinity, timeToImpact: tti, margin: -Infinity, color: 'red', hitChance: 0, salvoChance: 0,
+      shotCost: d.def.shotCost ?? 0, threatValue: t.def.damage,
+    };
+    if (d.def.kind !== 'interceptor') return { ...base, blocked: 'not_interceptor' };
+    const s = this.stats(d) as InterceptorLevel;
+    const meet = meetingPoint(d, mover, s.projectileSpeed, d.def.launchDelay ?? 0);
+    if (!meet) return { ...base, blocked: 'no_solution' };
+    const distance = Math.hypot(meet.x - d.x, meet.y - d.y);
+    const margin = tti - meet.flightTime;
+    const color = marginColor(margin, fc);
+    const p = hitChance({ accuracy: s.accuracy, distance, range: s.range, maneuver: t.def.maneuver ?? 0, color }, fc);
+    const out: FireSolution = {
+      ...base, meetX: meet.x, meetY: meet.y, distance, flightTime: meet.flightTime, margin, color, hitChance: p, salvoChance: salvoChance(p, 2),
+    };
+    const cover = this.coverage(d, meet.x, meet.y);
+    if (cover !== 'ok') return { ...out, blocked: cover };
+    if (d.ammoLeft < 1) return { ...out, possible: true, blocked: 'out_of_ammo' };
+    return { ...out, possible: true, ready: d.cooldown <= 0 };
+  }
+
   /**
-   * Player taps the sky: the selected interceptor launcher fires at that point.
-   * `quiet` suppresses "blocked" feedback, used for repeated fire while a finger is held down.
+   * The best launcher for a threat: one that can engage, ready first, then the highest hit
+   * chance, then the widest margin. Undefined when no launcher can engage it.
+   */
+  bestSolution(t: ThreatState): FireSolution | undefined {
+    let best: FireSolution | undefined;
+    for (const d of this.defenses) {
+      if (d.def.kind !== 'interceptor') continue;
+      const s = this.solution(d, t);
+      if (!s.possible || s.blocked) continue;
+      if (!best || Number(s.ready) - Number(best.ready) > 0
+        || (s.ready === best.ready && (s.hitChance > best.hitChance || (s.hitChance === best.hitChance && s.margin > best.margin)))) best = s;
+    }
+    return best;
+  }
+
+  /**
+   * Orders interceptors at one threat: `shots` = 1, or 2 where the stage allows salvos. Uses the
+   * given launcher, or the selected one. Whether each interceptor hits is decided here from the
+   * hit chance the display shows. `quiet` suppresses "blocked" feedback (held finger, bots).
+   */
+  fireAtThreat(threatId: number, opts: { defenseUid?: number; shots?: number; quiet?: boolean } = {}): boolean {
+    if (this.status !== 'running') return false;
+    const t = this.threats.find((q) => q.id === threatId && q.hp > 0);
+    const d = this.defenses.find((q) => q.uid === (opts.defenseUid ?? this.selectedUid));
+    const block = (reason: FireBlock, x: number, y: number) => {
+      if (!opts.quiet) this.events.push({ type: 'fire_blocked', reason, x, y });
+      return false;
+    };
+    if (!t) return block('no_target', 0, 0);
+    if (!d || d.def.kind !== 'interceptor') return block('not_interceptor', t.x, t.y);
+    const shots = this.salvoAllowed ? Math.max(1, Math.min(2, Math.round(opts.shots ?? 1))) : 1;
+    const sol = this.solution(d, t);
+    if (sol.blocked) return block(sol.blocked, t.x, t.y);
+    if (d.cooldown > 0) return block('reloading', t.x, t.y);
+    if (d.ammoLeft < shots) return block('out_of_ammo', t.x, t.y);
+    const s = this.stats(d) as InterceptorLevel;
+    d.cooldown = s.reloadSeconds * (shots > 1 ? this.content.fireControl.salvoReloadFactor : 1);
+    d.ammoLeft -= shots;
+    const cost = (d.def.shotCost ?? 0) * shots;
+    this.costSpent += cost;
+    const shotId = this.nextId++;
+    this.shots.push({
+      shotId, time: this.time, defenseId: d.def.defenseId, defenseUid: d.uid, threatId: t.def.threatId, threatUid: t.id, shots,
+      margin: sol.margin, color: sol.color, hitChance: sol.hitChance, successChance: salvoChance(sol.hitChance, shots), cost,
+      outcome: 'pending', pending: shots, hits: 0,
+    });
+    for (let i = 0; i < shots; i++) {
+      this.interceptors.push({
+        id: this.nextId++, defenseUid: d.uid, sx: d.x, sy: d.y, x: d.x, y: d.y, tx: sol.meetX, ty: sol.meetY,
+        speed: s.projectileSpeed, damage: s.damage, blastRadius: s.blastRadius * (this.assist?.blastScale ?? 1),
+        // A second interceptor follows a moment later; the meeting point already allows for it.
+        wait: (d.def.launchDelay ?? 0) + i * 0.08, targetId: t.id, shotId, willHit: this.rng() < sol.hitChance,
+      });
+    }
+    this.events.push({ type: 'fired', defenseUid: d.uid, tx: sol.meetX, ty: sol.meetY, shotId, threatId: t.id, shots });
+    return true;
+  }
+
+  /**
+   * Player taps the sky: the nearest visible threat within reach of the finger becomes the target
+   * of the selected launcher (a single interceptor). Tapping empty sky fires nothing.
    */
   fireAt(x: number, y: number, quiet = false): boolean {
     if (this.status !== 'running') return false;
-    const block = (reason: 'out_of_range' | 'blind_spot' | 'reloading' | 'not_interceptor') => {
-      if (!quiet) this.events.push({ type: 'fire_blocked', reason, x, y });
+    const t = this.threatNear(x, y);
+    if (!t) {
+      if (!quiet) this.events.push({ type: 'fire_blocked', reason: 'no_target', x, y });
       return false;
-    };
-    const d = this.defenses.find((q) => q.uid === this.selectedUid);
-    if (!d || d.def.kind !== 'interceptor') return block('not_interceptor');
-    const s = this.stats(d) as InterceptorLevel;
-    if (d.cooldown > 0) return block('reloading');
-    const cover = this.coverage(d, x, y);
-    if (cover !== 'ok') return block(cover);
-    d.cooldown = s.reloadSeconds;
-    this.interceptors.push({
-      id: this.nextId++, defenseUid: d.uid, sx: d.x, sy: d.y, x: d.x, y: d.y, tx: x, ty: y,
-      speed: s.projectileSpeed, damage: s.damage, blastRadius: s.blastRadius * (this.assist?.blastScale ?? 1),
-    });
-    this.events.push({ type: 'fired', defenseUid: d.uid, tx: x, ty: y });
-    return true;
+    }
+    return this.fireAtThreat(t.id, { quiet });
+  }
+
+  /** The visible threat nearest a point, within the tap radius (bigger with the easy assist). */
+  threatNear(x: number, y: number): ThreatState | undefined {
+    let best: ThreatState | undefined;
+    let bestDist = this.content.fireControl.targetTapRadius * (this.assist?.tapRadiusScale ?? 1);
+    for (const t of this.threats) {
+      if (t.hp <= 0 || !this.isVisible(t)) continue;
+      const dist = Math.hypot(t.x - x, t.y - y) - t.def.radius;
+      if (dist <= bestDist) { best = t; bestDist = dist; }
+    }
+    return best;
   }
 
   activateShield(d: DefenseState): boolean {
@@ -482,19 +649,55 @@ export class StageSim {
   private updateInterceptors(dt: number): void {
     for (let i = this.interceptors.length - 1; i >= 0; i--) {
       const p = this.interceptors[i];
+      if (p.wait > 0) {
+        p.wait -= dt;
+        continue;
+      }
       const dx = p.tx - p.x;
       const dy = p.ty - p.y;
       const dist = Math.hypot(dx, dy);
       const step = p.speed * dt;
       if (step >= dist) {
         this.interceptors.splice(i, 1);
-        this.blasts.push({ id: this.nextId++, x: p.tx, y: p.ty, radius: p.blastRadius, damage: p.damage, age: 0, hit: new Set() });
-        this.events.push({ type: 'blast', x: p.tx, y: p.ty, radius: p.blastRadius });
+        this.detonate(p);
       } else {
         p.x += (dx / dist) * step;
         p.y += (dy / dist) * step;
       }
     }
+  }
+
+  /**
+   * An interceptor reaches its meeting point. A hit bursts on the target itself (and may catch
+   * threats around it); a miss bursts beside the target and never damages it, so the outcome is
+   * always the one decided at launch from the shown hit chance.
+   */
+  private detonate(p: InterceptorState): void {
+    const t = this.threats.find((q) => q.id === p.targetId && q.hp > 0);
+    const shot = this.shots.find((s) => s.shotId === p.shotId);
+    let x = p.tx, y = p.ty;
+    const hit = new Set<number>();
+    if (t && p.willHit) {
+      x = t.x; y = t.y;
+    } else if (t) {
+      // Near miss: burst just outside reach of the target, on the side away from the city.
+      const a = Math.atan2(t.y, t.x);
+      const off = p.blastRadius + t.def.radius + 6;
+      x = t.x + Math.cos(a) * off; y = t.y + Math.sin(a) * off;
+      hit.add(t.id);
+    }
+    this.blasts.push({ id: this.nextId++, x, y, radius: p.blastRadius, damage: p.damage, age: 0, hit });
+    this.events.push({ type: 'blast', x, y, radius: p.blastRadius });
+    if (!shot) return;
+    shot.pending--;
+    if (t && p.willHit) shot.hits++;
+    if (shot.pending > 0) return;
+    if (shot.hits > 0) shot.outcome = 'hit';
+    else if (this.reachedBase.has(shot.threatUid) || shot.color === 'red') shot.outcome = 'too_late';
+    else if (!t) shot.outcome = 'target_gone';
+    else shot.outcome = 'missed';
+    shot.resolvedAt = this.time;
+    this.events.push({ type: 'shot_resolved', shotId: shot.shotId, outcome: shot.outcome, x, y });
   }
 
   private updateBlasts(dt: number): void {
@@ -547,6 +750,7 @@ export class StageSim {
   }
 
   private hitBase(t: ThreatState): void {
+    this.reachedBase.add(t.id);
     let damage = t.def.damage;
     let absorbed = 0;
     for (const d of this.defenses) {
@@ -558,7 +762,7 @@ export class StageSim {
       }
     }
     this.shield = Math.max(0, this.shield - damage);
-    this.events.push({ type: 'base_hit', x: t.x, y: t.y, damage, absorbed });
+    this.events.push({ type: 'base_hit', x: t.x, y: t.y, damage, absorbed, threatId: t.def.threatId });
   }
 
   private checkEnd(): void {

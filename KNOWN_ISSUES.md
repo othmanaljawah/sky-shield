@@ -1,6 +1,6 @@
 # Known Issues
 
-State at 0.18.0 (milestone 18: device pass for the 360° city; playtest candidate). Numbers stay stable because other documents refer to them. See also [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md) for which acceptance criteria still need real devices or players.
+State at 0.20.0 (milestone 20: calculated interception; device notes from 0.18.0). Numbers stay stable because other documents refer to them. See also [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md) for which acceptance criteria still need real devices or players.
 
 ## Needs real devices
 
@@ -19,6 +19,7 @@ State at 0.18.0 (milestone 18: device pass for the 360° city; playtest candidat
 | # | Area | Issue | Plan |
 | --- | --- | --- | --- |
 | 8 | Difficulty | Tuned against scripted players, who react instantly. Real children will find it harder. | Use win rate and drop-off from the playtest; adaptive help and Easy assist are the safety nets. |
+| 32 | Calculated interception (0.20.0) | Shots now aim at a threat and hit by chance (section 6A). The fire-control numbers are not shown yet: no panel with margin colour, hit chance or Fire ×1 / ×2 buttons. Players only see the meeting-point marker and "Missed" / "Too late" labels. Salvos (stage 4) can't be ordered from the screen yet; stage 5's ammo limit is active but not shown (it is generous: about 30 % above what the scripted players use). Hold-to-fire targets whatever threat is under the finger, which may feel less direct than free aiming. | Milestone 21: fire-control panel, salvo buttons, ammo counter, difficulty setting. Milestone 22: failure reasons on the result screen and a loss replay. Then check in the playtest that players can explain why a shot failed. |
 | 9 | Economy | Prices and rewards are placeholders. Clearing all 5 stages once buys about a third of all defence upgrades. | Balance Designer, using playtest data. |
 | 30 | 360° balance and controls | Threats from every side, firing sectors and pads are new in 0.13.0. The stages were tuned only with scripted players, who move a launcher about once per wave and aim perfectly between moves. Real players must watch the arrows, drag launchers and aim at the same time, which may be too much for young children. The default view also makes threats smaller on screen than in 0.12 (it shows a whole circle round the city). | Watch for "lost track of where threats come from" and for missed drags in the playtest (TEST_GUIDE). Levers: wider long-range sector, slower threats, fewer directions per wave, or zoom (milestone 14). |
 | 25 | Building balance | Building prices and effects are placeholders. The scripted players win every stage with or without a city, so they can't show how much the city helps. A full city costs 2,550 coins. | Balance Designer, using the playtest's `building_*` events, `cityBonusCoins` and win rates. |

@@ -428,6 +428,16 @@ export class StageScene extends Phaser.Scene {
             sfx.play('pop'); // fully absorbed by the energy shield
           }
           break;
+        case 'shot_resolved': {
+          // Explain a failed interception where it happened (the result screen lists them all later).
+          if (e.outcome !== 'missed' && e.outcome !== 'too_late') break;
+          const p = this.screenOf(e.x, e.y);
+          if (p) {
+            const v = this.toViewport(p.x, p.y);
+            ui.toast(ui.loc.t(`shot.${e.outcome}`), v.x, v.y);
+          }
+          break;
+        }
         case 'fire_blocked': {
           const p = this.screenOf(e.x, e.y);
           if (e.reason !== 'not_interceptor' && p) {

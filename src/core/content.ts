@@ -1,7 +1,7 @@
 // Loads and validates game content. Fetching is injected so tests can read files from disk.
 
 import type {
-  AbilityDef, AssistDef, BuildingDef, BuildingEffect, CityDef, DefenseDef, EconomyDef, GameContent, StageDef, ThreatDef, WorldDef,
+  AbilityDef, AssistDef, BuildingDef, BuildingEffect, CityDef, DefenseDef, EconomyDef, FireControlDef, GameContent, InterceptorLevel, StageDef, ThreatDef, WorldDef,
 } from './types';
 
 export type JsonFetcher = (path: string) => Promise<unknown>;
@@ -16,17 +16,19 @@ export async function loadContent(fetchJson: JsonFetcher, worldFile = 'data/worl
   // on slow phones, loading the files one by one added seconds to start-up.
   const world = (await fetchJson(worldFile)) as WorldDef;
   const stageIds = [...world.stages, ...(world.devStages ?? [])];
-  const [threatList, defenseList, abilityList, economy, assist, cityFile, stageList] = (await Promise.all([
+  const [threatList, defenseList, abilityList, economy, assist, fireControl, cityFile, stageList] = (await Promise.all([
     fetchJson('data/threats.json'),
     fetchJson('data/defenses.json'),
     fetchJson('data/abilities.json'),
     fetchJson('data/economy.json'),
     fetchJson('data/assist.json'),
+    fetchJson('data/firecontrol.json'),
     fetchJson('data/buildings.json'),
     Promise.all(stageIds.map((id) => fetchJson(`data/stages/${id}.json`))),
-  ])) as [ThreatDef[], DefenseDef[], AbilityDef[], EconomyDef, AssistDef, CityFile, StageDef[]];
+  ])) as [ThreatDef[], DefenseDef[], AbilityDef[], EconomyDef, AssistDef, FireControlDef, CityFile, StageDef[]];
   const content: GameContent = {
     economy,
+    fireControl,
     city: {
       plots: cityFile.plots,
       caps: cityFile.caps,
@@ -64,6 +66,25 @@ export function validateContent(c: GameContent): string[] {
   for (const d of Object.values(c.defenses)) {
     if (d.levels.length !== eco.maxLevel) errors.push(`Defense "${d.defenseId}" must have ${eco.maxLevel} levels`);
     if (d.levels.some((l) => !Number.isInteger(l.price) || l.price < 0)) errors.push(`Defense "${d.defenseId}" has an invalid price`);
+    if (d.kind === 'interceptor') {
+      for (const l of d.levels as InterceptorLevel[]) {
+        if (!(l.accuracy > 0 && l.accuracy <= 1)) errors.push(`Defense "${d.defenseId}" level ${l.level} needs an accuracy in (0, 1]`);
+        if (!(Number.isInteger(l.ammo) && l.ammo > 0)) errors.push(`Defense "${d.defenseId}" level ${l.level} needs a positive whole ammo count`);
+      }
+      if (!((d.launchDelay ?? 0) >= 0)) errors.push(`Defense "${d.defenseId}" has a negative launchDelay`);
+    }
+  }
+
+  // Fire control: thresholds in order, chances inside 0..1 (section 6A).
+  const fc = c.fireControl;
+  if (!(fc.marginGreenAbove > fc.marginYellowAbove)) errors.push('Fire control marginGreenAbove must be above marginYellowAbove');
+  if (!(fc.hitChanceMin > 0 && fc.hitChanceMin < fc.hitChanceMax && fc.hitChanceMax < 1)) errors.push('Fire control hit chance range must be inside (0, 1)');
+  if (!(fc.rangeFactorAtMaxRange > 0 && fc.rangeFactorAtMaxRange <= 1)) errors.push('Fire control rangeFactorAtMaxRange must be in (0, 1]');
+  if (!(fc.jammingFactor > 0 && fc.jammingFactor <= 1)) errors.push('Fire control jammingFactor must be in (0, 1]');
+  if (!(fc.targetTapRadius > 0)) errors.push('Fire control targetTapRadius must be positive');
+  if (!(fc.salvoReloadFactor >= 1)) errors.push('Fire control salvoReloadFactor must be at least 1');
+  for (const t of Object.values(c.threats)) {
+    if (!((t.maneuver ?? 0) >= 0 && (t.maneuver ?? 0) < 1)) errors.push(`Threat "${t.threatId}" maneuver must be in [0, 1)`);
   }
 
   // City: plots must be unique, buildings must stay light (each level within its cap).

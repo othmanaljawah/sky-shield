@@ -22,6 +22,9 @@
   "abilities": [
     "slow_time"
   ],
+  "fireControl": {
+    "salvo": true
+  },
   "starThresholds": {
     "oneStar": "win",
     "twoStars": "baseShieldAbove60",

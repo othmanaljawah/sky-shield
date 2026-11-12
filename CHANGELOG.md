@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.20.0 (milestone 20: calculated interception) — 2026-11-12
+- **Interception is now a calculation** (build prompt section 6A). There is a new pure module, `src/core/intercept.ts`, with unit tests. It works out:
+  - time to impact, meeting point and flight time;
+  - the margin, coloured green, yellow or red (thresholds in data);
+  - the hit chance: accuracy × range × maneuver × jamming, clamped to 5–95 %;
+  - the chance for a salvo of two: 1 − (1 − p)².
+- **A red margin is always 0 %.** A red shot never succeeds; a test proves it.
+- **Shots aim at a threat, not a point.** `StageSim.solution()` gives the numbers for any launcher and threat, and `bestSolution()` picks the best launcher. `fireAtThreat()` fires one or two interceptors at the meeting point.
+- **Hits are decided at launch from the shown chance.** A test checks that the hit rate matches the shown chance over 300 shots. A miss bursts beside the target and never damages it.
+- **Every order is recorded** in `StageSim.shots` with its margin, chance, cost and outcome (`hit`, `missed`, `too_late`, `target_gone`), ready for the result screen and replay in milestone 22.
+- **New data:**
+  - `firecontrol.json`.
+  - Interceptors get `launchDelay` and `shotCost`, and each level gets `accuracy` and `ammo`.
+  - Threats get `maneuver`.
+  - Stages get `fireControl: { salvo, ammo }`. Salvos are on in stage 4; salvos and limited ammo in stage 5.
+  - A salvo takes 1.6× the reload, so it is safer but not simply twice the fire.
+- **Interim controls (until milestone 21's fire-control panel):**
+  - Tapping a threat fires the selected launcher at it, and tapping empty sky does nothing.
+  - "Missed" and "Too late" appear where a shot fails.
+- **Balance:**
+  - Hit chances made late stages harder. Long-range now reloads in 1.1 s (was 1.4 s).
+  - Fast rockets have 14 hp, so rapid fire is a poor tool against them.
+  - Accuracy: short-range 0.84–0.92, long-range 0.90–0.94.
+  - Drones have maneuver 0.1.
+  - Stage 5 ammo: 120 short-range, 36 long-range.
+  - The scripted players now read the margin, wait for green when there is time, and fire salvos at heavy targets. Both still win all five stages, and the later stages stay harder.
+- Hints for stages 1 and 5 rewritten (EN and AR): tap a threat to target it; interceptors are limited in stage 5.
+- Tests: 142 (15 new in `tests/milestone20.test.ts`); older tests now target real threats instead of empty sky.
+
 ## 0.19.0 (locked plots and the build preview) — 2026-11-09
 - **Locked plots:** a plot can wait for a stage win (`unlockAfter` in `buildings.json`). Plot w4 opens after stage 2 and e4 after stage 4; six plots stay open from the start.
   - In Build mode a locked plot has a grey striped cover and a turning padlock instead of the "+" marker.
