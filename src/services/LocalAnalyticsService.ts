@@ -4,6 +4,12 @@ const STORAGE_KEY = 'bdp.analytics';
 const PLAYER_KEY = 'bdp.playerId';
 const MAX_EVENTS = 5000;
 
+function isEvent(e: unknown): e is AnalyticsEvent {
+  const v = e as AnalyticsEvent | null;
+  return typeof v === 'object' && v !== null && typeof v.name === 'string' && typeof v.time === 'string'
+    && typeof v.data === 'object' && v.data !== null;
+}
+
 /**
  * Stores analytics events locally so testers can export them; nothing is sent anywhere.
  * Each install gets a random, anonymous player id (no personal data) so exports from
@@ -16,7 +22,9 @@ export class LocalAnalyticsService implements IAnalyticsService {
 
   constructor(private readonly storage: Storage = localStorage, private readonly appVersion = 'dev') {
     try {
-      this.events = JSON.parse(storage.getItem(STORAGE_KEY) ?? '[]');
+      const stored: unknown = JSON.parse(storage.getItem(STORAGE_KEY) ?? '[]');
+      // A damaged or edited store must not stop the game from starting.
+      this.events = Array.isArray(stored) ? stored.filter(isEvent) : [];
     } catch {
       this.events = [];
     }

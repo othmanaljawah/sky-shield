@@ -100,6 +100,20 @@ describe('play-data export', () => {
     expect(new LocalAnalyticsService(storage).playerId).not.toBe(out.playerId);
   });
 
+  it('a damaged or edited play-data store never stops the game from starting', () => {
+    for (const raw of ['{"name":"x"}', '42', 'null', '[1, null, {"name":"stage_start"}]', '{broken']) {
+      const storage = new MemoryStorage();
+      storage.setItem('bdp.analytics', raw);
+      const a = new LocalAnalyticsService(storage);
+      expect(a.getEvents()).toEqual([]);
+      a.log('stage_start', { stageId: 'w1_s1' });
+      expect(a.getEvents()).toHaveLength(1);
+    }
+    const kept = new MemoryStorage();
+    kept.setItem('bdp.analytics', JSON.stringify([{ name: 'stage_start', time: 't', sessionId: 's', data: {} }, 7]));
+    expect(new LocalAnalyticsService(kept).getEvents()).toHaveLength(1);
+  });
+
   it('npm run summarize merges export files (and ignores duplicates and foreign files)', () => {
     const dir = mkdtempSync(join(tmpdir(), 'sky-'));
     const players = samplePlayers();
