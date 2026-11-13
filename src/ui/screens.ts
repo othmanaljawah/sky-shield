@@ -16,6 +16,11 @@ const WRENCH = '\u{1F527}';
 const GEAR = '⚙️';
 const CITY = '\u{1F3D9}\u{FE0F}';
 
+/** A decorative emoji before a label: shown, but not read out by screen readers. */
+function icon(symbol: string): HTMLElement {
+  return h('span', { class: 'icon', 'aria-hidden': 'true' }, `${symbol} `);
+}
+
 export function showMenu(
   ui: UiRoot,
   opts: { coins: number; onPlay: () => void; onCity: () => void; onWorkshop: () => void; onSettings: () => void; onLanguage: (l: Language) => void },
@@ -27,16 +32,17 @@ export function showMenu(
       h('p', { class: 'subtitle' }, t('app.subtitle')),
       h('button', { class: 'btn primary big', onclick: opts.onPlay }, t('menu.play')),
       h('div', { class: 'row' },
-        h('div', { class: 'coins' }, `${COIN} `, t('menu.coins', { coins: opts.coins })),
-        h('button', { class: 'btn small', onclick: opts.onCity }, `${CITY} `, t('menu.city')),
-        h('button', { class: 'btn small', onclick: opts.onWorkshop }, `${WRENCH} `, t('workshop.title')),
-        h('button', { class: 'btn small', onclick: opts.onSettings }, `${GEAR} `, t('settings.title')),
+        h('div', { class: 'coins' }, icon(COIN), t('menu.coins', { coins: opts.coins })),
+        h('button', { class: 'btn small', onclick: opts.onCity }, icon(CITY), t('menu.city')),
+        h('button', { class: 'btn small', onclick: opts.onWorkshop }, icon(WRENCH), t('workshop.title')),
+        h('button', { class: 'btn small', onclick: opts.onSettings }, icon(GEAR), t('settings.title')),
       ),
       h('div', { class: 'lang-row', role: 'group', 'aria-label': t('menu.language') },
         ...(['en', 'ar'] as Language[]).map((l) =>
           h('button', {
             class: `btn small ${ui.loc.language === l ? 'active' : ''}`,
             lang: l,
+            'aria-pressed': String(ui.loc.language === l),
             onclick: () => opts.onLanguage(l),
           }, t(`lang.${l}`)),
         ),
@@ -58,32 +64,41 @@ export function showStageSelect(
   opts: { cards: StageCard[]; totalStars: number; onPick: (stageId: string) => void; onBack: () => void; onWorkshop: () => void },
 ): void {
   const t = ui.loc.t.bind(ui.loc);
-  ui.show(() =>
-    h('div', { class: 'screen stage-select' },
+  ui.show(() => {
+    // Tapping a locked stage says what opens it (silence made players think the game was stuck).
+    const status = h('p', { class: 'select-status', role: 'status', 'aria-live': 'polite' });
+    return h('div', { class: 'screen stage-select' },
       h('div', { class: 'select-head' },
         h('button', { class: 'btn small', onclick: opts.onBack }, t('select.back')),
         h('h2', {}, t('select.title')),
         h('div', { class: 'coins' }, `${STAR} ${opts.totalStars}`),
-        h('button', { class: 'btn small', onclick: opts.onWorkshop }, `${WRENCH} `, t('workshop.title')),
+        h('button', { class: 'btn small', onclick: opts.onWorkshop }, icon(WRENCH), t('workshop.title')),
       ),
       h('div', { class: 'stage-grid' },
         ...opts.cards.map((c) =>
           h('button', {
             class: `stage-card ${c.unlocked ? '' : 'locked'}`,
-            disabled: !c.unlocked,
+            // aria-disabled (not disabled) keeps locked stages reachable by keyboard and screen readers.
+            'aria-disabled': c.unlocked ? null : 'true',
             'aria-label': c.unlocked ? t(c.nameKey) : t('select.locked', { name: t(c.nameKey) }),
-            onclick: () => c.unlocked && opts.onPick(c.stageId),
+            onclick: () => {
+              if (c.unlocked) opts.onPick(c.stageId);
+              else status.textContent = t('select.unlock_hint', { n: c.number - 1, name: t(c.nameKey) });
+            },
           },
             h('span', { class: 'num' }, c.unlocked ? String(c.number) : LOCK),
             h('span', { class: 'card-name' }, t(c.nameKey)),
-            h('span', { class: 'card-stars', 'aria-hidden': 'true' },
-              ...[1, 2, 3].map((i) => h('span', { class: i <= c.stars ? 'star on' : 'star' }, STAR)),
-            ),
+            c.unlocked
+              ? h('span', { class: 'card-stars', 'aria-hidden': 'true' },
+                ...[1, 2, 3].map((i) => h('span', { class: i <= c.stars ? 'star on' : 'star' }, STAR)),
+              )
+              : h('span', { class: 'card-lock-note', 'aria-hidden': 'true' }, t('select.unlock_short', { n: c.number - 1 })),
           ),
         ),
       ),
-    ),
-  );
+      status,
+    );
+  });
 }
 
 export function showPause(ui: UiRoot, opts: { onResume: () => void; onSettings: () => void; onQuit: () => void }): void {
@@ -93,7 +108,7 @@ export function showPause(ui: UiRoot, opts: { onResume: () => void; onSettings: 
       h('div', { class: 'panel' },
         h('h2', {}, t('pause.title')),
         h('button', { class: 'btn primary', onclick: opts.onResume }, t('pause.resume')),
-        h('button', { class: 'btn', onclick: opts.onSettings }, `${GEAR} `, t('settings.title')),
+        h('button', { class: 'btn', onclick: opts.onSettings }, icon(GEAR), t('settings.title')),
         h('button', { class: 'btn', onclick: opts.onQuit }, t('pause.quit')),
       ),
     ),
@@ -134,7 +149,7 @@ export function showResult(
         ),
         d && (d.orders > 0 || d.reasons.length > 0) && h('div', { class: 'debrief' },
           h('p', { class: 'debrief-sum' },
-            t('result.orders', { hits: d.hits, orders: d.orders }),
+            d.orders > 0 ? t('result.orders', { hits: d.hits, orders: d.orders }) : t('result.no_orders'),
             d.reached > 0 ? ` · ${t('result.reached', { n: d.reached })}` : ''),
           d.reasons.length
             ? h('ul', { class: 'reasons', 'aria-label': t('result.why') },
@@ -149,11 +164,11 @@ export function showResult(
         ),
         !opts.won && !d?.reasons.length && h('p', {}, t('result.lose_tip')),
         opts.onReplay && h('button', { class: 'btn replay-btn', onclick: opts.onReplay }, t('replay.watch')),
-        opts.won && opts.coins > 0 && h('p', { class: 'reward' }, `${COIN} `, t('result.coins', { coins: opts.coins })),
+        opts.won && opts.coins > 0 && h('p', { class: 'reward' }, icon(COIN), t('result.coins', { coins: opts.coins })),
         opts.won && opts.speedBonus > 0 && h('p', { class: 'bonus' }, t('result.speed_bonus', { coins: opts.speedBonus })),
-        opts.won && (opts.cityBonus ?? 0) > 0 && h('p', { class: 'bonus' }, `${CITY} `, t('result.city_bonus', { coins: opts.cityBonus ?? 0 })),
+        opts.won && (opts.cityBonus ?? 0) > 0 && h('p', { class: 'bonus' }, icon(CITY), t('result.city_bonus', { coins: opts.cityBonus ?? 0 })),
         opts.won && opts.replayPercent != null && opts.replayPercent < 100 && h('p', { class: 'note' }, t('result.replay_note', { percent: opts.replayPercent })),
-        opts.onWorkshop && h('button', { class: 'btn workshop-nudge', onclick: opts.onWorkshop }, `${WRENCH} `, t('result.workshop')),
+        opts.onWorkshop && h('button', { class: 'btn workshop-nudge', onclick: opts.onWorkshop }, icon(WRENCH), t('result.workshop')),
         h('div', { class: 'row' },
           opts.won && opts.onNext
             ? h('button', { class: 'btn primary', onclick: opts.onNext }, t('result.next'))
@@ -282,7 +297,7 @@ export function showSettings(
     return h('div', { class: 'screen settings' },
       h('div', { class: 'select-head' },
         h('button', { class: 'btn small', onclick: opts.onBack }, t('select.back')),
-        h('h2', {}, `${GEAR} `, t('settings.title')),
+        h('h2', {}, icon(GEAR), t('settings.title')),
       ),
       h('div', { class: 'panel settings-panel' },
         group('menu.language', ['en', 'ar'] as Language[], s.language, (l) => t(`lang.${l}`), (l) => opts.onLanguage(l), (l) => ({ lang: l })),
@@ -350,7 +365,7 @@ export function showWorkshop(
     h('div', { class: 'screen workshop' },
       h('div', { class: 'select-head' },
         h('button', { class: 'btn small', onclick: opts.onBack }, t('select.back')),
-        h('h2', {}, `${WRENCH} `, t('workshop.title')),
+        h('h2', {}, icon(WRENCH), t('workshop.title')),
         h('div', { class: 'coins', 'aria-live': 'polite' }, `${COIN} ${opts.coins}`),
       ),
       opts.intro && h('p', { class: 'workshop-intro' }, t('workshop.intro')),
@@ -472,7 +487,7 @@ export function showCity(
     return h('div', { class: 'screen city-view' },
       h('div', { class: 'city-bar' },
         h('button', { class: 'btn small', onclick: opts.onBack }, t('select.back')),
-        h('h2', {}, `${CITY} `, t('city.title')),
+        h('h2', {}, icon(CITY), t('city.title')),
         h('div', { class: 'coins', 'aria-live': 'polite' }, `${COIN} ${opts.coins}`),
         h('button', { class: 'btn small', onclick: opts.onRecenter }, t('city.recenter')),
       ),

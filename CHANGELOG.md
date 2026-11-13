@@ -1,6 +1,14 @@
 # Changelog
 
 ## Unreleased
+- **UX and accessibility pass** (see `docs/UX_AUDIT_REPORT.md`):
+  - The game can be played with the keyboard alone: **T** selects the next threat by urgency, Space fires, **Esc** / **P** pauses and resumes. HUD buttons (Fire, Focus, coverage, launchers) now also respond to Enter/Space when focused.
+  - **🎯 Focus** also selects the most urgent threat, so Focus then Fire works without hitting a moving target.
+  - Pop-ups (tips, pause, results, replay) are announced as dialogs, take keyboard focus and keep the HUD behind them out of reach. Focus lands on the dialog, not a button, so a held Space can't press "Next".
+  - Locked stages say what opens them ("Win stage 1 first", and a message when tapped), stay readable, and can be reached by keyboard and screen readers.
+  - Result screen: "No interceptors were fired" instead of "Shots: 0 of 0 hit", and the tip now says how to fire.
+  - The first stage tip is three short numbered steps. The Settings header (Back) stays in view while scrolling.
+  - Clear keyboard focus ring; shield bar reports its level to screen readers; language buttons report which is selected; emoji in button labels are not read out; the loading text is one centred line.
 - **Analytics:** on `stage_win` / `stage_fail` the number of callouts said is now `calloutsSaid` (it was `callouts`, the same key as the on/off setting on `stage_start`). Exports from 0.23.0 and 0.24.0 builds still carry the count as `callouts` on those events.
 - **Analytics:** `used_salvo` is counted only when the stage allows a two-interceptor salvo (Shift+Space in stages 1–3 fires one and no longer counts).
 - **Sound:** threat hums fade out even when the silence arrives while sound is resuming from the background (they kept playing over the pause menu); the scheduler writes mix, ambience and music levels only when they change, with a slower, smoothed wind and crowd wobble.

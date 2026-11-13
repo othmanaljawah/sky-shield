@@ -43,13 +43,40 @@ export class UiRoot {
 
   /** Shows a screen; `build` is re-run when the language changes so text and direction update. */
   show(build: () => HTMLElement): void {
-    this.rerender = () => this.screenLayer.replaceChildren(build());
+    this.rerender = () => {
+      const screen = build();
+      this.screenLayer.replaceChildren(screen);
+      this.announce(screen);
+    };
     this.rerender();
   }
 
   clear(): void {
     this.rerender = null;
     this.screenLayer.replaceChildren();
+    this.hudLayer.inert = false;
+  }
+
+  /**
+   * Accessibility for a new screen: a modal is a dialog that keeps the HUD behind it out of reach,
+   * and keyboard focus moves onto the screen so Tab starts there and screen readers read it.
+   * Focus goes to the screen itself, not a button, so a Space still held from firing can't
+   * press "Next" or "Try again" by accident.
+   */
+  private announce(screen: HTMLElement): void {
+    const modal = screen.classList.contains('modal');
+    this.hudLayer.inert = modal;
+    if (modal) {
+      screen.setAttribute('role', 'dialog');
+      screen.setAttribute('aria-modal', 'true');
+      const title = screen.querySelector('h2');
+      if (title) {
+        title.id ||= 'screen-title';
+        screen.setAttribute('aria-labelledby', title.id);
+      }
+    }
+    screen.tabIndex = -1;
+    if (!screen.contains(document.activeElement)) screen.focus({ preventScroll: true });
   }
 
   clearHud(): void {

@@ -277,7 +277,8 @@ To get the data out, use **Settings → Playtest → Export play data**. `npm ru
 - **Switch launcher:** tap a launcher button at the bottom, or tap the launcher itself.
 - **Move a launcher:** press it and drag it to another pad (free pads light up). It turns to face away from the city there.
 - **Turn and zoom the view:** two fingers (twist to turn, pinch to zoom). Desktop: mouse wheel, Q / E, arrow keys.
-- **🎯 Focus:** swings the view to the most urgent threat.
+- **🎯 Focus:** swings the view to the most urgent threat and selects it, so Fire works straight away.
+- **Keyboard only:** **T** selects the next threat (most urgent first) and turns the view to it, **Space** fires, **Shift+Space** fires two, **Esc** or **P** pauses and resumes. Tab and Enter work on every menu and HUD button.
 - **◍ Coverage:** shows which zones round the city are covered strongly, weakly or not at all.
 - **Energy Shield:** tap the Shield button to raise the dome. At rest the shield is only a thin glowing edge round the city.
 - **Slow Time:** tap the Slow button.

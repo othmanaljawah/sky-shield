@@ -45,6 +45,8 @@ export class StageScene extends Phaser.Scene {
   private stage!: StageDef;
   private hud!: Hud;
   paused = false;
+  /** The pause menu itself is showing (not settings opened from it): Esc resumes. */
+  private pauseMenuOpen = false;
   private ended = false;
   /** True when this attempt got adaptive help after repeated losses. */
   private assisted = false;
@@ -106,6 +108,7 @@ export class StageScene extends Phaser.Scene {
       this.cityFx.shieldRechargeScale,
     );
     this.paused = false;
+    this.pauseMenuOpen = false;
     this.ended = false;
     this.targets = [];
     this.targetId = null;
@@ -149,6 +152,15 @@ export class StageScene extends Phaser.Scene {
     });
     // Desktop: Space fires one interceptor at the selected threat, Shift+Space a salvo of two.
     this.input.keyboard?.on('keydown-SPACE', (e: KeyboardEvent) => this.fire(e.shiftKey ? 2 : 1));
+    // Keyboard play without pointing: T selects the next threat by urgency, Esc or P pauses.
+    this.input.keyboard?.on('keydown-T', () => { if (!this.paused && !this.ended) this.targetNext(); });
+    const togglePause = () => {
+      if (this.ended) return;
+      if (!this.paused) this.pause();
+      else if (this.pauseMenuOpen) this.resume();
+    };
+    this.input.keyboard?.on('keydown-ESC', togglePause);
+    this.input.keyboard?.on('keydown-P', togglePause);
     const release = () => {
       // A tap (no drag) on the shield launcher switches it on.
       if (this.press && !this.press.moved && !this.paused) {
@@ -445,6 +457,8 @@ export class StageScene extends Phaser.Scene {
     const t = [...this.sim.threats].sort((a, b) => eta(a) - eta(b))[0];
     if (t) {
       w3d.focusBattle(t.x, t.y);
+      // Also aim at it, so Focus then Fire works without having to hit a moving threat.
+      if (this.sim.isVisible(t) && t.hp > 0) this.selectTarget(t.id);
       return;
     }
     // Nothing in the air yet: look toward where the next wave comes from, else back to the full view.
@@ -455,6 +469,18 @@ export class StageScene extends Phaser.Scene {
     } else {
       w3d.resetBattleView();
     }
+  }
+
+  /** Selects the next visible threat by urgency (soonest to reach the city) and turns the view to it. */
+  private targetNext(): void {
+    const radius = this.content.world.baseRadius;
+    const eta = (t: ThreatState) => (StageSim.distance(t) - radius) / Math.max(1, Math.hypot(t.vx, t.vy));
+    const list = this.sim.threats.filter((q) => q.hp > 0 && this.sim.isVisible(q)).sort((a, b) => eta(a) - eta(b));
+    if (!list.length) return;
+    const i = list.findIndex((q) => q.id === this.targetId);
+    const t = list[(i + 1) % list.length];
+    this.selectTarget(t.id);
+    this.ctx.world3d.focusBattle(t.x, t.y);
   }
 
   private countUse(id: string): void {
@@ -690,21 +716,28 @@ export class StageScene extends Phaser.Scene {
     this.showPauseMenu();
   }
 
+  private resume(): void {
+    this.pauseMenuOpen = false;
+    this.ctx.ui.clear();
+    this.paused = false;
+  }
+
   private showPauseMenu(): void {
     const { ui, services } = this.ctx;
+    this.pauseMenuOpen = true;
     showPause(ui, {
-      onResume: () => {
-        ui.clear();
-        this.paused = false;
-      },
-      onSettings: () =>
+      onResume: () => this.resume(),
+      onSettings: () => {
+        this.pauseMenuOpen = false;
         openSettings(this.ctx, () => {
           // Rebuild the HUD so new colours and text size apply, then return to the pause menu.
           this.hud = new Hud(ui, () => this.pause(), (key) => this.onHudButton(key));
           this.freeRect = null;
           this.showPauseMenu();
-        }),
+        });
+      },
       onQuit: () => {
+        this.pauseMenuOpen = false;
         services.analytics.log('quit_during_stage', {
           stageId: this.stage.stageId, timeSeconds: round1(this.sim.time), wave: this.sim.currentWaveNumber, reason: 'menu', orientation: this.orientation,
         });

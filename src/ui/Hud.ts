@@ -61,6 +61,14 @@ export interface HudState {
 }
 
 
+/**
+ * HUD buttons act on pointer-down (instant in battle). A keyboard press (Enter/Space on a focused
+ * button) only sends a click, with detail 0, so that is handled too; mouse clicks are not doubled.
+ */
+function onPress(handler: (e: Event) => void): Record<string, (e: Event) => void> {
+  return { onpointerdown: handler, onclick: (e: Event) => { if ((e as MouseEvent).detail === 0) handler(e); } };
+}
+
 export class Hud {
   private readonly shieldFill: HTMLElement;
   private readonly waveLabel: HTMLElement;
@@ -99,7 +107,7 @@ export class Hud {
     this.radarCtx = this.radar.getContext('2d')!;
     // View buttons: swing the camera to the most urgent threat, and show what the launchers cover.
     const press = (key: string) => (e: Event) => { e.stopPropagation(); this.onButton(key); };
-    this.coverageBtn = h('button', { class: 'btn icon view-btn', 'aria-label': t('hud.coverage'), title: t('hud.coverage'), 'aria-pressed': 'false', onpointerdown: press('v:coverage') }, '◍');
+    this.coverageBtn = h('button', { class: 'btn icon view-btn', 'aria-label': t('hud.coverage'), title: t('hud.coverage'), 'aria-pressed': 'false', ...onPress(press('v:coverage')) }, '◍');
     const swatch = (color: string, key: string) => h('span', { class: 'legend-item' }, h('span', { class: 'swatch', style: { background: color } }), t(key));
     this.legend = h('div', { class: 'coverage-legend', hidden: true },
       swatch(COVERAGE_COLORS.strong, 'hud.coverage_strong'), swatch(COVERAGE_COLORS.weak, 'hud.coverage_weak'), swatch(COVERAGE_COLORS.none, 'hud.coverage_none'));
@@ -111,10 +119,10 @@ export class Hud {
       h('div', { class: 'hud-top' },
         h('div', { class: 'shield' },
           h('span', { class: 'label' }, t('hud.shield')),
-          h('div', { class: 'bar', role: 'progressbar', 'aria-label': t('hud.shield') }, this.shieldFill),
+          h('div', { class: 'bar', role: 'progressbar', 'aria-label': t('hud.shield'), 'aria-valuemin': 0, 'aria-valuemax': 100 }, this.shieldFill),
         ),
         this.waveLabel,
-        h('button', { class: 'btn icon view-btn', 'aria-label': t('hud.focus'), title: t('hud.focus'), onpointerdown: press('v:focus') }, '🎯'),
+        h('button', { class: 'btn icon view-btn', 'aria-label': t('hud.focus'), title: t('hud.focus'), ...onPress(press('v:focus')) }, '🎯'),
         this.coverageBtn,
         h('button', { class: 'btn icon', 'aria-label': t('hud.pause'), onclick: () => this.onPause() }, 'II'),
       ),
@@ -167,8 +175,8 @@ export class Hud {
       v.advice ? h('p', { class: `fc-advice ${v.advice}` }, t(`advice.${v.advice}`)) : null,
       h('div', { class: 'fc-actions' },
         status ? h('span', { class: 'fc-status' }, status) : null,
-        h('button', { class: 'btn primary fc-fire', disabled: !v.canFire, onpointerdown: fire(1) }, t('fc.fire')),
-        v.salvoAllowed ? h('button', { class: 'btn fc-fire', disabled: !v.canSalvo, onpointerdown: fire(2) }, t('fc.fire2')) : null,
+        h('button', { class: 'btn primary fc-fire', disabled: !v.canFire, ...onPress(fire(1)) }, t('fc.fire')),
+        v.salvoAllowed ? h('button', { class: 'btn fc-fire', disabled: !v.canSalvo, ...onPress(fire(2)) }, t('fc.fire2')) : null,
       ),
     ];
     p.replaceChildren(...parts.filter((x): x is HTMLElement => x != null));
@@ -180,6 +188,7 @@ export class Hud {
     if (shieldPct !== this.lastShield) {
       this.lastShield = shieldPct;
       this.shieldFill.style.width = `${shieldPct}%`;
+      this.shieldFill.parentElement?.setAttribute('aria-valuenow', String(Math.round(shieldPct)));
       this.shieldFill.classList.toggle('low', s.shield < 0.35);
     }
     if (s.wave !== this.lastWave) {
@@ -222,7 +231,7 @@ export class Hud {
       style: { borderColor: b.color },
       'aria-label': t(b.kind === 'ability' ? 'hud.use_ability' : 'hud.select_defense', { name }),
       title: name,
-      onpointerdown: (e: Event) => { e.stopPropagation(); this.onButton(b.key); },
+      ...onPress((e: Event) => { e.stopPropagation(); this.onButton(b.key); }),
     },
       h('span', { class: 'swatch', style: { background: b.color } }),
       h('span', { class: 'name' }, t(b.shortKey)),
