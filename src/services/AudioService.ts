@@ -546,9 +546,9 @@ export class WebAudioService implements IAudioService {
       this.windWobble = 0.8 + Math.random() * 0.4;
       this.crowdWobble = 0.7 + Math.random() * 0.6;
     }
-    if (this.ambienceNodes.wind) this.target(this.ambienceNodes.wind.gain, this.layers.wind * 0.5 * this.windWobble, now, 0.6);
+    if (this.ambienceNodes.wind) this.target(this.ambienceNodes.wind.gain, this.layers.wind * 0.5 * this.windWobble, now, 1.2);
     if (this.ambienceNodes.traffic) this.target(this.ambienceNodes.traffic.gain, this.layers.traffic * 0.35, now, 0.8);
-    if (this.ambienceNodes.crowd) this.target(this.ambienceNodes.crowd.gain, this.layers.crowd * 0.06 * this.crowdWobble, now, 0.25);
+    if (this.ambienceNodes.crowd) this.target(this.ambienceNodes.crowd.gain, this.layers.crowd * 0.06 * this.crowdWobble, now, 0.8);
     const dt = 0.05;
     if (Math.random() < this.layers.birds * 0.9 * dt) this.bird();
     if (Math.random() < this.layers.crickets * 2.5 * dt) this.cricket();

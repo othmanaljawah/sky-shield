@@ -417,7 +417,8 @@ export class StageScene extends Phaser.Scene {
       const best = this.sim.bestSolution(t);
       if (best && best.ready && (!sol || sol.blocked || !sol.ready)) this.sim.select(best.defenseUid);
     }
-    if (this.sim.fireAtThreat(t.id, { shots }) && shots > 1 && this.sim.salvoAllowed) this.countUse('salvo');
+    // Counted from what was actually fired: stages without salvos turn a request for two into one.
+    if (this.sim.fireAtThreat(t.id, { shots }) && (this.sim.shots.at(-1)?.shots ?? 1) > 1) this.countUse('salvo');
   }
 
   private onHudButton(key: string): void {

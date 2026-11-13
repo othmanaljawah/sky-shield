@@ -159,6 +159,7 @@ describe('firing in a stage', () => {
     const d1 = single.defenses.find((q) => q.def.defenseId === 'long_range_aa')!;
     single.fireAtThreat(placeThreat(single, 'heavy_shell', d1.x, d1.y - 450).id, { defenseUid: d1.uid, shots: 2 });
     expect(single.interceptors).toHaveLength(1);
+    expect(single.shots[0].shots).toBe(1); // what the stage counts as used_salvo (none here)
 
     const s = quiet(c, { salvo: true });
     const d = s.defenses.find((q) => q.def.defenseId === 'long_range_aa')!;

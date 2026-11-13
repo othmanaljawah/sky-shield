@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+- **Analytics:** on `stage_win` / `stage_fail` the number of callouts said is now `calloutsSaid` (it was `callouts`, the same key as the on/off setting on `stage_start`). Exports from 0.23.0 and 0.24.0 builds still carry the count as `callouts` on those events.
+- **Analytics:** `used_salvo` is counted only when the stage allows a two-interceptor salvo (Shift+Space in stages 1–3 fires one and no longer counts).
+- **Sound:** threat hums fade out even when the silence arrives while sound is resuming from the background (they kept playing over the pause menu); the scheduler writes mix, ambience and music levels only when they change, with a slower, smoothed wind and crowd wobble.
+- Fixes from the 0.24.0 code review: radar pings for every direction of a wave, the callout chirp follows the voice volume, speech voices loaded early, hums and the shield hum stopped after fading, "jammed" only when jamming pushed a good chance below the line.
+
 ## 0.24.0 (milestone 24: device pass) — 2026-11-12
 - **Emulator pass** (Android 15 budget-phone emulator, test-hooks build, scripted player that reads the fire-control numbers):
   - all 5 stages won in portrait (English) and landscape (Arabic), with sound running, callout subtitles shown, result screens and no page errors;
@@ -25,7 +31,7 @@
 - **Settings → Sound:** music, effects, voice callouts and city sounds volumes; Sound intensity Soft (default) / Normal / Full; radar callouts, subtitles, Clear mix (hearing-friendly) and vibration toggles. Older saves get the defaults.
 - `src/core/audioMix.ts` (pure rules), `src/services/AudioService.ts` (rewritten), `src/services/HapticsService.ts`, `src/scenes/StageAudio.ts`.
 - **License register:** `docs/AUDIO_LICENSES.md` (every sound is original synthesis; no third-party audio).
-- **Analytics:** `stage_start` adds `audioIntensity` and `callouts`; `stage_win` / `stage_fail` add `calloutsSaid` (how many were said).
+- **Analytics:** `stage_start` adds `audioIntensity` and `callouts`; `stage_win` / `stage_fail` add `callouts` (how many were said; renamed `calloutsSaid` after 0.24.0).
 - Tests: 181 (17 new in `tests/milestone23.test.ts`).
 
 ## 0.22.0 (milestone 22: failure reasons and the loss replay) — 2026-11-12
