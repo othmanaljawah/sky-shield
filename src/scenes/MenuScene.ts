@@ -86,6 +86,8 @@ export class MenuScene extends Phaser.Scene {
     let selectedPad: string | null = null;
     /** The building shown see-through on the selected plot (first offer unless the player picks another). */
     let previewId: string | null = null;
+    /** The list of every plot and pad (keyboard and screen-reader way to build). */
+    let placesOpen = false;
     let intro = !profile.hasSeenHint(CITY_INTRO);
     world3d.setMode('city');
     // Build mode gets the calmest music.
@@ -93,6 +95,7 @@ export class MenuScene extends Phaser.Scene {
     syncCityDefenses(this.ctx);
     world3d.cityView?.setLocked(city.lockedPlots());
     const select = (plotId: string | null) => {
+      placesOpen = false;
       selected = plotId;
       selectedPad = null;
       previewId = null;
@@ -102,6 +105,7 @@ export class MenuScene extends Phaser.Scene {
       if (plot) this.frameAbovePanel(plot.x, plot.z);
     };
     const selectPad = (padId: string | null) => {
+      placesOpen = false;
       selectedPad = padId;
       selected = null;
       previewId = null;
@@ -177,6 +181,25 @@ export class MenuScene extends Phaser.Scene {
       syncPreview(list);
       return { empty: !city.buildingOn(selected), cards: list, previewId };
     };
+    const places = () => {
+      const layout = cityDefenseLayout(content, (id) => profile.defenseLevel(id), profile.defensePads);
+      return {
+        open: placesOpen,
+        plots: content.city.plots.map((q, i) => {
+          const lock = city.lockOf(q.plotId);
+          const b = city.buildingOn(q.plotId);
+          return {
+            plotId: q.plotId, number: i + 1,
+            nameKey: b ? content.city.buildings[b.buildingId]?.name_key : undefined, level: b?.level,
+            lockedStage: lock ? content.world.stages.indexOf(lock) + 1 : undefined,
+          };
+        }),
+        pads: content.world.pads.map((q) => ({
+          padId: q.padId,
+          nameKeys: layout.filter((l) => l.pad === q.padId).map((l) => content.defenses[l.defenseId].name_key),
+        })),
+      };
+    };
     const render = () =>
       showCity(ui, {
         coins: profile.wallet.balance,
@@ -194,10 +217,21 @@ export class MenuScene extends Phaser.Scene {
           render();
         },
         padPanel: selectedPad ? { padId: selectedPad, cards: padCards(selectedPad) } : null,
+        places: places(),
+        onOpenPlaces: () => {
+          placesOpen = true;
+          render();
+        },
+        onPickPlot: (plotId) => select(plotId),
+        onPickPad: (padId) => selectPad(padId),
         onBuy: buy,
         onPlace: (defenseId) => place(defenseId, selectedPad),
         onAuto: (defenseId) => place(defenseId, null),
-        onClosePanel: () => (selectedPad ? selectPad(null) : select(null)),
+        onClosePanel: () => {
+          if (placesOpen) { placesOpen = false; render(); }
+          else if (selectedPad) selectPad(null);
+          else select(null);
+        },
         onBack: () => {
           world3d.onCityTap = null;
           world3d.cityView?.preview(null);

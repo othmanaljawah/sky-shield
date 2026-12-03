@@ -88,6 +88,22 @@ html[data-quality='high']:not([data-view='stage']) #game::before {
 .city-card .btn { padding-block: 0.45rem; }
 .city-card .effect.next { color: #2b7a4b; font-weight: 700; }
 .city-card { cursor: pointer; border: 2px solid transparent; }
+/* Help line plus the list button (keyboard / screen-reader way to build). */
+.city-help-row { pointer-events: auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.5rem; }
+.places-panel { width: min(760px, 96vw); align-items: stretch; }
+.places-head { margin: 0.3rem 0 0; font-size: 0.9rem; text-align: start; }
+.places-list { width: 100%; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0.4rem; }
+.place-item {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 0.1rem; text-align: start;
+  min-height: 44px; padding: 0.4rem 0.6rem; border: 2px solid #d5dce8; border-radius: 12px;
+  background: #fff; color: var(--ink, #1d2a44); font: inherit; cursor: pointer;
+}
+.place-item:hover { border-color: var(--accent); }
+.place-item:focus-visible { outline: 3px solid #1d2a44; outline-offset: 2px; }
+.place-item.locked { background: #eef1f6; }
+.place-name { font-weight: 700; font-size: 0.9rem; }
+.place-status { font-size: 0.78rem; color: #3d4a63; line-height: 1.25; }
+.city-card[role='button']:focus-visible { outline: 3px solid #1d2a44; outline-offset: 2px; }
 .city-card.previewing { border-color: #3a7bd5; box-shadow: 0 0 0 3px rgba(58, 123, 213, 0.18); }
 .city-card .preview-tag { margin-inline-start: auto; font-size: 0.95rem; }
 .city-help {

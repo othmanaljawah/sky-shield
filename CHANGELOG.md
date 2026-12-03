@@ -2,6 +2,7 @@
 
 ## Unreleased
 - **UX and accessibility pass** (see `docs/UX_AUDIT_REPORT.md`):
+  - **My city → ☰ Choose from a list:** every plot and launch pad as a list (what stands there, or which stage opens it), so the city can be built without pointing into the 3D view: by keyboard, with a screen reader, or by anyone who finds the plots hard to hit. Building cards preview by keyboard too.
   - The game can be played with the keyboard alone: **T** selects the next threat by urgency, Space fires, **Esc** / **P** pauses and resumes. HUD buttons (Fire, Focus, coverage, launchers) now also respond to Enter/Space when focused.
   - **🎯 Focus** also selects the most urgent threat, so Focus then Fire works without hitting a moving target.
   - Pop-ups (tips, pause, results, replay) are announced as dialogs, take keyboard focus and keep the HUD behind them out of reach. Focus lands on the dialog, not a button, so a held Space can't press "Next".

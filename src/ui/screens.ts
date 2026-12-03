@@ -427,6 +427,14 @@ export function showCity(
     } | null;
     /** Tapping a card (not its button) shows that building on the plot. */
     onPreview?: (buildingId: string) => void;
+    /**
+     * Every plot and launch pad as a list: the way to build without pointing into the 3D view
+     * (keyboard, screen readers, or anyone who finds the plots hard to hit).
+     */
+    places?: { open: boolean; plots: PlacePlot[]; pads: PlacePad[] };
+    onOpenPlaces?: () => void;
+    onPickPlot?: (plotId: string) => void;
+    onPickPad?: (padId: string) => void;
     /** The selected launch pad's panel: which defence starts there. */
     padPanel?: { padId: string; cards: PadCard[] } | null;
     onBuy: (buildingId: string) => void;
@@ -446,9 +454,19 @@ export function showCity(
         : c.kind === 'build' ? t('city.build', { price: c.price ?? 0 })
         : t('workshop.upgrade', { price: c.price ?? 0 });
       const previewing = p?.previewId === c.buildingId;
+      const preview = () => opts.onPreview?.(c.buildingId);
       return h('div', {
         class: `workshop-card city-card${previewing ? ' previewing' : ''}`,
-        onclick: (e: Event) => { if (!(e.target as HTMLElement).closest('button')) opts.onPreview?.(c.buildingId); },
+        // The card itself previews the building, so it is a (keyboard) button too when there is a choice.
+        role: p && p.cards.length > 1 ? 'button' : null,
+        tabindex: p && p.cards.length > 1 ? 0 : null,
+        'aria-pressed': p && p.cards.length > 1 ? String(previewing) : null,
+        'aria-label': p && p.cards.length > 1 ? t('city.preview_card', { name: t(c.nameKey) }) : null,
+        'data-focus-key': `card:${c.buildingId}`,
+        onclick: (e: Event) => { if (!(e.target as HTMLElement).closest('button')) preview(); },
+        onkeydown: (e: KeyboardEvent) => {
+          if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) { e.preventDefault(); preview(); }
+        },
       },
         h('div', { class: 'card-top' },
           h('span', { class: 'swatch big', style: { background: c.color } }),
@@ -484,6 +502,37 @@ export function showCity(
           : h('button', { class: 'btn primary', onclick: () => opts.onPlace?.(c.defenseId) }, t(c.here ? 'city.pad_keep' : 'city.pad_place')),
       );
     const pp = opts.padPanel;
+    const places = opts.places;
+    const placeButton = (label: string, status: string, onPick: () => void, locked = false) =>
+      h('button', { class: `place-item${locked ? ' locked' : ''}`, 'aria-label': `${label}: ${status}`, onclick: onPick },
+        h('span', { class: 'place-name' }, label),
+        h('span', { class: 'place-status' }, status),
+      );
+    const placesPanel = () => places && h('div', { class: 'panel city-panel places-panel', 'data-autofocus': '' },
+      h('div', { class: 'city-panel-head' },
+        h('h3', {}, t('city.places_title')),
+        h('button', { class: 'btn small panel-close', 'aria-label': t('city.close'), onclick: opts.onClosePanel }, '✕'),
+      ),
+      h('h4', { class: 'places-head' }, t('city.places_plots')),
+      h('div', { class: 'places-list' },
+        ...places.plots.map((q) => placeButton(
+          t('city.place_plot', { n: q.number }),
+          q.lockedStage ? t('city.locked_help', { stage: q.lockedStage })
+          : q.nameKey ? `${t(q.nameKey)} · ${t('workshop.level', { level: q.level ?? 1 })}`
+          : t('city.place_empty'),
+          () => opts.onPickPlot?.(q.plotId),
+          !!q.lockedStage,
+        )),
+      ),
+      h('h4', { class: 'places-head' }, t('city.places_pads')),
+      h('div', { class: 'places-list' },
+        ...places.pads.map((q) => placeButton(
+          t('city.pad_title', { dir: t(`dir.${q.padId}`) }),
+          q.nameKeys.length ? q.nameKeys.map((k) => t(k)).join(', ') : t('city.place_pad_free'),
+          () => opts.onPickPad?.(q.padId),
+        )),
+      ),
+    );
     return h('div', { class: 'screen city-view' },
       h('div', { class: 'city-bar' },
         h('button', { class: 'btn small', onclick: opts.onBack }, t('select.back')),
@@ -497,19 +546,19 @@ export function showCity(
             h('button', { class: 'btn primary', onclick: opts.onIntroDone }, t('hint.dismiss')),
           )
         : pp
-          ? h('div', { class: 'panel city-panel' },
+          ? h('div', { class: 'panel city-panel', 'data-autofocus': '' },
               h('div', { class: 'city-panel-head' },
                 h('h3', {}, t('city.pad_title', { dir: t(`dir.${pp.padId}`) })),
-                h('button', { class: 'btn small', 'aria-label': t('city.close'), onclick: opts.onClosePanel }, '✕'),
+                h('button', { class: 'btn small panel-close', 'aria-label': t('city.close'), onclick: opts.onClosePanel }, '✕'),
               ),
               h('p', { class: 'note' }, t('city.pad_help')),
               pp.cards.length ? h('div', { class: 'city-cards' }, ...pp.cards.map(padCard)) : h('p', { class: 'note' }, t('city.pad_none')),
             )
         : p
-          ? h('div', { class: 'panel city-panel' },
+          ? h('div', { class: 'panel city-panel', 'data-autofocus': '' },
               h('div', { class: 'city-panel-head' },
                 h('h3', {}, p.lockedStage ? `🔒 ${t('city.locked_plot')}` : t(p.empty ? 'city.empty_plot' : 'city.building')),
-                h('button', { class: 'btn small', 'aria-label': t('city.close'), onclick: opts.onClosePanel }, '✕'),
+                h('button', { class: 'btn small panel-close', 'aria-label': t('city.close'), onclick: opts.onClosePanel }, '✕'),
               ),
               p.lockedStage
                 ? h('p', { class: 'note' }, t('city.locked_help', { stage: p.lockedStage }))
@@ -518,9 +567,32 @@ export function showCity(
                   : h('p', { class: 'note' }, t('city.all_built')),
               !p.lockedStage && p.cards.length > 1 && h('p', { class: 'note' }, t('city.preview_help')),
             )
-          : h('p', { class: 'city-help' }, t('city.help')),
+          : places?.open
+            ? placesPanel()
+            : h('div', { class: 'city-help-row' },
+                h('p', { class: 'city-help' }, t('city.help')),
+                places && h('button', { class: 'btn small places-btn', onclick: opts.onOpenPlaces }, t('city.places_open')),
+              ),
     );
   });
+}
+
+/** A plot in the city's place list. */
+export interface PlacePlot {
+  plotId: string;
+  /** 1-based, in the order of the content file. */
+  number: number;
+  /** The building standing there (name key and level), if any. */
+  nameKey?: string;
+  level?: number;
+  /** Locked plot: the stage to win first. */
+  lockedStage?: number;
+}
+
+/** A launch pad in the city's place list, with the defences standing on it. */
+export interface PlacePad {
+  padId: string;
+  nameKeys: string[];
 }
 
 /** One owned defence in a launch pad's panel. */

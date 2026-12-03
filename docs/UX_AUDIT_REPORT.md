@@ -35,10 +35,9 @@
 - **The first-stage tip** was one 63-word paragraph of terms such as margin, interceptor and hit chance.
 - **Settings on a phone** is 2,500 px tall, and its Back button scrolled away.
 
-**What happened to them.** All 12 issues with a clear fix were fixed and retested in the browser.
+**What happened to them.** All 13 issues with a clear fix were fixed and retested in the browser (12 on 2026-11-13, the city list on 2026-12-03).
 
 **Still open:**
-- the city builder cannot be operated with a keyboard (the plots live in the 3D view);
 - no testing on real phones or on Safari and Firefox;
 - no review by native Arabic speakers or by real screen-reader users.
 
@@ -117,7 +116,7 @@ All results come from runs in this session.
 | S11 Change settings on a small phone and go back | P3, P8 | ✗ Back scrolled away (page 2,541 px tall) | ✓* Back stays at the top | Script: header top 0 after scroll; screenshot |
 | S12 Reset everything | P7, P11 | ✓ two taps plus a warning that says what is deleted | ✓ | Screenshot |
 | S13 Workshop with no coins | P2, P4 | ✓ "150 more coins needed" under each disabled button | ✓ | Screenshot |
-| S14 My city, build a plot | P3, P4 | ✓ with the mouse (plots marked +); ✗ keyboard (plots are in the 3D view) | Open | a11y tree shows only Back / Recenter / Got it |
+| S14 My city, build a plot | P3, P4, P9 | ✓ with the mouse (plots marked +); ✗ keyboard (plots are in the 3D view) | ✓* Tab → list → Enter on Plot 1 → building cards → Enter previews (focus stays); pads likewise. Checked at 1024 px and at 360 px in Arabic | Real key presses; `activeElement`, `aria-pressed` |
 | S15 Switch to Arabic, play in portrait | P13 | ✓ menu, stages, HUD, pause mirrored and translated | ✓ | Screenshots |
 | S16 Layout at 360, 390, 768 and 1024 wide | P8 | ✓ no horizontal overflow on menu, settings, workshop, stages or city | ✓ | Script overflow check |
 | S17 Loading screen | P2 | Minor: 3 lines spread over the whole screen height | ✓* one centred line | Screenshot; script |
@@ -144,7 +143,7 @@ All results come from runs in this session.
 | UX-10 | HUD | Shield progress bar had no value for screen readers | The shield level is not announced | Low | Inspect the bar | `aria-valuenow/min/max` | Retested ✓ |
 | UX-11 | Menu | Language buttons didn't expose which is selected; emoji read aloud ("gear Settings") | Screen-reader noise and ambiguity | Low | Read the a11y tree | `aria-pressed`; emoji `aria-hidden` | Retested ✓ |
 | UX-12 | Loading | Three loading texts spread across the screen height | Looks broken on start-up | Low | Reload | One centred line | Retested ✓ |
-| UX-13 | My city | Plots and pads can only be used by pointing in the 3D view | Keyboard and screen-reader users can't build | Medium | Tab on the city screen | Not fixed: needs a list-based alternative (a design change) | Open |
+| UX-13 | My city | Plots and pads could only be used by pointing in the 3D view | Keyboard and screen-reader users couldn't build | Medium | Tab on the city screen | **☰ Choose from a list**: every plot (number, building and level, empty or locked with the stage to win) and every launch pad (direction, launchers on it). Picking one opens its usual panel with focus on the first card. Building cards are keyboard buttons for the preview, and focus stays on the card after the screen redraws (2026-12-03) | Retested ✓ |
 | UX-14 | Battle | The 3D battle cannot be followed by a screen reader beyond callouts and the panel | Blind players can't play | Info | — | Inherent to a visual action game; callouts and subtitles help low-vision players | Accepted |
 | UX-15 | Menu | The coin counter looks like a button (same pill style) | Some may tap it | Low | Main menu | Not changed (cosmetic; for the next design pass) | Open |
 | UX-16 | Workshop / city tips | Other first-time tips are also long single paragraphs | Same as UX-07 | Low | First visit to My city | Not changed (copy pass with the native Arabic reviewer) | Open |
@@ -172,13 +171,13 @@ These are **expert estimates** from this walk-through, not measured scores.
 | Navigation | 80 | 85 | Few levels, clear Back; locked stages now explained |
 | Visual design | 85 | 86 | Consistent, friendly; locked cards now readable |
 | Usability | 70 | 80 | Focus-then-Fire, clearer first tip and loss message |
-| Accessibility | 45 | 70 | Keyboard play and dialogs fixed; city builder still pointer-only |
+| Accessibility | 45 | 76 | Keyboard play, dialogs and the city builder list fixed; not yet checked with real screen-reader users |
 | Forms (settings) | 85 | 88 | Labelled groups and checkboxes; sticky Back |
 | Workflows | 75 | 82 | Retry, replay and next are clear; pause by key |
 | Mobile | 78 | 84 | No overflow at 360 px; Back always reachable |
 | Error handling / feedback | 70 | 82 | Locked feedback, a loss that teaches |
 | User confidence | 80 | 82 | Safe reset, clear coin needs |
-| **Overall** | **72** | **81** | Simple average, rounded |
+| **Overall** | **72** | **82** | Simple average, rounded |
 
 ## H. Release gate
 
@@ -190,10 +189,9 @@ These are **expert estimates** from this walk-through, not measured scores.
 **Public release: NOT READY.** These must happen first:
 1. **Real devices:** play on a real Android phone and an iPhone. Touch accuracy on moving threats (S5) could not be judged here.
 2. **Other browsers:** Safari and Firefox (web build), and the Android WebView.
-3. **City builder by keyboard (UX-13):** add a list-based way to pick plots and pads.
-4. **Native Arabic review** of all texts, including the new ones in this pass.
-5. **Screen-reader check** with real users of VoiceOver and TalkBack.
-6. **The 30-player playtest:** confirm with real children and parents that the first stage is understood without help.
+3. **Native Arabic review** of all texts, including the new ones in this pass.
+4. **Screen-reader check** with real users of VoiceOver and TalkBack.
+5. **The 30-player playtest:** confirm with real children and parents that the first stage is understood without help.
 
 ## I. Changes made (code and UI)
 
