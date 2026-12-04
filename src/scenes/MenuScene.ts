@@ -331,6 +331,8 @@ export class MenuScene extends Phaser.Scene {
       stock: this.ctx.city.plotOf(ARSENAL)
         ? this.ctx.arsenal.offers().map((o) => ({ nameKey: content.defenses[o.defenseId].name_key, stock: o.stock, low: o.stock < o.packSize }))
         : undefined,
+      // Stages 4 and 5 use most of the free load: point at the Arsenal once the player can build it.
+      arsenalTip: !this.ctx.city.plotOf(ARSENAL) && order.length > 3 && profile.isUnlocked(order, order[3]) && this.ctx.city.offer(ARSENAL).affordable,
     });
   }
 

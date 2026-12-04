@@ -65,6 +65,8 @@ export function showStageSelect(
     cards: StageCard[]; totalStars: number; onPick: (stageId: string) => void; onBack: () => void; onWorkshop: () => void;
     /** Arsenal stock per owned launcher type (absent when no Arsenal is built). */
     stock?: StockLine[];
+    /** No Arsenal yet, ammo is getting tight in the next stages and the player can afford one. */
+    arsenalTip?: boolean;
   },
 ): void {
   const t = ui.loc.t.bind(ui.loc);
@@ -101,6 +103,7 @@ export function showStageSelect(
         ),
       ),
       stockNote(t, opts.stock),
+      opts.arsenalTip ? h('p', { class: 'select-stock' }, t('select.arsenal_tip')) : null,
       status,
     );
   });

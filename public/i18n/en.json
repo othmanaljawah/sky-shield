@@ -264,5 +264,6 @@
   "callout.shield_low": "Shield low.",
   "callout.too_late": "Too late for that one. Use the shield.",
   "select.stock": "Arsenal stock: {list}",
-  "select.stock_low": "Running low: buy more at the Arsenal in My city."
+  "select.stock_low": "Running low: buy more at the Arsenal in My city.",
+  "select.arsenal_tip": "Tip: build an Arsenal in My city to keep spare interceptors for the harder stages."
 }
