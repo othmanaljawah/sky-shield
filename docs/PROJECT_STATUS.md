@@ -1,0 +1,82 @@
+# Sky Shield: Project Status
+
+**Version 0.25.0 · 2026-12-04 · branch `feature/3d-view` · pull request [#1](https://github.com/othmanaljawah/sky-shield/pull/1) into `main` (open, not merged)**
+
+## الخلاصة
+
+- **ما اكتمل:** World 1 كاملة. فيها 5 مراحل، وعرض ثلاثي الأبعاد، ودفاع من كل الاتجاهات (360°)، ومدينة تُبنى بالمباني والمنصات، ولوحة إطلاق محسوبة، ونظام صوت، وذخيرة مع مستودع لبيعها، والعربية والإنجليزية.
+- **الفحوصات:** 193 اختباراً ناجحاً، و0 ثغرات في التطبيق المشحون. فاز لاعب آلي بكل المراحل على محاكي هاتف ضعيف، بمعدل 58 إلى 59 إطاراً في الثانية.
+- **ما بقي:** لا يمكن إنجازه من هنا. يحتاج إلى أجهزة حقيقية وحسابات ولاعبين: تجربة على هاتف حقيقي، ونسخة iOS، ومعرّف التطبيق النهائي، ومراجعة عربية من متحدث أصلي، وتجربة لعب مع 30 لاعباً.
+
+---
+
+## 1. Where the project stands
+
+| Area | Status |
+| --- | --- |
+| Code (everything Claude can do from this computer) | **Done.** The last review found no open bugs. |
+| Automated checks | **Pass:** `tsc` clean, **193/193** tests, production build, `npm audit --omit=dev` 0 findings |
+| Android | Debug APK 0.25.0 built and smoke-tested on an emulator. **Not yet on a real phone.** |
+| iOS | `codemagic.yaml` written, **never run** (needs accounts) |
+| Acceptance criteria (spec) | 8 of 11 met, 2 partly met (real devices), 1 waiting for the playtest. See [ACCEPTANCE.md](ACCEPTANCE.md). |
+| Visual targets | 10 of 10 met; cheap stand-ins for ambient occlusion and tilt-shift |
+| Release readiness | **Ready for the closed playtest. Not ready for a public store release.** |
+
+## 2. What the game has (0.7.0 → 0.25.0)
+
+| Version | Feature |
+| --- | --- |
+| 0.7–0.12 | Real 3D view (three.js sharing Phaser's WebGL2 context), camera and graphics levels, Build mode on city plots, a living city with day and night, portrait and landscape layouts, first device pass |
+| 0.13–0.18 | **360° defence:** threats on 8 compass lanes, 8 launch pads, firing arcs, ring radar, battle camera (turn, zoom, focus), launchers placed on city pads, decorative districts, island terrain, birds and flags, device pass |
+| 0.19 | Locked plots and a see-through build preview |
+| 0.20 | Calculated interception: hit chance from the meeting point and timing |
+| 0.21 | Fire-control panel (select a threat, read the numbers, fire 1 or 2) and three difficulty levels |
+| 0.22 | Failure reasons on the result screen and a loss replay |
+| 0.23 | Audio system: 4 channels, positional sound, Doppler, ambience, layered music, siren, callouts with subtitles, haptics |
+| 0.24 | Device pass: a GPU memory leak between stages found and fixed |
+| 0.25 | **Ammunition in every stage and the Arsenal building** (packs kept between stages), polished city look, UX and accessibility pass (keyboard play, dialogs, city plot list), security hardening, start-up progress bar, Arsenal stock on the stage list |
+
+Full details per release: [CHANGELOG.md](../CHANGELOG.md).
+
+## 3. Measured results
+
+| Check | Result |
+| --- | --- |
+| Unit and simulation tests | 193 tests in 24 files. Every stage is won by careful and beginner simulated players on the free ammo load alone. |
+| Boss stage, emulated budget phone (2 cores, 2 GB), Medium | 58 fps landscape, 59 fps portrait (fresh emulator) |
+| Start-up on the emulated phone | 4.4–5.7 s |
+| Static 3D scene (Low / Medium / High) | 14,858 / 24,602 / 27,410 triangles, all within budget |
+| JavaScript download | 522 KB gzipped; APK about 6 MB |
+| Security | 0 findings in the shipped app. 1 dev-only finding in the Capacitor CLI's `tar` (KNOWN_ISSUES #20). |
+
+Numbers come from the emulator. A real phone may be faster or slower ([PERF_BUDGETS.md](PERF_BUDGETS.md)).
+
+## 4. What is left, and who does it
+
+All of these need something that isn't available from this computer.
+
+| # | Task | Who | Notes |
+| --- | --- | --- | --- |
+| 1 | Review and merge pull request #1 into `main` | Owner | Claude merges only when asked |
+| 2 | Install `builds/sky-shield-0.25.0-debug.apk` on real Android phones, including the cheapest one | Owner / test team | Fill in the PERF_BUDGETS table; play 20+ minutes in a row; listen to the sound; feel the vibration |
+| 3 | Choose the final app id (replaces `com.example.skyshield`) | Owner | **Must be fixed before the first store upload.** Then update `capacitor.config.ts`, `build.gradle`, `project.pbxproj` and `codemagic.yaml`. |
+| 4 | iOS build | Owner | Apple Developer account, App Store Connect API key, then run Codemagic ([CLOUD_BUILD_SETUP.md](CLOUD_BUILD_SETUP.md)). Never commit the `.p8` key. |
+| 5 | Native Arabic review of all text | Native speaker | Includes digits (Western or Eastern Arabic) per market |
+| 6 | 30-player closed playtest | Owner / test team | Follow [TEST_GUIDE.md](TEST_GUIDE.md); export play data; `npm run summarize`. It tunes difficulty, coin and ammo prices. |
+| 7 | Legal check | Legal advisor | Name trademark search, store data-safety form, permissions (INTERNET, VIBRATE) |
+| 8 | Final art and sound | 2D/3D artist, sound engineer | Icon, splash, loading art; recorded sounds and voices behind the existing audio interface |
+| 9 | Server save for release | Developer | Move saves from localStorage to Capacitor Preferences or files, then a server save (KNOWN_ISSUES #29) |
+
+## 5. Key documents
+
+| Document | What it covers |
+| --- | --- |
+| [README.md](../README.md) | Run, build for phones, add stages, threats and defences through data |
+| [CHANGELOG.md](../CHANGELOG.md) | Every release in detail |
+| [KNOWN_ISSUES.md](../KNOWN_ISSUES.md) | Open issues by area, each with a plan |
+| [ACCEPTANCE.md](ACCEPTANCE.md) | Spec acceptance criteria and visual targets |
+| [PERF_BUDGETS.md](PERF_BUDGETS.md) | Performance budgets and how to measure |
+| [TEST_GUIDE.md](TEST_GUIDE.md) | Playtest guide |
+| [UX_AUDIT_REPORT.md](UX_AUDIT_REPORT.md) | UX and accessibility audit |
+| [CLOUD_BUILD_SETUP.md](CLOUD_BUILD_SETUP.md) | Codemagic and iOS setup |
+| [AUDIO_LICENSES.md](AUDIO_LICENSES.md) | Sound sources and licences |
