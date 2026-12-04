@@ -1,6 +1,7 @@
 import type { Profile } from '../core/Profile';
 import type { Shop } from '../core/Shop';
 import type { City } from '../core/City';
+import type { Arsenal } from '../core/Arsenal';
 import type { GameContent } from '../core/types';
 import type { Orientation } from '../core/orientation';
 import type {
@@ -22,6 +23,8 @@ export interface AppContext {
   shop: Shop;
   /** Build mode: plots, buildings and their bonuses. */
   city: City;
+  /** Ammunition bought at the city's Arsenal and kept between stages. */
+  arsenal: Arsenal;
   ui: UiRoot;
   /** The 3D world drawn behind Phaser's transparent canvas. */
   world3d: World3D;

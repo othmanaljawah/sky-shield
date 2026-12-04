@@ -57,7 +57,8 @@ export interface InterceptorLevel {
   blastRadius: number;
   /** Base chance (0..1) that one interceptor hits, before range and maneuver factors. */
   accuracy: number;
-  /** Interceptors carried into a stage (used only where the stage turns ammo on). */
+  /** Free interceptors each launcher starts a stage with (where the stage counts ammo). Bought
+   * stock from the Arsenal is used once these run out. */
   ammo: number;
   price: number;
 }
@@ -139,7 +140,8 @@ export interface StageDef {
   /** Whether launchers can be dragged along the ground (default true). */
   allowReposition?: boolean;
   /** Optional fire-control features, introduced late in World 1: salvos of two, limited ammo. */
-  fireControl?: { salvo?: boolean; ammo?: boolean };
+  /** cost: shows each interceptor's cost against what the threat would do (taught in stage 5). */
+  fireControl?: { salvo?: boolean; ammo?: boolean; cost?: boolean };
   starThresholds: { oneStar: string; twoStars: string; threeStars: string };
   waves: WaveDef[];
   rewardCoins: { base: number; perStar: number; speedBonus?: number };
@@ -189,6 +191,16 @@ export interface EconomyDef {
   /** Share of the normal reward paid when winning a stage that was already won (0..1). */
   replayRewardFactor: number;
   maxLevel: number;
+  /** Ammunition sold at the Arsenal: one pack size and price per launcher type. */
+  ammoPacks: AmmoPackDef[];
+}
+
+/** A pack of interceptors for one launcher type, bought at the city's Arsenal. */
+export interface AmmoPackDef {
+  defenseId: string;
+  /** Interceptors in one pack. */
+  size: number;
+  price: number;
 }
 
 /** "Easy assist" setting for younger or newer players. */
@@ -208,7 +220,9 @@ export type BuildingEffect =
   /** Energy shield recharges this many percent faster. */
   | 'shieldRechargePercent'
   /** Extra coins on every win, in percent of the stage reward. */
-  | 'coinBonusPercent';
+  | 'coinBonusPercent'
+  /** Arsenal: how many ammunition packs of each launcher type can be kept in store. */
+  | 'ammoPacks';
 
 export interface BuildingLevel {
   level: number;

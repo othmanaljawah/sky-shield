@@ -9,7 +9,7 @@ export type JsonFetcher = (path: string) => Promise<unknown>;
 /** data/buildings.json as stored on disk (buildings as a list). */
 type CityFile = Omit<CityDef, 'buildings'> & { buildings: BuildingDef[] };
 
-const BUILDING_EFFECTS: BuildingEffect[] = ['bonusShield', 'shieldRechargePercent', 'coinBonusPercent'];
+const BUILDING_EFFECTS: BuildingEffect[] = ['bonusShield', 'shieldRechargePercent', 'coinBonusPercent', 'ammoPacks'];
 
 export async function loadContent(fetchJson: JsonFetcher, worldFile = 'data/world1.json'): Promise<GameContent> {
   // Everything is fetched in parallel (one round of requests after the world file):
@@ -109,6 +109,15 @@ export function validateContent(c: GameContent): string[] {
       if (lvl.value > (city.caps[b.effect] ?? 0)) errors.push(`${where} level ${lvl.level} exceeds the ${b.effect} cap`);
       if (i > 0 && lvl.value < b.levels[i - 1].value) errors.push(`${where} level ${lvl.level} is weaker than the level before`);
     });
+  }
+
+  // Arsenal packs: one per launcher type, for interceptor launchers only.
+  const packIds = (c.economy.ammoPacks ?? []).map((p) => p.defenseId);
+  if (new Set(packIds).size !== packIds.length) errors.push('Ammo packs: one pack per launcher type');
+  for (const p of c.economy.ammoPacks ?? []) {
+    if (c.defenses[p.defenseId]?.kind !== 'interceptor') errors.push(`Ammo pack for "${p.defenseId}" needs an interceptor launcher`);
+    if (!(Number.isInteger(p.size) && p.size > 0)) errors.push(`Ammo pack for "${p.defenseId}" needs a positive whole size`);
+    if (!(Number.isInteger(p.price) && p.price > 0)) errors.push(`Ammo pack for "${p.defenseId}" needs a positive whole price`);
   }
 
   for (const a of Object.values(c.abilities)) {

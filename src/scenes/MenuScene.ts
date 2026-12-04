@@ -3,7 +3,7 @@ import type { AppContext } from '../app/AppContext';
 import { openSettings } from '../app/settings';
 import { TEST_HOOKS } from '../app/testHooks';
 import { workshopCards } from '../app/workshopView';
-import { showCity, showMenu, showStageSelect, showWorkshop, type CityCard, type PadCard } from '../ui/screens';
+import { showCity, showMenu, showStageSelect, showWorkshop, type AmmoCard, type CityCard, type PadCard } from '../ui/screens';
 import { syncCityDefenses } from '../app/cityDefenses';
 import { cityDefenseLayout } from '../core/loadout';
 import { colorOf } from './art';
@@ -14,6 +14,8 @@ type MenuScreen = 'menu' | 'select' | 'workshop';
 
 const WORKSHOP_INTRO = 'workshop_intro';
 const CITY_INTRO = 'city_intro';
+/** The building that sells ammunition (data/buildings.json). */
+const ARSENAL = 'arsenal';
 
 export class MenuScene extends Phaser.Scene {
   private startOn: MenuScreen = 'menu';
@@ -81,7 +83,7 @@ export class MenuScene extends Phaser.Scene {
    * launch pad chooses which defence starts there in every stage (Profile.defensePads).
    */
   private showCity(onBack: () => void): void {
-    const { ui, world3d, city, profile, services, content } = this.ctx;
+    const { ui, world3d, city, arsenal, profile, services, content } = this.ctx;
     let selected: string | null = null;
     let selectedPad: string | null = null;
     /** The building shown see-through on the selected plot (first offer unless the player picks another). */
@@ -141,6 +143,25 @@ export class MenuScene extends Phaser.Scene {
           missing: o.price != null ? Math.max(0, o.price - profile.wallet.balance) : 0, value: o.value, nextValue: o.nextValue,
         };
       });
+    const ammoCards = (): AmmoCard[] =>
+      arsenal.offers().map((o) => {
+        const def = content.defenses[o.defenseId];
+        return {
+          defenseId: o.defenseId, nameKey: def.name_key, color: colorOf(def, profile.settings.colorBlind),
+          stock: o.stock, capacity: o.capacity, packSize: o.packSize, price: o.price, fits: o.fits, affordable: o.affordable,
+          missing: Math.max(0, o.price - profile.wallet.balance),
+        };
+      });
+    const buyAmmo = (defenseId: string) => {
+      const res = arsenal.buy(defenseId);
+      if (!res.ok) return;
+      services.audio.play('coin');
+      services.analytics.log('ammo_bought', {
+        defenseId, count: res.offer.packSize, price: res.offer.price, stock: res.offer.stock, balanceAfter: profile.wallet.balance,
+      });
+      void profile.persist();
+      render();
+    };
     const buy = (buildingId: string) => {
       if (!selected) return;
       const res = city.buildingOn(selected) ? city.upgrade(selected) : city.build(selected, buildingId);
@@ -179,7 +200,8 @@ export class MenuScene extends Phaser.Scene {
       }
       const list = cards(selected);
       syncPreview(list);
-      return { empty: !city.buildingOn(selected), cards: list, previewId };
+      const here = city.buildingOn(selected);
+      return { empty: !here, cards: list, previewId, ammo: here?.buildingId === ARSENAL ? ammoCards() : undefined };
     };
     const places = () => {
       const layout = cityDefenseLayout(content, (id) => profile.defenseLevel(id), profile.defensePads);
@@ -225,6 +247,7 @@ export class MenuScene extends Phaser.Scene {
         onPickPlot: (plotId) => select(plotId),
         onPickPad: (padId) => selectPad(padId),
         onBuy: buy,
+        onBuyAmmo: buyAmmo,
         onPlace: (defenseId) => place(defenseId, selectedPad),
         onAuto: (defenseId) => place(defenseId, null),
         onClosePanel: () => {

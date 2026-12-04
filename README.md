@@ -224,8 +224,10 @@ Both layouts are playable; the playtest decides which to keep (spec section 3).
 | Field | What it does |
 | --- | --- |
 | `plots` | Plot ids and ground positions (world units; the city centre is at x = 0, z = -300). Keep plots clear of the launch pads (`world1.json`, measured from the city centre). Optional `unlockAfter`: a stage id the player must win before the plot opens (keep at least one open plot per building type). |
-| `caps` | Highest total for each effect: `bonusShield` (shield points), `shieldRechargePercent`, `coinBonusPercent`. Validation rejects any level above its cap. |
-| `buildings` | Each type: `effect` (one of the three above), `color`, `name_key`, `effect_key` (text with `{value}`), and `levels` with `price` and `value`. Each type can be built once. |
+| `caps` | Highest total for each effect: `bonusShield` (shield points), `shieldRechargePercent`, `coinBonusPercent`, `ammoPacks` (Arsenal: packs of each interceptor type kept in store). Validation rejects any level above its cap. |
+| `buildings` | Each type: `effect` (one of the four above), `color`, `name_key`, `effect_key` (text with `{value}`), and `levels` with `price` and `value`. Each type can be built once. |
+
+**Ammunition and the Arsenal:** every stage counts interceptors. Each launcher starts a stage with a free load (`ammo` per level in `defenses.json`), enough to win every World 1 stage with careful shots (checked by `tests/milestone25.test.ts` with beginner and careful simulated players). The **Arsenal** building sells packs of interceptors (`economy.json` `ammoPacks`: launcher type, `size`, `price`); its level sets how many packs of each type fit in store. Bought interceptors are kept between stages and used only once a launcher's free load runs out; what was used is taken out of store when the stage ends or is left (`src/core/Arsenal.ts`, `StageSim.reserveUsed`). Each launcher button shows the interceptors it has left. Stage 5 also shows each shot's cost against what the threat would do (`"fireControl": { "cost": true }`).
 
 **Launch pads in Build mode:** tap a round launch pad to choose which launcher starts there in every stage (saved as `defensePads` in the profile). A stage starts each launcher on the player's chosen pad, else on the stage's own `loadout` pad, else on a free pad (`src/core/loadout.ts`). `world1.json` `defaultPads` says where launchers stand in the city before the player chooses.
 
@@ -268,7 +270,7 @@ To get the data out, use **Settings → Playtest → Export play data**. `npm ru
 ## Controls
 
 - **Fire control:**
-  - Tap a threat to select it. A ring marks it, and the panel at the bottom shows when it lands, the interceptor's flight time, the margin (with a word: Comfortable, Tight or Too late), the hit chance, and (stage 5) interceptors left and the cost against what it stops.
+  - Tap a threat to select it. A ring marks it, and the panel at the bottom shows when it lands, the interceptor's flight time, the margin (with a word: Comfortable, Tight or Too late), the hit chance, the interceptors left (every stage; also on each launcher button), and (stage 5) the cost against what it stops.
   - Every threat in view shows its predicted path and impact point. A ring in the margin colour marks where the selected launcher would meet it.
   - Press **Fire** (or tap the selected threat again) for one interceptor, or **Fire ×2** (stages 4 and 5) for a salvo. Desktop: Space and Shift+Space.
   - Tapping empty sky fires nothing. "Missed" and "Too late" appear where a shot fails.
@@ -296,7 +298,7 @@ To get the data out, use **Settings → Playtest → Export play data**. `npm ru
 - **Ability:** add an entry to `abilities.json` and list its id in a stage's `abilities`.
 - **Defence:** add an entry to `defenses.json`.
   - `kind` is `interceptor` or `shield`.
-  - Interceptors: optional `arcDegrees` (firing sector, default 360 = all round), `minRange` (blind spot around the launcher, default 0), `launchDelay` (seconds on the pad before launch) and `shotCost` (cost of one interceptor). Each level needs `accuracy` (base hit chance, 0 to 1) and `ammo` (interceptors per stage, used only where the stage turns ammo on).
+  - Interceptors: optional `arcDegrees` (firing sector, default 360 = all round), `minRange` (blind spot around the launcher, default 0), `launchDelay` (seconds on the pad before launch) and `shotCost` (cost of one interceptor). Each level needs `accuracy` (base hit chance, 0 to 1) and `ammo` (the free load each stage, where the stage counts ammo; Arsenal stock comes on top).
   - Give it 5 `levels`, numbered 1 to 5 in order.
   - Add its `name_key` and `short_key` (the HUD label) to both translation files.
 
@@ -312,7 +314,7 @@ Every shot is calculated (`src/core/intercept.ts`, section 6A of the build promp
 | Hit chance | `accuracy` × range factor (1 at the launcher, `rangeFactorAtMaxRange` at the edge) × (1 − `maneuver`) × `jammingFactor`, clamped to `hitChanceMin`..`hitChanceMax` (5–95 %). A red margin is always 0 % |
 | Salvo of two | 1 − (1 − p)², twice the ammo and cost, and `salvoReloadFactor` × the reload |
 
-Whether each interceptor hits is decided at launch from the chance shown, so the numbers on screen are the real odds. A miss bursts beside the target and never damages it. Stages switch on the optional features with `"fireControl": { "salvo": true, "ammo": true }` (stage 4: salvos; stage 5: salvos and limited ammo). `targetTapRadius` is how close a tap must be to a threat to target it. Every order is kept in `StageSim.shots` with its margin, chance and outcome (`hit`, `missed`, `too_late`, `target_gone`), and every threat's flight in `StageSim.tracks`.
+Whether each interceptor hits is decided at launch from the chance shown, so the numbers on screen are the real odds. A miss bursts beside the target and never damages it. Stages switch on the optional features with `"fireControl": { "salvo": true, "ammo": true, "cost": true }` (ammo: every stage; salvos: stages 4 and 5; cost: stage 5). `targetTapRadius` is how close a tap must be to a threat to target it. Every order is kept in `StageSim.shots` with its margin, chance and outcome (`hit`, `missed`, `too_late`, `target_gone`), and every threat's flight in `StageSim.tracks`.
 
 `src/core/debrief.ts` turns these into the result screen's failure reasons and the loss replay. Every failed order, and every threat that reached the city, gets one reason:
 

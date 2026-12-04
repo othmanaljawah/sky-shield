@@ -103,6 +103,8 @@ export interface ProfileData {
    * stage). Defences without a choice start where each stage puts them. Missing before 0.15.0.
    */
   defensePads?: Record<string, string>;
+  /** Arsenal stock: defenseId -> interceptors bought and kept in store. Missing before 0.25.0. */
+  ammoStock?: Record<string, number>;
 }
 
 export interface PlacedBuilding {
@@ -187,6 +189,17 @@ export class Profile {
     }
     pads[defenseId] = padId;
     this.data.defensePads = pads;
+  }
+
+  /** Interceptors of one launcher type kept in the Arsenal (0 when none). */
+  ammoStock(defenseId: string): number {
+    const n = this.data.ammoStock?.[defenseId] ?? 0;
+    return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+  }
+
+  /** Sets the Arsenal stock of one launcher type (never below 0). */
+  setAmmoStock(defenseId: string, count: number): void {
+    this.data.ammoStock = { ...(this.data.ammoStock ?? {}), [defenseId]: Math.max(0, Math.floor(count)) };
   }
 
   /** Lets each stage choose the defence's starting pad again. */

@@ -52,6 +52,8 @@ export interface FireControlView {
   salvoAllowed: boolean;
   /** Interceptors left; null when ammo is unlimited in this stage. */
   ammoLeft: number | null;
+  /** The stage shows interceptor cost against threat value. */
+  costShown: boolean;
   shotCost: number;
   threatValue: number;
   /** Seconds of reload left (0 = ready). */
@@ -75,7 +77,8 @@ export function fireControlView(sim: StageSim, t: ThreatState, d: DefenseState, 
   // A shot that can't be fired (out of range, blind spot, can't catch it) has no real margin or
   // chance: hide them rather than show numbers that don't apply. Out of ammo still shows them.
   const expert = difficulty === 'expert' || (sol.blocked != null && sol.blocked !== 'out_of_ammo');
-  const ammo = Number.isFinite(d.ammoLeft) ? d.ammoLeft : null;
+  const left = sim.ammoAvailable(d);
+  const ammo = Number.isFinite(left) ? left : null;
   const blocked = sol.blocked ?? null;
   const canFire = !blocked && d.cooldown <= 0;
   const canSalvo = canFire && sim.salvoAllowed && (ammo == null || ammo >= 2);
@@ -92,6 +95,7 @@ export function fireControlView(sim: StageSim, t: ThreatState, d: DefenseState, 
     salvoChance: expert || !sim.salvoAllowed || blocked === 'no_solution' ? null : sol.salvoChance,
     salvoAllowed: sim.salvoAllowed,
     ammoLeft: ammo,
+    costShown: sim.costShown,
     shotCost: sol.shotCost,
     threatValue: sol.threatValue,
     reload: Math.max(0, d.cooldown),
@@ -116,9 +120,9 @@ export function advise(sim: StageSim, t: ThreatState, d: DefenseState, sol: Fire
   if (sol.color === 'yellow' && sol.timeToImpact > WAIT_ADVICE_ABOVE) return 'wait';
   // Where ammo is limited, a costly interceptor on a small threat is worth a second thought,
   // as long as there is no hurry.
-  if (Number.isFinite(d.ammoLeft) && sol.shotCost > sol.threatValue && sol.timeToImpact > WAIT_ADVICE_ABOVE) return 'save_ammo';
+  if (sim.costShown && Number.isFinite(sim.ammoAvailable(d)) && sol.shotCost > sol.threatValue && sol.timeToImpact > WAIT_ADVICE_ABOVE) return 'save_ammo';
   const lvl = d.def.levels[d.level - 1] as { damage?: number };
   const tough = t.hp > (lvl.damage ?? 0) - (t.def.armor ?? 0);
-  if (sim.salvoAllowed && (sol.hitChance < SALVO_ADVICE_BELOW || tough) && d.ammoLeft >= 2) return 'salvo';
+  if (sim.salvoAllowed && (sol.hitChance < SALVO_ADVICE_BELOW || tough) && sim.ammoAvailable(d) >= 2) return 'salvo';
   return 'fire';
 }

@@ -5,6 +5,9 @@
   "hint_key": "hint.w1_s2",
   "tip_key": "tip.w1_s2",
   "baseShield": 100,
+  "fireControl": {
+    "ammo": true
+  },
   "loadout": [
     {
       "defenseId": "long_range_aa",

@@ -35,7 +35,7 @@
 - **The first-stage tip** was one 63-word paragraph of terms such as margin, interceptor and hit chance.
 - **Settings on a phone** is 2,500 px tall, and its Back button scrolled away.
 
-**What happened to them.** All 13 issues with a clear fix were fixed and retested in the browser (12 on 2026-11-13, the city list on 2026-12-03).
+**What happened to them.** All 15 issues with a clear fix were fixed and retested in the browser (12 on 2026-11-13, the city list on 2026-12-03, the coin counter and the city and workshop tips on 2026-12-04).
 
 **Still open:**
 - no testing on real phones or on Safari and Firefox;
@@ -145,8 +145,8 @@ All results come from runs in this session.
 | UX-12 | Loading | Three loading texts spread across the screen height | Looks broken on start-up | Low | Reload | One centred line | Retested ✓ |
 | UX-13 | My city | Plots and pads could only be used by pointing in the 3D view | Keyboard and screen-reader users couldn't build | Medium | Tab on the city screen | **☰ Choose from a list**: every plot (number, building and level, empty or locked with the stage to win) and every launch pad (direction, launchers on it). Picking one opens its usual panel with focus on the first card. Building cards are keyboard buttons for the preview, and focus stays on the card after the screen redraws (2026-12-03) | Retested ✓ |
 | UX-14 | Battle | The 3D battle cannot be followed by a screen reader beyond callouts and the panel | Blind players can't play | Info | — | Inherent to a visual action game; callouts and subtitles help low-vision players | Accepted |
-| UX-15 | Menu | The coin counter looks like a button (same pill style) | Some may tap it | Low | Main menu | Not changed (cosmetic; for the next design pass) | Open |
-| UX-16 | Workshop / city tips | Other first-time tips are also long single paragraphs | Same as UX-07 | Low | First visit to My city | Not changed (copy pass with the native Arabic reviewer) | Open |
+| UX-15 | Menu | The coin counter looks like a button (same pill style) | Some may tap it | Low | Main menu | Dark tag with square corners (buttons are white pills); 7.1:1 contrast; menu, workshop, city | Retested ✓ |
+| UX-16 | Workshop / city tips | Other first-time tips are also long single paragraphs | Same as UX-07 | Low | First visit to My city | City tip: 2 numbered steps + one line; workshop tip: 2 short lines (EN/AR). Wording still for the native Arabic review | Retested ✓ |
 
 ## F. Before and after (major issues)
 

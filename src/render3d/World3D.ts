@@ -25,6 +25,7 @@ import { CityView3D } from './CityView3D';
 import { CityLife, nightAmount, ROADS } from './CityLife';
 import { AIRFIELD, buildDistricts, clockTower, DISTRICTS, FLAG_POLES } from './CityDistricts';
 import { paint, seeded, shade, wallBlock } from './geometry';
+import { PALETTE } from './palette';
 import { buildTerrain, ISLAND, islandRadius, onOpenLand } from './Terrain';
 
 const FOV = 35;
@@ -41,7 +42,7 @@ const BATTLE_EASE = 7;
 
 /** Landscape and portrait game-canvas sizes (Phaser's drawing buffer). */
 export const SCREEN_SIZES = { landscape: { width: 1600, height: 900 }, portrait: { width: 900, height: 1600 } };
-const SKY = 0x9fd8ff;
+const SKY = 0xa6d6f5;
 /** City dome height (world units): over every building, up to the threats' flight height. */
 export const DOME_HEIGHT = 175;
 /** Seconds to glide between camera modes (never into 'stage', which must be exact for aiming). */
@@ -576,15 +577,15 @@ export class World3D {
     const { sideX, backZ, frontZ, width } = ROADS;
     const len = frontZ - backZ;
     this.scenery.add(
-      this.flat(width, len, 0x8c93a3, -sideX, 0.65, (frontZ + backZ) / 2),
-      this.flat(width, len, 0x8c93a3, sideX, 0.65, (frontZ + backZ) / 2),
-      this.flat(sideX * 2 + width, width, 0x8c93a3, 0, 0.65, backZ),
+      this.flat(width, len, PALETTE.asphalt, -sideX, 0.65, (frontZ + backZ) / 2),
+      this.flat(width, len, PALETTE.asphalt, sideX, 0.65, (frontZ + backZ) / 2),
+      this.flat(sideX * 2 + width, width, PALETTE.asphalt, 0, 0.65, backZ),
     );
     // Lamp posts along the side and back roads (kept off the front road, where the launchers stand).
     const poles: BufferGeometry[] = [];
     const heads: BufferGeometry[] = [];
     const lamp = (x: number, z: number) => {
-      poles.push(paint(new CylinderGeometry(1.5, 2, 34, 6).translate(x, 17, z), 0x6f7a90));
+      poles.push(paint(new CylinderGeometry(1.5, 2, 34, 6).translate(x, 17, z), 0x5d6576));
       heads.push(new SphereGeometry(5, 8, 6).translate(x, 36, z));
     };
     for (let z = -120; z > backZ; z -= 170) { lamp(-sideX - width / 2 - 6, z); lamp(sideX + width / 2 + 6, z); }
@@ -669,15 +670,15 @@ export class World3D {
     this.scenery.add(this.sceneryMesh(mergeGeometries(buildTerrain(QUALITY_PRESETS[this.quality].density, seeded(17), inCityArea)), { cast: false }));
     this.scenery.add(
       // Front road of the loop round the city, with a centre line.
-      this.flat(sideX * 2 + width, width, 0x8c93a3, 0, 0.6, frontZ),
-      this.flat(sideX * 2, 3, 0xfff3c4, 0, 0.8, frontZ),
+      this.flat(sideX * 2 + width, width, PALETTE.asphalt, 0, 0.6, frontZ),
     );
     // Round paved square under the dome, and the launch pads around it.
     const square = Math.max(this.def.baseRadius, ...this.def.pads.map((p) => Math.hypot(p.x, p.y))) + 45;
-    const parts: BufferGeometry[] = [paint(new CylinderGeometry(square, square, 1, 48).translate(0, 0.5, CITY_CENTER_Z), 0xd9d3c4)];
+    const parts: BufferGeometry[] = [paint(new CylinderGeometry(square + 6, square + 6, 0.8, 48).translate(0, 0.4, CITY_CENTER_Z), PALETTE.plazaEdge),
+      paint(new CylinderGeometry(square, square, 1, 48).translate(0, 0.5, CITY_CENTER_Z), PALETTE.plaza)];
     for (const p of this.def.pads) {
-      parts.push(paint(new CylinderGeometry(38, 40, 4, 20).translate(p.x, 2, CITY_CENTER_Z + p.y), 0xb7bfcc));
-      parts.push(paint(new CylinderGeometry(30, 30, 4.4, 20).translate(p.x, 2.2, CITY_CENTER_Z + p.y), 0x9aa3b4));
+      parts.push(paint(new CylinderGeometry(38, 40, 4, 20).translate(p.x, 2, CITY_CENTER_Z + p.y), PALETTE.padRing));
+      parts.push(paint(new CylinderGeometry(30, 30, 4.4, 20).translate(p.x, 2.2, CITY_CENTER_Z + p.y), PALETTE.padCentre));
     }
     this.scenery.add(this.sceneryMesh(mergeGeometries(parts), { cast: false }));
   }
@@ -713,21 +714,21 @@ export class World3D {
       // Farm houses use the same size as the town's houses (consistent scale everywhere).
       const w = 30 + rand() * 14;
       const ry = rand() * 0.6 - 0.3;
-      const green = rand() < 0.5 ? 0x4fae5a : 0x3e9a4e;
+      const green = rand() < 0.5 ? PALETTE.trees[0] : PALETTE.trees[2];
       // Only on open land (not in the sea, lake, river or on hill tops), clear of the city.
       if (inCityArea(x, z, 40) || !onOpenLand(x, z, tree ? 0 : 30)) continue;
       const c = chunkFor(x, z);
       if (tree) {
-        place(c.hi, new CylinderGeometry(4, 5, 18, 6), 0x8a5a3c, x, 9 * s, z, s, s, s);
+        place(c.hi, new CylinderGeometry(4, 5, 18, 6), PALETTE.trunk, x, 9 * s, z, s, s, s);
         place(c.hi, new ConeGeometry(20, 46, 7), green, x, (18 + 23) * s, z, s, s, s);
         place(c.lo, new ConeGeometry(20, 60, 4), green, x, 30 * s, z, s, s, s);
       } else {
-        const colors = [0xffd6a0, 0xffb8a8, 0xbfe0ff, 0xfff0b0];
-        const roofColor = [0xe0645a, 0x5f7fa8, 0x9a6a4a][i % 3];
+        const colors = PALETTE.facades;
+        const roofColor = PALETTE.roofs[i % 3];
         place(c.hi, new BoxGeometry(w, 24, 30), colors[i % colors.length], x, 12, z, 1, 1, 1, ry);
         place(c.hi, new ConeGeometry(Math.SQRT1_2, 1, 4).rotateY(Math.PI / 4), roofColor, x, 24 + 9, z, w + 6, 18, 36, ry);
         // Soft shadow on the grass round the house (baked ambient occlusion).
-        place(c.hi, new CircleGeometry(1, 10).rotateX(-Math.PI / 2), 0x5f9f50, x, 0.5, z, w * 0.8, 1, 26);
+        place(c.hi, new CircleGeometry(1, 10).rotateX(-Math.PI / 2), shade(PALETTE.grass, 0.85), x, 0.5, z, w * 0.8, 1, 26);
         // Simple version: walls and roof only.
         place(c.lo, new BoxGeometry(w, 24, 30), colors[i % colors.length], x, 12, z, 1, 1, 1, ry);
         place(c.lo, new ConeGeometry(Math.SQRT1_2, 1, 4).rotateY(Math.PI / 4), roofColor, x, 24 + 9, z, w + 6, 18, 36, ry);
@@ -740,7 +741,7 @@ export class World3D {
         const z = DISTRICTS.maxZ + 30 + rand() * 40;
         if (!onOpenLand(x, z)) continue;
         const c = chunkFor(x, z);
-        place(c.hi, new SphereGeometry(14, 8, 6), 0x5bb860, x, 8, z, 1, 0.7, 1);
+        place(c.hi, new SphereGeometry(14, 8, 6), PALETTE.bush, x, 8, z, 1, 0.7, 1);
       }
     }
     for (const c of chunks.values()) {
@@ -760,7 +761,8 @@ export class World3D {
     /** Soft dark patches under buildings: cheap baked ambient occlusion, part of the ground mesh. */
     const shadows: BufferGeometry[] = [];
     const rand = seeded(3);
-    const colors = [0xffc36b, 0xff9f8a, 0x9fd6ff, 0xc3a6ff, 0xffe08a, 0x8fe3c5, 0xffb3d9];
+    const colors = PALETTE.towers;
+    const detailed = QUALITY_PRESETS[this.quality].density >= 1;
     const R = DOWNTOWN_RADIUS;
     let n = 0;
     for (let zc = -R + 30; zc <= R - 30; zc += 78) {
@@ -776,16 +778,24 @@ export class World3D {
         // Below the threats' flight height, so a building never hides a threat.
         const h = Math.min(FLIGHT_ALT - 25, 34 + rand() * 30 + mid * 70);
         const zz = CITY_CENTER_Z + zc;
+        const cx = x + w / 2;
         const color = colors[n++ % colors.length];
-        shadows.push(paint(new CircleGeometry(1, 10).rotateX(-Math.PI / 2).scale(w * 0.75, 1, d * 0.75).translate(x + w / 2, 1.05, zz), 0xb9b2a1));
-        walls.push(wallBlock(x + w / 2, zz, w, d, h, color));
-        const roof = new BoxGeometry(w + 6, 8, d + 6);
-        roof.translate(x + w / 2, h + 4, zz);
-        roofs.push(paint(roof, shade(color, 0.82)));
-        if (rand() < 0.4) {
-          const top = new CylinderGeometry(6, 8, 18, 8);
-          top.translate(x + w / 2, h + 17, zz);
-          roofs.push(paint(top, 0xffffff));
+        shadows.push(paint(new CircleGeometry(1, 10).rotateX(-Math.PI / 2).scale(w * 0.75, 1, d * 0.75).translate(cx, 1.05, zz), PALETTE.plazaEdge));
+        // A plinth storey in a darker tone grounds every tower (Medium and High).
+        if (detailed) roofs.push(paint(new BoxGeometry(w + 2, 6, d + 2).translate(cx, 3, zz), shade(color, 0.72)));
+        if (h > 95) {
+          // Tall towers step back near the top (same total height), crowned by a slim parapet.
+          const body = Math.round(h * 0.72);
+          walls.push(wallBlock(cx, zz, w, d, body, color));
+          roofs.push(paint(new BoxGeometry(w + 1.5, 4, d + 1.5).translate(cx, body + 2, zz), PALETTE.parapet));
+          walls.push(wallBlock(cx, zz, w * 0.68, d * 0.68, h - body - 4, shade(color, 1.04), 0, body + 4));
+          roofs.push(paint(new BoxGeometry(w * 0.68 + 1.5, 4, d * 0.68 + 1.5).translate(cx, h + 2, zz), PALETTE.parapet));
+          roofs.push(paint(new CylinderGeometry(0.8, 0.8, 16, 4).translate(cx + w * 0.18, h + 12, zz), PALETTE.dark)); // mast
+        } else {
+          walls.push(wallBlock(cx, zz, w, d, h, color));
+          roofs.push(paint(new BoxGeometry(w + 1.5, 4, d + 1.5).translate(cx, h + 2, zz), PALETTE.parapet));
+          // Rooftop plant: a low box (cheaper than the old round tops, and more believable).
+          if (rand() < 0.55) roofs.push(paint(new BoxGeometry(w * 0.32, 7, d * 0.28).translate(cx - w * 0.15, h + 3.5, zz + d * 0.12), PALETTE.rooftop));
         }
         x += w + 8;
       }
@@ -797,7 +807,7 @@ export class World3D {
     roofs.push(...tower.roofs, ...districts.roofs);
     for (const pl of districts.placed) {
       if (pl.kind === 'airfield' || pl.kind === 'park' || pl.kind === 'playground' || pl.kind === 'helipad') continue;
-      shadows.push(paint(new CircleGeometry(pl.r * 0.95, 12).rotateX(-Math.PI / 2).translate(pl.x, 0.5, pl.z), 0x5f9f50));
+      shadows.push(paint(new CircleGeometry(pl.r * 0.95, 12).rotateX(-Math.PI / 2).translate(pl.x, 0.5, pl.z), shade(PALETTE.grass, 0.85)));
     }
     this.scenery.add(this.sceneryMesh(mergeGeometries([...shadows, ...districts.ground]), { cast: false }));
     // Walls always use real lights: at night the lights dim and the windows glow (emissive map).
@@ -874,37 +884,92 @@ function bake(geo: BufferGeometry): BufferGeometry {
 }
 
 
-/** Light walls with bright window panes; multiplied by each building's colour. Null outside a browser (unit tests). */
+/**
+ * Facade tile, 128 px: two window bays by two floors (geometry.ts WINDOW_W x WINDOW_H). Floor
+ * bands, framed windows with a mullion and transom, and glass that darkens toward the top like a
+ * reflected sky. Multiplied by each building's colour. Null outside a browser (unit tests).
+ */
+const FACADE_PX = 128;
+/** One window per bay and floor: frame and glass rectangles inside a 64 px cell. */
+const WIN = { x: 10, y: 13, w: 44, h: 40, frame: 2 };
+
+function facadeCanvas(): CanvasRenderingContext2D | null {
+  if (typeof document === 'undefined') return null;
+  const c = document.createElement('canvas');
+  c.width = c.height = FACADE_PX;
+  return c.getContext('2d');
+}
+
+function canvasTexture(g: CanvasRenderingContext2D): CanvasTexture {
+  const tex = new CanvasTexture(g.canvas);
+  tex.wrapS = tex.wrapT = RepeatWrapping;
+  tex.colorSpace = SRGBColorSpace;
+  return tex;
+}
+
 function windowTexture(): CanvasTexture | null {
-  if (typeof document === 'undefined') return null;
-  const c = document.createElement('canvas');
-  c.width = c.height = 64;
-  const g = c.getContext('2d')!;
-  g.fillStyle = '#e8e8e8';
-  g.fillRect(0, 0, 64, 64);
-  g.fillStyle = '#ffffff';
-  g.fillRect(12, 14, 40, 34);
-  g.fillStyle = '#bfe6ff';
-  g.fillRect(16, 18, 32, 26);
-  const tex = new CanvasTexture(c);
-  tex.wrapS = tex.wrapT = RepeatWrapping;
-  tex.colorSpace = SRGBColorSpace;
-  return tex;
+  const g = facadeCanvas();
+  if (!g) return null;
+  g.fillStyle = '#ececec';
+  g.fillRect(0, 0, FACADE_PX, FACADE_PX);
+  for (let fy = 0; fy < 2; fy++) {
+    const y0 = fy * 64;
+    // Floor band (slab edge) at the top of each floor, with a thin shadow line under it.
+    g.fillStyle = '#dcdcdc';
+    g.fillRect(0, y0, FACADE_PX, 5);
+    g.fillStyle = '#d0d0d0';
+    g.fillRect(0, y0 + 5, FACADE_PX, 1);
+    for (let bx = 0; bx < 2; bx++) {
+      const x0 = bx * 64;
+      const { x, y, w, h, frame } = WIN;
+      g.fillStyle = '#fbfbfb';
+      g.fillRect(x0 + x - frame, y0 + y - frame, w + frame * 2, h + frame * 2);
+      const glass = g.createLinearGradient(0, y0 + y, 0, y0 + y + h);
+      glass.addColorStop(0, '#6f93b3');
+      glass.addColorStop(0.55, '#9dbdd6');
+      glass.addColorStop(1, '#b8d3e6');
+      g.fillStyle = glass;
+      g.fillRect(x0 + x, y0 + y, w, h);
+      // A soft diagonal sky reflection.
+      g.fillStyle = 'rgba(255,255,255,0.18)';
+      g.beginPath();
+      g.moveTo(x0 + x, y0 + y + h * 0.65);
+      g.lineTo(x0 + x + w * 0.45, y0 + y);
+      g.lineTo(x0 + x + w * 0.62, y0 + y);
+      g.lineTo(x0 + x, y0 + y + h * 0.95);
+      g.fill();
+      // Mullion, transom and sill.
+      g.fillStyle = '#f4f4f4';
+      g.fillRect(x0 + x + w / 2 - 1, y0 + y, 2, h);
+      g.fillRect(x0 + x, y0 + y + 12, w, 2);
+      g.fillStyle = '#ffffff';
+      g.fillRect(x0 + x - 4, y0 + y + h + frame, w + 8, 3);
+    }
+  }
+  return canvasTexture(g);
 }
 
-/** Emissive map for night: black walls and warm window panes (same layout as windowTexture). */
+/**
+ * Emissive map for night, same layout as windowTexture: only some windows are lit, each a little
+ * differently, so the city looks lived in rather than switched on.
+ */
 function nightWindowTexture(): CanvasTexture | null {
-  if (typeof document === 'undefined') return null;
-  const c = document.createElement('canvas');
-  c.width = c.height = 64;
-  const g = c.getContext('2d')!;
+  const g = facadeCanvas();
+  if (!g) return null;
   g.fillStyle = '#000000';
-  g.fillRect(0, 0, 64, 64);
-  g.fillStyle = '#ffffff';
-  g.fillRect(16, 18, 32, 26);
-  const tex = new CanvasTexture(c);
-  tex.wrapS = tex.wrapT = RepeatWrapping;
-  tex.colorSpace = SRGBColorSpace;
-  return tex;
+  g.fillRect(0, 0, FACADE_PX, FACADE_PX);
+  const lit = [1, 0.62, 0, 0.85];
+  for (let fy = 0; fy < 2; fy++) {
+    for (let bx = 0; bx < 2; bx++) {
+      const k = lit[fy * 2 + bx];
+      if (!k) continue;
+      const v = Math.round(255 * k);
+      const { x, y, w, h } = WIN;
+      g.fillStyle = `rgb(${v},${v},${v})`;
+      g.fillRect(bx * 64 + x, fy * 64 + y, w, h);
+      g.fillStyle = '#000000';
+      g.fillRect(bx * 64 + x + w / 2 - 1, fy * 64 + y, 2, h);
+    }
+  }
+  return canvasTexture(g);
 }
-

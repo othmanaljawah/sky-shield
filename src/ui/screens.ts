@@ -424,7 +424,10 @@ export function showCity(
       lockedStage?: number;
       /** The card shown as a see-through building on the plot. */
       previewId?: string | null;
+      /** The Arsenal stands here: ammunition to buy, one row per owned launcher type. */
+      ammo?: AmmoCard[];
     } | null;
+    onBuyAmmo?: (defenseId: string) => void;
     /** Tapping a card (not its button) shows that building on the plot. */
     onPreview?: (buildingId: string) => void;
     /**
@@ -486,6 +489,26 @@ export function showCity(
           onclick: () => opts.onBuy(c.buildingId),
         }, label),
         c.kind !== 'max' && !c.affordable && h('p', { class: 'note' }, t('workshop.need_more', { coins: c.missing })),
+      );
+    };
+    const ammoRow = (a: AmmoCard) => {
+      const name = t(a.nameKey);
+      return h('div', { class: 'ammo-row' },
+        h('span', { class: 'swatch', style: { background: a.color } }),
+        h('div', { class: 'ammo-info' },
+          h('span', { class: 'card-name' }, name),
+          h('span', { class: 'ammo-stock' }, t('arsenal.stock', { n: a.stock, max: a.capacity })),
+          h('div', { class: 'ammo-meter', role: 'progressbar', 'aria-label': t('arsenal.stock', { n: a.stock, max: a.capacity }), 'aria-valuemin': 0, 'aria-valuemax': a.capacity, 'aria-valuenow': a.stock },
+            h('span', { style: { width: `${a.capacity ? Math.round((a.stock / a.capacity) * 100) : 0}%` } })),
+        ),
+        h('button', {
+          class: 'btn primary small', disabled: !a.fits || !a.affordable,
+          'aria-label': t('arsenal.buy_label', { n: a.packSize, name, price: a.price }),
+          'data-focus-key': `ammo:${a.defenseId}`,
+          onclick: () => opts.onBuyAmmo?.(a.defenseId),
+        }, t('arsenal.buy', { n: a.packSize, price: a.price })),
+        !a.fits ? h('p', { class: 'note' }, t('arsenal.full'))
+        : !a.affordable ? h('p', { class: 'note' }, t('workshop.need_more', { coins: a.missing })) : null,
       );
     };
     const padCard = (c: PadCard) =>
@@ -566,6 +589,11 @@ export function showCity(
                   ? h('div', { class: 'city-cards' }, ...p.cards.map(card))
                   : h('p', { class: 'note' }, t('city.all_built')),
               !p.lockedStage && p.cards.length > 1 && h('p', { class: 'note' }, t('city.preview_help')),
+              p.ammo && h('div', { class: 'ammo-shop' },
+                h('h4', {}, t('arsenal.title')),
+                h('p', { class: 'note' }, t('arsenal.help')),
+                ...p.ammo.map(ammoRow),
+              ),
             )
           : places?.open
             ? placesPanel()
@@ -575,6 +603,20 @@ export function showCity(
               ),
     );
   });
+}
+
+/** One launcher type's ammunition at the Arsenal. */
+export interface AmmoCard {
+  defenseId: string;
+  nameKey: string;
+  color: string;
+  stock: number;
+  capacity: number;
+  packSize: number;
+  price: number;
+  fits: boolean;
+  affordable: boolean;
+  missing: number;
 }
 
 /** A plot in the city's place list. */

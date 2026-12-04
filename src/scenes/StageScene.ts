@@ -106,10 +106,13 @@ export class StageScene extends Phaser.Scene {
       (this.assisted ? HELP_BONUS_SHIELD : 0) + this.cityFx.bonusShield,
       profile.settings.assist ? content.assist : null,
       this.cityFx.shieldRechargeScale,
+      // Arsenal stock, used once a launcher's free load runs out.
+      Object.fromEntries((content.economy.ammoPacks ?? []).map((p) => [p.defenseId, profile.ammoStock(p.defenseId)])),
     );
     this.paused = false;
     this.pauseMenuOpen = false;
     this.ended = false;
+    this.stockSpent = false;
     this.targets = [];
     this.targetId = null;
     this.press = null;
@@ -300,6 +303,7 @@ export class StageScene extends Phaser.Scene {
       const full = 'reloadSeconds' in s ? s.reloadSeconds : s.rechargeSeconds * this.sim.shieldRechargeScale;
       return {
         key: `d:${d.uid}`, kind: 'defense', shortKey: d.def.short_key, nameKey: d.def.name_key, color: colorOf(d.def, cb), level: d.level,
+        ammo: Number.isFinite(this.sim.ammoAvailable(d)) ? this.sim.ammoAvailable(d) : undefined,
         selected: d.uid === this.sim.selectedUid,
         ready: d.activeTime > 0 ? 0 : d.cooldown > 0 ? 1 - d.cooldown / full : 1,
         active: d.activeTime > 0,
@@ -738,6 +742,7 @@ export class StageScene extends Phaser.Scene {
       },
       onQuit: () => {
         this.pauseMenuOpen = false;
+        this.spendArsenalStock();
         services.analytics.log('quit_during_stage', {
           stageId: this.stage.stageId, timeSeconds: round1(this.sim.time), wave: this.sim.currentWaveNumber, reason: 'menu', orientation: this.orientation,
         });
@@ -747,9 +752,19 @@ export class StageScene extends Phaser.Scene {
     });
   }
 
+  /** Takes the Arsenal stock fired this stage out of store (once, at the end or on quit). */
+  private spendArsenalStock(): void {
+    if (this.stockSpent) return;
+    this.stockSpent = true;
+    this.ctx.arsenal.use(this.sim.reserveUsed);
+    void this.ctx.profile.persist();
+  }
+  private stockSpent = false;
+
   private endStage(won: boolean): void {
     if (this.ended) return;
     this.ended = true;
+    this.spendArsenalStock();
     // The result screen may follow the phone again; the next attempt starts in the new layout.
     this.ctx.layoutLocked = false;
     document.documentElement.dataset.rotateBack = 'false';

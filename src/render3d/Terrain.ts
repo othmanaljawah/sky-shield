@@ -5,6 +5,7 @@
 
 import { BufferGeometry, CircleGeometry, Float32BufferAttribute, PlaneGeometry, SphereGeometry } from 'three';
 import { paint, shade } from './geometry';
+import { PALETTE } from './palette';
 
 /** Island centre (the city centre) and the sea level below the island's top. */
 export const ISLAND = { x: 0, z: -300, seaY: -30 };
@@ -25,16 +26,16 @@ export const HILLS = [
 ];
 
 const SEGMENTS = 128;
-const GRASS = 0x79c766;
-const GRASS_TONES = [0x6fbf5c, 0x86cf6c, 0x73c062, 0x8fd47a, 0x68b85a];
-const FIELD_COLORS = [0xb9e07a, 0x9ad36c, 0xe8d77a, 0xd9c26a, 0x86c95f];
-const BEACH = 0xf1dfa6;
-const CLIFF = 0xc79a63;
-const CLIFF_DARK = 0xa57a4c;
-const SEA = 0x3fa9d6;
-const SHALLOW = 0x7fd3ea;
-const WATER = 0x6fc8ff;
-const DIRT = 0xd9c08a;
+const GRASS = PALETTE.grass;
+const GRASS_TONES = PALETTE.grassTones;
+const FIELD_COLORS = PALETTE.fields;
+const BEACH = PALETTE.beach;
+const CLIFF = PALETTE.cliff;
+const CLIFF_DARK = PALETTE.cliffDark;
+const SEA = PALETTE.sea;
+const SHALLOW = PALETTE.shallow;
+const WATER = PALETTE.water;
+const DIRT = PALETTE.dirt;
 
 /** Distance from a point to a line segment. */
 function segDist(px: number, pz: number, ax: number, az: number, bx: number, bz: number): number {
@@ -164,7 +165,7 @@ export function buildTerrain(density: number, rand: () => number, inCity: (x: nu
   const seg = density < 1 ? 10 : 16;
   for (const h of HILLS) {
     const g = new SphereGeometry(1, seg, Math.max(4, seg / 2), 0, Math.PI * 2, 0, Math.PI / 2).scale(h.r, h.h, h.r * 0.8).translate(h.x, 0, h.z);
-    out.push(paint(g, 0x7cc46a));
+    out.push(paint(g, PALETTE.lawn));
   }
   return out;
 }

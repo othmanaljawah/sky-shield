@@ -9,7 +9,7 @@
     { "plotId": "e3", "x": 360, "z": -390 },
     { "plotId": "e4", "x": 520, "z": -390, "unlockAfter": "w1_s4" }
   ],
-  "caps": { "bonusShield": 15, "shieldRechargePercent": 25, "coinBonusPercent": 15 },
+  "caps": { "bonusShield": 15, "shieldRechargePercent": 25, "coinBonusPercent": 15, "ammoPacks": 6 },
   "buildings": [
     {
       "buildingId": "power_station",
@@ -45,6 +45,18 @@
         { "level": 1, "price": 150, "value": 5 },
         { "level": 2, "price": 300, "value": 10 },
         { "level": 3, "price": 500, "value": 15 }
+      ]
+    },
+    {
+      "buildingId": "arsenal",
+      "name_key": "building.arsenal.name",
+      "effect_key": "building.arsenal.effect",
+      "effect": "ammoPacks",
+      "color": "#e0a040",
+      "levels": [
+        { "level": 1, "price": 200, "value": 2 },
+        { "level": 2, "price": 350, "value": 4 },
+        { "level": 3, "price": 550, "value": 6 }
       ]
     }
   ]

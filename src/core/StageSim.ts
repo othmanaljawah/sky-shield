@@ -152,7 +152,8 @@ export interface DefenseState {
   /** Shield only: seconds left while active, and points it can still absorb. */
   activeTime: number;
   absorbLeft: number;
-  /** Interceptors left this stage (Infinity unless the stage turns ammo on). */
+  /** Free interceptors left this stage (Infinity unless the stage counts ammo). Arsenal stock
+   * comes on top once these run out: see StageSim.ammoAvailable. */
   ammoLeft: number;
 }
 
@@ -244,6 +245,9 @@ export class StageSim {
   readonly tracks = new Map<number, ThreatTrack>();
   /** Total cost of the interceptors fired. */
   costSpent = 0;
+  /** Arsenal stock still available this stage, and how much of it was used (by launcher type). */
+  readonly reserve: Record<string, number>;
+  readonly reserveUsed: Record<string, number> = {};
   events: SimEvent[] = [];
 
   status: StageStatus = 'running';
@@ -273,7 +277,10 @@ export class StageSim {
     readonly assist: AssistDef | null = null,
     /** City water plant: the energy shield's recharge time is multiplied by this (1 = no plant). */
     readonly shieldRechargeScale = 1,
+    /** Arsenal stock by launcher type, used once a launcher's free load runs out. */
+    ammoReserve: Record<string, number> = {},
   ) {
+    this.reserve = { ...ammoReserve };
     this.maxShield = stage.baseShield + bonusShield;
     this.shield = this.maxShield;
     this.waveTimer = stage.waves[0].delaySeconds;
@@ -290,6 +297,12 @@ export class StageSim {
     }
     this.selectedUid = this.defenses.find((d) => d.def.kind === 'interceptor')?.uid ?? this.defenses[0].uid;
     for (const id of stage.abilities ?? []) this.abilities.push({ def: content.abilities[id], cooldown: 0, activeTime: 0 });
+  }
+
+  /** Interceptors a launcher can still fire: its free load plus the Arsenal stock of its type. */
+  ammoAvailable(d: DefenseState): number {
+    if (!Number.isFinite(d.ammoLeft)) return Infinity;
+    return d.ammoLeft + Math.max(0, this.reserve[d.def.defenseId] ?? 0);
   }
 
   /** Speed multiplier for threats right now (below 1 while slow time is active). */
@@ -404,6 +417,11 @@ export class StageSim {
     else this.selectedUid = uid;
   }
 
+  /** The stage teaches interceptor cost against threat value (fire-control panel and advice). */
+  get costShown(): boolean {
+    return !!this.stage.fireControl?.cost;
+  }
+
   /** Whether this stage offers salvos of two. */
   get salvoAllowed(): boolean {
     return !!this.stage.fireControl?.salvo;
@@ -433,7 +451,7 @@ export class StageSim {
     };
     const cover = this.coverage(d, meet.x, meet.y);
     if (cover !== 'ok') return { ...out, blocked: cover };
-    if (d.ammoLeft < 1) return { ...out, possible: true, blocked: 'out_of_ammo' };
+    if (this.ammoAvailable(d) < 1) return { ...out, possible: true, blocked: 'out_of_ammo' };
     return { ...out, possible: true, ready: d.cooldown <= 0 };
   }
 
@@ -474,10 +492,18 @@ export class StageSim {
     const sol = this.solution(d, t);
     if (sol.blocked) return block(sol.blocked, t.x, t.y);
     if (d.cooldown > 0) return block('reloading', t.x, t.y);
-    if (d.ammoLeft < shots) return block('out_of_ammo', t.x, t.y);
+    if (this.ammoAvailable(d) < shots) return block('out_of_ammo', t.x, t.y);
     const s = this.stats(d) as InterceptorLevel;
     d.cooldown = s.reloadSeconds * (shots > 1 ? this.content.fireControl.salvoReloadFactor : 1);
-    d.ammoLeft -= shots;
+    // The free load goes first; Arsenal stock covers the rest.
+    const fromLoad = Math.min(shots, d.ammoLeft);
+    d.ammoLeft -= fromLoad;
+    const fromStock = shots - fromLoad;
+    if (fromStock > 0) {
+      const id = d.def.defenseId;
+      this.reserve[id] = (this.reserve[id] ?? 0) - fromStock;
+      this.reserveUsed[id] = (this.reserveUsed[id] ?? 0) + fromStock;
+    }
     const cost = (d.def.shotCost ?? 0) * shots;
     this.costSpent += cost;
     const shotId = this.nextId++;

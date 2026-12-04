@@ -11,6 +11,7 @@ import {
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { paint } from './geometry';
+import { PALETTE } from './palette';
 
 /** One full day and night, in seconds. */
 export const DAY_CYCLE_SECONDS = 150;
@@ -66,8 +67,8 @@ export const ROADS = {
   width: 44,
 };
 
-const CAR_COLORS = [0xff6b6b, 0x4dabf7, 0xffd43b, 0x69db7c, 0xb197fc, 0xffa94d, 0xf783ac, 0x63e6be];
-const BUS_COLORS = [0xffc53d, 0x4dabf7, 0x51cf66];
+const CAR_COLORS = PALETTE.cars;
+const BUS_COLORS = PALETTE.buses;
 const FLAG_COLORS = [0x4dabf7, 0xffc53d, 0x51cf66, 0xff6b6b, 0xb197fc, 0xff922b];
 
 /** Optional extras by quality: birds over the city (outside battles) and waving flags. */

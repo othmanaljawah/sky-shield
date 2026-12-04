@@ -23,7 +23,8 @@
     "slow_time"
   ],
   "fireControl": {
-    "salvo": true
+    "salvo": true,
+    "ammo": true
   },
   "starThresholds": {
     "oneStar": "win",

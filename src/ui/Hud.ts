@@ -16,6 +16,8 @@ export interface HudButton {
   color: string;
   /** Defences only: owned upgrade level, shown as a small badge from level 2. */
   level?: number;
+  /** Interceptor launchers where the stage counts ammo: interceptors left (free load plus Arsenal stock). */
+  ammo?: number;
   selected: boolean;
   /** 0..1, 1 = ready to use. */
   ready: number;
@@ -69,6 +71,9 @@ function onPress(handler: (e: Event) => void): Record<string, (e: Event) => void
   return { onpointerdown: handler, onclick: (e: Event) => { if ((e as MouseEvent).detail === 0) handler(e); } };
 }
 
+/** Below this many interceptors the launcher's counter turns to a warning colour. */
+const LOW_AMMO = 6;
+
 export class Hud {
   private readonly shieldFill: HTMLElement;
   private readonly waveLabel: HTMLElement;
@@ -81,7 +86,7 @@ export class Hud {
   private readonly fcPanel: HTMLElement;
   private fcKey = '';
   private lastCoverage: boolean | null = null;
-  private buttons = new Map<string, { btn: HTMLElement; fill: HTMLElement; state: string }>();
+  private buttons = new Map<string, { btn: HTMLElement; fill: HTMLElement; ammo: HTMLElement | null; state: string; ammoState: number | null }>();
   private lastWave = -1;
   private lastShield = -1;
   private radarClock = 0;
@@ -162,7 +167,7 @@ export class Hud {
       v.hitChance != null ? chip(t('fc.chance', { p: Math.round(v.hitChance * 100) }), 'chance') : null,
       v.salvoChance != null ? chip(t('fc.salvo_chance', { p: Math.round(v.salvoChance * 100) }), 'chance') : null,
       v.ammoLeft != null ? chip(t('fc.ammo', { n: v.ammoLeft }), v.ammoLeft < 5 ? 'low' : '') : null,
-      v.ammoLeft != null ? chip(t('fc.cost', { cost: v.shotCost, value: v.threatValue })) : null,
+      v.costShown ? chip(t('fc.cost', { cost: v.shotCost, value: v.threatValue })) : null,
     ];
     const fire = (shots: number) => (e: Event) => { e.stopPropagation(); this.onButton(`f:${shots}`); };
     const status = v.blocked ? t(`feedback.${v.blocked}`) : v.reload > 0 ? t('fc.reloading') : '';
@@ -197,6 +202,14 @@ export class Hud {
     }
     for (const b of s.buttons) {
       const entry = this.buttons.get(b.key) ?? this.createButton(b);
+      if (entry.ammo && b.ammo != null && b.ammo !== entry.ammoState) {
+        entry.ammoState = b.ammo;
+        entry.ammo.textContent = String(b.ammo);
+        entry.ammo.classList.toggle('low', b.ammo < LOW_AMMO);
+        entry.ammo.classList.toggle('empty', b.ammo === 0);
+        const t = this.ui.loc.t.bind(this.ui.loc);
+        entry.btn.setAttribute('aria-label', `${t('hud.select_defense', { name: t(b.nameKey) })}, ${t('fc.ammo', { n: b.ammo })}`);
+      }
       // Reload fill in 2% steps is visually smooth and avoids a write on most frames.
       const state = `${b.selected}|${b.active}|${b.ready >= 1}|${Math.round(b.ready * 50)}`;
       if (state === entry.state) continue;
@@ -237,8 +250,11 @@ export class Hud {
       h('span', { class: 'name' }, t(b.shortKey)),
       b.level && b.level > 1 ? h('span', { class: 'lvl', 'aria-label': t('workshop.level', { level: b.level }) }, String(b.level)) : null,
       fill);
+    // Interceptors left, always in view where the stage counts ammo.
+    const ammo = b.ammo != null ? h('span', { class: 'ammo', 'aria-hidden': 'true' }, '') : null;
+    if (ammo) btn.append(ammo);
     this.buttonBar.append(btn);
-    const entry = { btn, fill, state: '' };
+    const entry = { btn, fill, ammo, state: '', ammoState: null as number | null };
     this.buttons.set(b.key, entry);
     return entry;
   }

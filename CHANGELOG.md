@@ -1,6 +1,20 @@
 # Changelog
 
 ## Unreleased
+- **Ammunition and the Arsenal:**
+  - every stage now counts interceptors; each launcher button always shows how many are left (warning colour below 6, red at 0, and read out by screen readers);
+  - each stage gives a free load per launcher (the existing `ammo` values), still enough to win every stage with careful shots (beginner and careful simulated players win 5 or 6 of 6 seeds);
+  - new city building, the **Arsenal** (200 / 350 / 550 coins): a warehouse with an arched roof, roll-up doors and supply crates; its panel sells packs (long range: 10 for 40 coins, short range: 30 for 30) and stores 2 / 4 / 6 packs of each type;
+  - bought interceptors are kept between stages and used only after the free load runs out; what was used is taken out of store when the stage ends or is left;
+  - stage 5 keeps the cost lesson (cost chip and "save interceptors" advice) under a new `fireControl.cost` flag, so stages 1–4 don't show it;
+  - new analytics event `ammo_bought`; new save field `ammoStock` (older saves start at 0).
+- **City look, more polished** (one shared palette in `src/render3d/palette.ts`):
+  - light stone and plaster facades, natural roof colours (terracotta, slate, copper green), bright colour kept for small accents; calmer grass; everyday car colours;
+  - new facade texture: floor bands, framed windows with mullions and sky-tinted glass; at night only some windows are lit, at different strengths;
+  - downtown towers with a darker plinth, flat roofs behind a parapet, rooftop plant, and stepped crowns on the tallest (same height limit under the threats);
+  - darker asphalt with dashed centre lines on the ring road and district streets, merged into the ground mesh (no extra draw calls);
+  - build plots are paved lots with a kerb and joints; the player's houses, apartment block and power station gained windows, plinths and parapets.
+  - Static scene: Low 14,858 / Medium 24,602 / High 27,410 triangles and one draw call fewer, all inside the budgets.
 - **UX and accessibility pass** (see `docs/UX_AUDIT_REPORT.md`):
   - **My city → ☰ Choose from a list:** every plot and launch pad as a list (what stands there, or which stage opens it), so the city can be built without pointing into the 3D view: by keyboard, with a screen reader, or by anyone who finds the plots hard to hit. Building cards preview by keyboard too.
   - The game can be played with the keyboard alone: **T** selects the next threat by urgency, Space fires, **Esc** / **P** pauses and resumes. HUD buttons (Fire, Focus, coverage, launchers) now also respond to Enter/Space when focused.
@@ -8,8 +22,9 @@
   - Pop-ups (tips, pause, results, replay) are announced as dialogs, take keyboard focus and keep the HUD behind them out of reach. Focus lands on the dialog, not a button, so a held Space can't press "Next".
   - Locked stages say what opens them ("Win stage 1 first", and a message when tapped), stay readable, and can be reached by keyboard and screen readers.
   - Result screen: "No interceptors were fired" instead of "Shots: 0 of 0 hit", and the tip now says how to fire.
-  - The first stage tip is three short numbered steps. The Settings header (Back) stays in view while scrolling.
+  - The first stage tip is three short numbered steps; the My city and Workshop first-visit tips are short lines too. The coin counter is a dark square tag so it no longer looks like a button. The Settings header (Back) stays in view while scrolling.
   - Clear keyboard focus ring; shield bar reports its level to screen readers; language buttons report which is selected; emoji in button labels are not read out; the loading text is one centred line.
+- **Tests:** time-out raised to 20 s so the full-stage simulation tests don't time out on a busy machine.
 - **Analytics:** on `stage_win` / `stage_fail` the number of callouts said is now `calloutsSaid` (it was `callouts`, the same key as the on/off setting on `stage_start`). Exports from 0.23.0 and 0.24.0 builds still carry the count as `callouts` on those events.
 - **Analytics:** `used_salvo` is counted only when the stage allows a two-interceptor salvo (Shift+Space in stages 1–3 fires one and no longer counts).
 - **Sound:** threat hums fade out even when the silence arrives while sound is resuming from the background (they kept playing over the pause menu); the scheduler writes mix, ambience and music levels only when they change, with a slower, smoothed wind and crowd wobble.

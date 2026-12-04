@@ -12,9 +12,11 @@ export interface CityEffects {
   shieldRechargeScale: number;
   /** Extra coins on every win, in percent of the stage reward. */
   coinBonusPercent: number;
+  /** Arsenal: ammunition packs of each launcher type that can be kept in store (0 = no Arsenal). */
+  ammoPacks: number;
 }
 
-export const NO_CITY_EFFECTS: CityEffects = { bonusShield: 0, shieldRechargeScale: 1, coinBonusPercent: 0 };
+export const NO_CITY_EFFECTS: CityEffects = { bonusShield: 0, shieldRechargeScale: 1, coinBonusPercent: 0, ammoPacks: 0 };
 
 export type CityOfferKind = 'build' | 'upgrade' | 'max';
 
@@ -35,7 +37,7 @@ export type CityError = 'unknown_plot' | 'unknown_building' | 'plot_taken' | 'al
 
 /** Adds up the effects of the placed buildings, each total kept within the caps in buildings.json. */
 export function cityEffects(city: CityDef, placed: Record<string, PlacedBuilding>): CityEffects {
-  const totals: Record<BuildingEffect, number> = { bonusShield: 0, shieldRechargePercent: 0, coinBonusPercent: 0 };
+  const totals: Record<BuildingEffect, number> = { bonusShield: 0, shieldRechargePercent: 0, coinBonusPercent: 0, ammoPacks: 0 };
   for (const p of Object.values(placed)) {
     const def = city.buildings[p.buildingId];
     const lvl = def?.levels[p.level - 1];
@@ -46,6 +48,7 @@ export function cityEffects(city: CityDef, placed: Record<string, PlacedBuilding
     bonusShield: cap('bonusShield'),
     shieldRechargeScale: 1 - cap('shieldRechargePercent') / 100,
     coinBonusPercent: cap('coinBonusPercent'),
+    ammoPacks: cap('ammoPacks'),
   };
 }
 

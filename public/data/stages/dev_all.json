@@ -22,7 +22,8 @@
   ],
   "fireControl": {
     "salvo": true,
-    "ammo": true
+    "ammo": true,
+    "cost": true
   },
   "starThresholds": {
     "oneStar": "win",

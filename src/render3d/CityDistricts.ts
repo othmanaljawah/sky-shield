@@ -11,6 +11,7 @@
 import { BoxGeometry, ConeGeometry, CylinderGeometry, PlaneGeometry, type BufferGeometry } from 'three';
 import { paint, shade, wallBlock } from './geometry';
 import { ROADS } from './CityLife';
+import { PALETTE } from './palette';
 
 export interface DistrictParts {
   /** Walls that get the window texture (lit windows at night). */
@@ -47,17 +48,19 @@ export const FLAG_POLES: [number, number, number][] = [
 /** Tallest district building: well under the threats' flight height (FLIGHT_ALT = 160). */
 export const MAX_DISTRICT_HEIGHT = 118;
 
-// Palettes: warm, saturated toy colours with variety between neighbours.
-const WALLS = [0xffe2b8, 0xffc9b5, 0xcfe6ff, 0xfff1c2, 0xd9f2d0, 0xf6d6f2, 0xffd59e];
-const ROOF_COLORS = [0xe0645a, 0x5f7fa8, 0x5aa36b, 0x9a6a4a, 0xe88a3c];
-const AWNINGS = [0xff6b6b, 0x4dabf7, 0xffc53d, 0x51cf66, 0xb197fc, 0xff922b];
-const ROAD = 0x8c93a3;
-const SIDEWALK = 0xcdd1d8;
-const WHITE = 0xffffff;
-const DARK = 0x3c4660;
-const GLASS = 0x9fd8ff;
-const TRUNK = 0x8a5a3c;
-const GREENS = [0x4fae5a, 0x3e9a4e, 0x63bf5a];
+// Colours come from the shared city palette (palette.ts): light stone and plaster walls, a few
+// natural roof materials, and bright colour only for small accents.
+const WALLS = PALETTE.facades;
+const ROOF_COLORS = PALETTE.roofs;
+const AWNINGS = PALETTE.accents;
+const ROAD = PALETTE.asphalt;
+const SIDEWALK = PALETTE.sidewalk;
+const WHITE = PALETTE.trim;
+const DARK = PALETTE.dark;
+const GLASS = PALETTE.glass;
+const TRUNK = PALETTE.trunk;
+const GREENS = PALETTE.trees;
+const LAWN = PALETTE.lawn;
 
 export function buildDistricts(density: number, rand: () => number): DistrictParts {
   const walls: BufferGeometry[] = [];
@@ -99,10 +102,11 @@ export function buildDistricts(density: number, rand: () => number): DistrictPar
     cyl(x, 0, z, 4 * s, 16 * s, TRUNK, 6);
     roofs.push(paint(new ConeGeometry(18 * s, 40 * s, 7).translate(x, 16 * s + 20 * s, z), pick(GREENS)));
   };
-  /** Block with windows and a flat roof slab with a small rim. */
+  /** Block with windows, a darker plinth and a flat roof behind a slim parapet. */
   const block = (x: number, z: number, w: number, d: number, h: number, color: number, ry = 0) => {
     walls.push(wallBlock(x, z, w, d, h, color, ry));
-    box(x, h, z, w + 4, 5, d + 4, shade(color, 0.8), ry);
+    if (density >= 1) box(x, 0, z, w + 1.5, 4, d + 1.5, shade(color, 0.74), ry); // plinth (Medium and High)
+    box(x, h, z, w + 1.5, 3.5, d + 1.5, PALETTE.parapet, ry);
   };
 
   // ---------- building variants ----------
@@ -163,7 +167,7 @@ export function buildDistricts(density: number, rand: () => number): DistrictPar
       walls.push(wallBlock(x, z, w * 0.6, d * 0.6, 14, shade(color, 1.05), ry, h + 5));
       box(x, h + 19, z, w * 0.6 + 4, 4, d * 0.6 + 4, shade(color, 0.8), ry);
     }
-    if (v === 2) box(x, h + 5, z, w * 0.5, 3, d * 0.5, 0x5aa36b, ry); // roof garden
+    if (v === 2) box(x, h + 5, z, w * 0.5, 3, d * 0.5, PALETTE.lawn, ry); // roof garden
   };
 
   /** Six shop types; signs and awnings are plain colours (no brands, no text). */
@@ -231,6 +235,27 @@ export function buildDistricts(density: number, rand: () => number): DistrictPar
     flat(side * EAST_ST, -310, 28, 1060, ROAD);
     for (const z of [-120, -500]) flat((side * (sideX + EAST_ST)) / 2, z, EAST_ST - sideX, 24, ROAD);
   }
+  // Dashed centre lines on the ring road and the district streets (merged into the ground mesh).
+  const dashes = (x0: number, z0: number, x1: number, z1: number, every = 44) => {
+    const len = Math.hypot(x1 - x0, z1 - z0);
+    const n = Math.floor(len / every);
+    const alongX = Math.abs(x1 - x0) > Math.abs(z1 - z0);
+    for (let k = 0; k < n; k++) {
+      const t = (k + 0.5) / n;
+      const x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t;
+      // Leave crossings and junctions clear.
+      if (alongX && Math.abs(Math.abs(x) - 380) < 40) continue;
+      if (!alongX && (Math.abs(z + 120) < 40 || Math.abs(z + 500) < 40)) continue;
+      flat(x, z, alongX ? 20 : 2.2, alongX ? 2.2 : 20, PALETTE.laneLine, 0.85);
+    }
+  };
+  dashes(-sideX + 40, frontZ, sideX - 40, frontZ);
+  dashes(-sideX + 40, backZ, sideX - 40, backZ);
+  for (const sx of [-sideX, sideX]) dashes(sx, backZ + 40, sx, frontZ - 40);
+  if (density >= 1) {
+    dashes(-740, SOUTH_ST, 740, SOUTH_ST, 52);
+    dashes(-740, NORTH_ST, 740, NORTH_ST, 52);
+  }
   // Zebra crossings where side streets meet the ring road.
   const zebra = (x: number, z: number, alongX: boolean) => {
     for (let k = -2; k <= 2; k++) flat(alongX ? x + k * 6 : x, alongX ? z : z + k * 6, alongX ? 3.5 : width - 6, alongX ? width - 6 : 3.5, WHITE, 0.8);
@@ -252,12 +277,12 @@ export function buildDistricts(density: number, rand: () => number): DistrictPar
   const SX = -560, SZ = 285;
   mark('school', SX, SZ - 15, 88);
   mark('playground', SX, 135, 70);
-  block(SX, SZ, 170, 46, 34, 0xffd56b);
-  block(SX - 70, SZ - 40, 34, 40, 26, 0xffd56b);
-  block(SX + 70, SZ - 40, 34, 40, 26, 0xffd56b);
-  box(SX, 34, SZ, 40, 10, 20, 0xff922b); // entrance roof
-  flat(SX, 135, 200, 90, 0xe6c98f); // playground
-  flat(SX + 40, 135, 100, 60, 0x6cc15a, 0.8); // sports field
+  block(SX, SZ, 170, 46, 34, 0xefcf8a);
+  block(SX - 70, SZ - 40, 34, 40, 26, 0xefcf8a);
+  block(SX + 70, SZ - 40, 34, 40, 26, 0xefcf8a);
+  box(SX, 34, SZ, 40, 10, 20, PALETTE.accents[5]); // entrance roof
+  flat(SX, 135, 200, 90, 0xe3cfa0); // playground
+  flat(SX + 40, 135, 100, 60, LAWN, 0.8); // sports field
   flat(SX + 40, 135, 2, 60, WHITE, 0.9);
   for (const dz of [-30, 30]) flat(SX + 40, 135 + dz, 100, 2, WHITE, 0.9);
   for (const dx of [-50, 50]) flat(SX + 40 + dx, 135, 2, 60, WHITE, 0.9);
@@ -266,9 +291,9 @@ export function buildDistricts(density: number, rand: () => number): DistrictPar
   mark('bus_stop', SX + 140, SOUTH_ST + 22, 16);
   mark('school_bus', SX - 20, SOUTH_ST - 22, 26);
   box(SX + 140, 0, SOUTH_ST + 22, 28, 18, 8, GLASS);
-  box(SX + 140, 18, SOUTH_ST + 22, 32, 3, 12, 0x4dabf7);
+  box(SX + 140, 18, SOUTH_ST + 22, 32, 3, 12, PALETTE.accents[1]);
   // A parked school bus.
-  box(SX - 20, 0, SOUTH_ST - 22, 54, 18, 18, 0xffc53d);
+  box(SX - 20, 0, SOUTH_ST - 22, 54, 18, 18, PALETTE.accents[2]);
   box(SX - 20, 10, SOUTH_ST - 22, 50, 5, 18.6, GLASS);
 
   // ---------- north district: apartments, shops, the hospital and the mall ----------
@@ -291,9 +316,9 @@ export function buildDistricts(density: number, rand: () => number): DistrictPar
   mark('hospital', HX, HZ - 10, 80);
   mark('helipad', HX, -905, 42);
   mark('ambulance', HX - 50, NORTH_ST + 24, 16);
-  block(HX, HZ, 150, 64, 76, 0xf4f8ff, Math.PI);
-  block(HX + 40, HZ - 52, 60, 40, 40, 0xf4f8ff);
-  box(HX, 40, HZ + 33, 152, 6, 2, 0x37b24d);
+  block(HX, HZ, 150, 64, 76, 0xf3f5f8, Math.PI);
+  block(HX + 40, HZ - 52, 60, 40, 40, 0xf3f5f8);
+  box(HX, 40, HZ + 33, 152, 6, 2, PALETTE.accents[3]);
   disc(HX, -905, 42, 0x4a5568);
   disc(HX, -905, 36, 0x5d6b80, 0.8);
   flat(HX - 10, -905, 4, 30, WHITE, 0.95);
@@ -301,27 +326,27 @@ export function buildDistricts(density: number, rand: () => number): DistrictPar
   flat(HX, -905, 20, 4, WHITE, 0.95);
   // Ambulance parked by the entrance: white with a coloured stripe and a light.
   box(HX - 50, 0, NORTH_ST + 24, 30, 14, 15, WHITE);
-  box(HX - 50, 6, NORTH_ST + 24, 30.4, 3, 15.4, 0xff922b);
-  box(HX - 58, 14, NORTH_ST + 24, 4, 3, 6, 0x4dabf7);
+  box(HX - 50, 6, NORTH_ST + 24, 30.4, 3, 15.4, PALETTE.accents[5]);
+  box(HX - 58, 14, NORTH_ST + 24, 4, 3, 6, PALETTE.accents[1]);
 
   // ---------- east district: fire station, park, offices ----------
   const FX = 870, FZ = -40;
   mark('fire_station', FX + 10, FZ - 5, 70);
   mark('fire_engine', FX, FZ + 58, 26);
-  block(FX, FZ, 110, 60, 30, 0xe8504a);
+  block(FX, FZ, 110, 60, 30, 0xd9604f);
   for (let k = -1; k <= 1; k++) box(FX + k * 32, 0, FZ + 30.6, 24, 22, 1, DARK); // garage doors
-  block(FX + 75, FZ - 10, 22, 22, 56, 0xe8504a); // hose tower
+  block(FX + 75, FZ - 10, 22, 22, 56, 0xd9604f); // hose tower
   // Fire engine parked outside, with a ladder.
-  box(FX, 0, FZ + 58, 50, 16, 18, 0xe03131);
+  box(FX, 0, FZ + 58, 50, 16, 18, 0xc8463c);
   box(FX + 6, 16, FZ + 58, 36, 3, 6, 0xc9ccd3);
   // Park: lawn, ring path, fountain and trees.
   const PX = 880, PZ = -320;
   mark('park', PX, PZ, 120);
-  disc(PX, PZ, 120, 0x6cc15a, 0.7, 32);
-  disc(PX, PZ, 82, 0xe6d3a0, 0.75, 32);
-  disc(PX, PZ, 70, 0x6cc15a, 0.8, 32);
+  disc(PX, PZ, 120, LAWN, 0.7, 32);
+  disc(PX, PZ, 82, PALETTE.plaza, 0.75, 32);
+  disc(PX, PZ, 70, LAWN, 0.8, 32);
   cyl(PX, 0, PZ, 22, 6, 0xc9ccd3, 16);
-  disc(PX, PZ, 19, 0x6fc8ff, 6.2, 16);
+  disc(PX, PZ, 19, PALETTE.water, 6.2, 16);
   cyl(PX, 6, PZ, 3, 14, 0xc9ccd3, 8);
   roofs.push(paint(new ConeGeometry(7, 8, 8).rotateX(Math.PI).translate(PX, 22, PZ), 0x9fe3ff));
   const parkTrees = Math.round(10 * density);
@@ -333,9 +358,9 @@ export function buildDistricts(density: number, rand: () => number): DistrictPar
   // Office towers further north on the east street.
   mark('office', 880, -590, 40);
   mark('office', 880, -700, 33);
-  block(880, -590, 60, 50, 92, 0xcfe6ff);
+  block(880, -590, 60, 50, 92, PALETTE.towers[4]);
   box(880, 30, -590, 62, 8, 52, GLASS);
-  block(880, -700, 50, 40, 64, 0xd9f2d0);
+  block(880, -700, 50, 40, 64, PALETTE.towers[1]);
 
   // ---------- west district: a street of shops and homes ----------
   v = 0;
@@ -349,7 +374,7 @@ export function buildDistricts(density: number, rand: () => number): DistrictPar
   // ---------- airfield (far west) ----------
   const { x: AX, z: AZ, length, width: rw } = AIRFIELD;
   mark('airfield', AX, AZ, length / 2);
-  flat(AX, AZ, length, rw, 0x5d6475, 0.7);
+  flat(AX, AZ, length, rw, PALETTE.asphaltDark, 0.7);
   for (let k = -4; k <= 4; k++) flat(AX + k * 56, AZ, 26, 3, WHITE, 0.8);
   flat(AX + 160, AZ - 70, 160, 60, 0x7d8494, 0.7); // apron
   cyl(AX + 120, 0, AZ - 120, 9, 54, 0xf4f8ff, 10); // control tower
@@ -358,8 +383,8 @@ export function buildDistricts(density: number, rand: () => number): DistrictPar
   hip(AX + 210, 26, AZ - 80, 74, 12, 54, 0x8c93a3);
   // A small propeller plane on the apron: body, wings, tail.
   roofs.push(paint(new CylinderGeometry(5, 4, 44, 10).rotateZ(Math.PI / 2).translate(AX + 140, 9, AZ - 60), WHITE));
-  box(AX + 142, 7, AZ - 60, 14, 2, 56, 0x4dabf7);
-  box(AX + 122, 9, AZ - 60, 6, 12, 2, 0x4dabf7);
+  box(AX + 142, 7, AZ - 60, 14, 2, 56, PALETTE.accents[1]);
+  box(AX + 122, 9, AZ - 60, 6, 12, 2, PALETTE.accents[1]);
 
   // ---------- landmark: a clock tower at the heart of downtown ----------
   // (Added by World3D at the city centre so it stays clear of the downtown blocks.)
@@ -369,16 +394,16 @@ export function buildDistricts(density: number, rand: () => number): DistrictPar
 
 /** The downtown landmark: a clock tower with four clock faces and a golden top. */
 export function clockTower(x: number, z: number): DistrictParts {
-  const walls = [wallBlock(x, z, 30, 30, 104, 0xfff1c2)];
+  const walls = [wallBlock(x, z, 30, 30, 104, 0xf0e4cc)];
   const roofs: BufferGeometry[] = [];
   const add = (g: BufferGeometry, color: number) => roofs.push(paint(g, color));
-  add(new BoxGeometry(36, 8, 36).translate(x, 4, z), 0xd8c29a); // plinth
-  add(new BoxGeometry(34, 14, 34).translate(x, 104 + 7, z), 0xd8c29a); // clock storey
+  add(new BoxGeometry(36, 8, 36).translate(x, 4, z), 0xcbb58f); // plinth
+  add(new BoxGeometry(34, 14, 34).translate(x, 104 + 7, z), 0xcbb58f); // clock storey
   for (let k = 0; k < 4; k++) {
     const a = (k * Math.PI) / 2;
     add(new CylinderGeometry(8, 8, 1.5, 20).rotateX(Math.PI / 2).rotateY(a).translate(x + Math.sin(a) * 17.5, 111, z + Math.cos(a) * 17.5), 0xffffff);
     add(new BoxGeometry(1.2, 6, 0.6).rotateY(a).translate(x + Math.sin(a) * 18.4, 112.5, z + Math.cos(a) * 18.4), 0x3c4660);
   }
-  add(new ConeGeometry(Math.SQRT1_2 * 36, 22, 4).rotateY(Math.PI / 4).translate(x, 118 + 11, z), 0xffc53d);
+  add(new ConeGeometry(Math.SQRT1_2 * 36, 22, 4).rotateY(Math.PI / 4).translate(x, 118 + 11, z), 0x6e9e89); // copper-green spire
   return { walls, roofs, ground: [], placed: [{ kind: 'landmark', x, z, r: 25 }] };
 }

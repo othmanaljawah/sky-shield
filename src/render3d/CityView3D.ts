@@ -24,15 +24,21 @@ const PAD_TAP = 50;
 export const PLOT_SIZE = 130;
 const POP_SECONDS = 0.45;
 
-const PAD = new MeshLambertMaterial({ color: 0xd8dfc8 });
-const PAD_EDGE = new MeshLambertMaterial({ color: 0x9fae8c });
+/** Plots are paved lots with a kerb, in the city palette (palette.ts). */
+const PAD = new MeshLambertMaterial({ color: 0xe6e1d5 });
+const PAD_EDGE = new MeshLambertMaterial({ color: 0xb4ad9d });
+/** Thin paving joints across each plot. */
+const PAD_JOINT = new MeshLambertMaterial({ color: 0xd2ccbd });
 const MARK = new MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 });
 const SELECT = new MeshBasicMaterial({ color: 0xffd34d });
 const WHITE = new MeshLambertMaterial({ color: 0xffffff });
-const CREAM = new MeshLambertMaterial({ color: 0xf3ead2 });
-const GREY = new MeshLambertMaterial({ color: 0x8c93a3 });
+const CREAM = new MeshLambertMaterial({ color: 0xf1e7d6 });
+const GREY = new MeshLambertMaterial({ color: 0x9aa1ad });
 const DARK_BLUE = new MeshLambertMaterial({ color: 0x2f4b7c });
-const ROOF = new MeshLambertMaterial({ color: 0xe0645a });
+const ROOF = new MeshLambertMaterial({ color: 0xc4674f });
+/** Window panes and plinths on the player's buildings. */
+const GLASS = new MeshLambertMaterial({ color: 0x8db5d3 });
+const PLINTH = new MeshLambertMaterial({ color: 0xb9b1a2 });
 const STEEL = new MeshLambertMaterial({ color: 0x6f7a90 });
 const FENCE = new MeshLambertMaterial({ color: 0xff922b });
 /** Locked plots: a grey cover with stripes and a turning padlock (Build mode only). */
@@ -95,13 +101,17 @@ export class CityView3D {
     for (const p of city.plots) {
       pads.add(GEO.box, PAD_EDGE, p.x, 1, p.z, PLOT_SIZE, 2, PLOT_SIZE);
       pads.add(GEO.box, PAD, p.x, 2, p.z, PLOT_SIZE - 12, 2, PLOT_SIZE - 12);
+      for (const k of [-1, 1]) {
+        pads.add(GEO.box, PAD_JOINT, p.x + k * (PLOT_SIZE - 12) / 6, 3.05, p.z, 1.2, 0.1, PLOT_SIZE - 14);
+        pads.add(GEO.box, PAD_JOINT, p.x, 3.05, p.z + k * (PLOT_SIZE - 12) / 6, PLOT_SIZE - 14, 0.1, 1.2);
+      }
     }
     pads.build(this.group);
     this.group.traverse((o) => { if ((o as Mesh).isMesh) { o.castShadow = false; o.receiveShadow = true; } });
 
     for (const p of city.plots) {
       const m = new Group();
-      m.add(new Mesh(new BoxGeometry(46, 3, 12), MARK), new Mesh(new BoxGeometry(12, 3, 46), MARK));
+      m.add(new Mesh(new BoxGeometry(40, 2.5, 9), MARK), new Mesh(new BoxGeometry(9, 2.5, 40), MARK));
       m.position.set(p.x, 6, p.z);
       m.visible = false;
       this.markers.set(p.plotId, m);
@@ -376,18 +386,23 @@ function buildingModel(buildingId: string, level: number, accentHex: string): Gr
   const b = new ModelBuilder();
   const accent = new MeshLambertMaterial({ color: accentHex });
   const house = (x: number, z: number, w = 34, h = 24) => {
+    b.add(GEO.box, PLINTH, x, 1.5, z, w + 1.5, 3, 31.5);
     b.add(GEO.box, CREAM, x, h / 2, z, w, h, 30);
     const roof = new ConeGeometry(w * 0.78, 20, 4).rotateY(Math.PI / 4);
     b.add(roof, ROOF, x, h + 10, z, 1, 1, 30 / w);
     roof.dispose();
-    b.add(GEO.box, accent, x, h * 0.35, z + 15.5, 8, 12, 1); // front door
+    b.add(GEO.box, accent, x - w * 0.22, 6.5, z + 15.3, 7, 11, 1); // front door
+    b.add(GEO.box, GLASS, x + w * 0.2, h * 0.55, z + 15.3, 10, 8, 0.8); // front window
+    b.add(GEO.box, GLASS, x, h * 0.55, z - 15.3, 14, 8, 0.8); // back window
   };
 
   if (buildingId === 'power_station') {
     const hallH = level >= 3 ? 36 : 28;
     b.add(GEO.box, CREAM, -12, hallH / 2, 0, 70, hallH, 52);
     b.add(GEO.box, GREY, -12, hallH + 2, 0, 74, 4, 56);
-    b.add(GEO.box, accent, -12, hallH * 0.55, 26.5, 50, 6, 1); // yellow stripe
+    b.add(GEO.box, PLINTH, -12, 2, 0, 72, 4, 54);
+    b.add(GEO.box, accent, -12, hallH * 0.78, 26.5, 66, 3, 1); // accent band
+    for (const x of [-34, -20, -6, 8]) b.add(GEO.box, GLASS, x, hallH * 0.45, 26.3, 9, 9, 0.8); // windows
     const tower = (z: number) => {
       b.add(GEO.cyl, WHITE, 36, 23, z, 15, 46, 15);
       b.add(GEO.cyl, accent, 36, 44, z, 15.5, 4, 15.5);
@@ -408,6 +423,40 @@ function buildingModel(buildingId: string, level: number, accentHex: string): Gr
       for (const [dx, dz] of [[-8, -8], [8, -8], [-8, 8], [8, 8]]) b.add(GEO.box, STEEL, 32 + dx, 22, -26 + dz, 3, 44, 3);
       b.add(GEO.sphere, accent, 32, 52, -26, 18, 14, 18); // water tower
     }
+  } else if (buildingId === 'arsenal') {
+    // Arsenal: a supply warehouse with an arched roof, roll-up doors and crates; a second hall at
+    // level 2 and a loading crane at level 3. A store building, nothing aggressive about it.
+    // A long hall running east-west, so its arched side and doors face the street (and the camera).
+    const hall = (z: number) => {
+      const len = 92, depth = 38;
+      b.add(GEO.box, PLINTH, 0, 2, z, len + 2, 4, depth + 2);
+      b.add(GEO.box, CREAM, 0, 12, z, len, 20, depth);
+      // Arched roof: a half cylinder lying along the hall (its lower half hides inside the walls).
+      b.add(GEO.cyl, GREY, 0, 22, z, 11, len + 2, depth / 2 + 1, 0, 0, Math.PI / 2);
+      // Rib lines across the roof.
+      for (const x of [-30, -10, 10, 30]) b.add(GEO.cyl, STEEL, x, 22, z, 11.6, 1.2, depth / 2 + 1.6, 0, 0, Math.PI / 2);
+      for (const dx of [-24, 24]) {
+        b.add(GEO.box, accent, dx, 9, z + depth / 2 + 0.6, 20, 16, 1); // roll-up doors
+        for (let k = 0; k < 3; k++) b.add(GEO.box, STEEL, dx, 4 + k * 5, z + depth / 2 + 1.2, 20, 0.8, 0.6);
+      }
+      b.add(GEO.box, GLASS, 0, 13, z + depth / 2 + 0.6, 10, 6, 0.8);
+    };
+    hall(level >= 2 ? -38 : -14);
+    if (level >= 2) hall(8);
+    // Supply crates on the apron in front (more with every level).
+    const crates = level === 1 ? 3 : level === 2 ? 5 : 7;
+    for (let i = 0; i < crates; i++) {
+      const x = -42 + (i % 4) * 16, z = (level >= 2 ? 42 : 22) + Math.floor(i / 4) * 12;
+      b.add(GEO.box, i % 2 ? accent : DARK_BLUE, x, 5, z, 12, 10, 10);
+      b.add(GEO.box, STEEL, x, 10.4, z, 12.4, 0.8, 10.4);
+    }
+    if (level >= 3) {
+      // Loading crane beside the halls.
+      b.add(GEO.box, STEEL, 50, 26, 40, 4, 52, 4);
+      b.add(GEO.box, accent, 36, 52, 40, 36, 4, 4);
+      b.add(GEO.box, STEEL, 22, 42, 40, 1, 18, 1);
+      b.add(GEO.box, DARK_BLUE, 22, 31, 40, 10, 8, 8);
+    }
   } else {
     // Homes: two houses, then four, then an apartment block joins them.
     house(-28, -28);
@@ -418,7 +467,11 @@ function buildingModel(buildingId: string, level: number, accentHex: string): Gr
     }
     if (level >= 3) {
       b.add(GEO.box, CREAM, 0, 30, 0, 30, 60, 26);
-      b.add(GEO.box, accent, 0, 61, 0, 34, 4, 30);
+      b.add(GEO.box, GREY, 0, 61.5, 0, 31.5, 3, 27.5); // parapet
+      for (let y = 12; y < 58; y += 12) {
+        for (const s of [-1, 1]) b.add(GEO.box, GLASS, s * 7, y, 13.3, 9, 6, 0.8);
+        b.add(GEO.box, accent, 0, y - 4.5, 13.6, 28, 1, 1.4); // floor band
+      }
     }
   }
   b.build(root);

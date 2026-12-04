@@ -115,13 +115,18 @@ describe('the advisor (Assisted)', () => {
     expect(advise(plain, shell2, d2, plain.solution(d2, shell2))).toBe('fire');
   });
 
-  it('says save ammo for a costly shot at a small threat when ammo is limited and there is time', async () => {
+  it('says save ammo for a costly shot at a small threat where the stage teaches cost and there is time', async () => {
     const c = await loadRealContent();
-    const s = quiet(c, { ammo: true });
+    const s = quiet(c, { ammo: true, cost: true });
     const d = long(s);
     const drone = placeThreat(s, 'drone_swarm', d.x, d.y - 330);
     expect(d.def.shotCost!).toBeGreaterThan(drone.def.damage);
     expect(advise(s, drone, d, s.solution(d, drone))).toBe('save_ammo');
+    // Ammo counted but cost not taught yet (stages 1 to 4): no cost advice.
+    const early = quiet(c, { ammo: true });
+    const d2 = long(early);
+    const drone2 = placeThreat(early, 'drone_swarm', d2.x, d2.y - 330);
+    expect(advise(early, drone2, d2, early.solution(d2, drone2))).toBe('fire');
   });
 
   it('says an interceptor is on its way once enough are flying at the target', async () => {

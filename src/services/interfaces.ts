@@ -35,7 +35,9 @@ export type AnalyticsEventName =
   /** Build mode: a defence's starting pad chosen (pad id, or "auto") (0.15.0). */
   | 'defense_placed'
   /** Loss replay opened from the result screen (0.22.0). */
-  | 'replay_watched';
+  | 'replay_watched'
+  /** Arsenal: a pack of interceptors bought (launcher type, count, price, stock after) (0.25.0). */
+  | 'ammo_bought';
 
 export interface AnalyticsEvent {
   name: AnalyticsEventName;

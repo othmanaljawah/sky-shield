@@ -31,13 +31,17 @@ export function seeded(seed: number): () => number {
   };
 }
 
-/** Window grid size on walls (world units per window): matches the 64 px window texture. */
-const WINDOW_W = 34;
-const WINDOW_H = 26;
+/**
+ * Size of one facade texture tile on a wall (world units): two window bays wide and two floors
+ * high, so each window stays 34 x 26 units whatever the building's shape (see World3D's
+ * facadeTexture).
+ */
+const WINDOW_W = 68;
+const WINDOW_H = 52;
 
 /**
  * Four walls of a block (no top or bottom), centred at (x, z) on the ground, turned ry radians.
- * UVs repeat the window texture once per WINDOW_W x WINDOW_H, so every building gets windows of
+ * UVs repeat the facade texture once per WINDOW_W x WINDOW_H, so every building gets windows of
  * the same size whatever its shape. The roof is added separately.
  */
 export function wallBlock(x: number, z: number, w: number, d: number, h: number, color: number, ry = 0, y0 = 0): BufferGeometry {

@@ -11,6 +11,7 @@ import { loadContent } from './core/content';
 import { pickQuality, Profile } from './core/Profile';
 import { Shop } from './core/Shop';
 import { City } from './core/City';
+import { Arsenal } from './core/Arsenal';
 import type { Language } from './services/interfaces';
 import { LocalAnalyticsService } from './services/LocalAnalyticsService';
 import { LocalizationService } from './services/LocalizationService';
@@ -58,6 +59,7 @@ async function start(): Promise<void> {
 
   const orientation = currentScreenOrientation();
 
+  const city = new City(content, profile);
   const ctx: AppContext = {
     content,
     orientation,
@@ -65,7 +67,8 @@ async function start(): Promise<void> {
     layoutLocked: false,
     profile,
     shop: new Shop(content, profile),
-    city: new City(content, profile),
+    city,
+    arsenal: new Arsenal(content, profile, city),
     ui,
     world3d: new World3D(content.world, profile.settings.quality, content.city, SCREEN_SIZES[orientation]),
     services: {

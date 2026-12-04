@@ -74,12 +74,26 @@ html[data-quality='high']:not([data-view='stage']) #game::before {
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
 }
 .city-bar h2 { margin: 0 0.4rem; font-size: 1.2rem; }
-.city-bar .coins { padding: 0.25rem 0.8rem; }
+.city-bar .coins { padding: 0.2rem 0.6rem; }
 .city-panel {
   pointer-events: auto; max-height: 62vh; overflow-y: auto; padding: 0.6rem 0.9rem; gap: 0.4rem;
   max-width: min(760px, 96vw);
 }
-.city-panel p { margin: 0; }
+.city-panel p { margin: 0; white-space: pre-line; text-align: start; }
+/* Arsenal: ammunition rows under the building card. */
+.ammo-shop { width: 100%; display: flex; flex-direction: column; gap: 0.45rem; border-top: 1px solid rgba(29, 42, 68, 0.12); padding-top: 0.5rem; }
+.ammo-shop h4 { margin: 0; text-align: start; }
+.ammo-shop > .note { margin: 0; text-align: start; }
+.ammo-row {
+  display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 0.3rem 0.6rem;
+  background: #f4f6f9; border-radius: 10px; padding: 0.45rem 0.6rem;
+}
+.ammo-row .swatch { width: 14px; height: 14px; border-radius: 50%; }
+.ammo-row .ammo-info { display: flex; flex-direction: column; align-items: stretch; gap: 0.15rem; min-width: 0; text-align: start; }
+.ammo-row .ammo-stock { font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+.ammo-meter { height: 6px; border-radius: 3px; background: #dde3ec; overflow: hidden; }
+.ammo-meter span { display: block; height: 100%; background: #3f8fd2; }
+.ammo-row .note { grid-column: 1 / -1; margin: 0; }
 .city-panel-head { display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 1rem; }
 .city-panel-head h3 { margin: 0; }
 .city-cards { display: flex; gap: 0.6rem; flex-wrap: wrap; justify-content: center; }
@@ -120,8 +134,10 @@ html[data-quality='high']:not([data-view='stage']) #game::before {
   margin: 0 0 0.5rem; color: #fff; font-size: 1.1rem; text-shadow: 0 2px 4px rgba(0, 0, 0, 0.35);
   background: rgba(29, 42, 68, 0.55); padding: 0.2rem 0.9rem; border-radius: 999px;
 }
+/* A read-only tag, not a button: buttons are white pills, so this is dark with square corners (UX-15). */
 .coins {
-  background: var(--panel); padding: 0.4rem 1rem; border-radius: 999px; font-weight: 700;
+  background: rgba(29, 42, 68, 0.78); color: #fff; padding: 0.25rem 0.7rem; border-radius: 6px;
+  font-weight: 700; font-size: 0.95rem; font-variant-numeric: tabular-nums;
 }
 
 .panel {
@@ -302,7 +318,7 @@ html[data-orientation='portrait'] .replay-map { width: min(80vw, 44vh); height: 
 .workshop-nudge { min-height: 44px; }
 .workshop { gap: 0.7rem; }
 .workshop-intro {
-  margin: 0; max-width: 40rem; color: #fff; font-weight: 700; text-shadow: 0 2px 4px rgba(0, 0, 0, 0.35);
+  margin: 0; white-space: pre-line; text-align: center; max-width: 40rem; color: #fff; font-weight: 700; text-shadow: 0 2px 4px rgba(0, 0, 0, 0.35);
 }
 .workshop-grid {
   width: min(920px, 100%); display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.7rem;
@@ -435,6 +451,15 @@ html[data-assist='true'] .hud-top .btn.icon { min-width: 56px; min-height: 56px;
   background: var(--ink); color: #fff; font-size: 0.75rem; line-height: 20px;
 }
 .defense-btn .swatch { width: 14px; height: 14px; border-radius: 50%; flex: none; }
+/* Interceptors left: a small counter with a shell icon, always in view (warning colour when low). */
+.defense-btn .ammo {
+  display: inline-flex; align-items: center; gap: 2px; min-width: 26px; height: 20px; padding: 0 6px;
+  border-radius: 6px; background: #e9edf3; color: var(--ink); font-size: 0.78rem; line-height: 20px;
+  font-variant-numeric: tabular-nums;
+}
+.defense-btn .ammo::before { content: '▮'; font-size: 0.6rem; opacity: 0.55; }
+.defense-btn .ammo.low { background: #ffe3b3; color: #7a4300; }
+.defense-btn .ammo.empty { background: #ffd0cc; color: #8a1f14; }
 .defense-btn .reload {
   position: absolute; inset: 0; background: rgba(29, 42, 68, 0.35);
   transform-origin: left; transform: scaleX(0); pointer-events: none;
