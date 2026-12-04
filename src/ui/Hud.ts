@@ -137,6 +137,13 @@ export class Hud {
       this.buttonBar,
       this.radar,
     );
+    // In portrait the fire panel sits just above the launcher dock, which can wrap to two rows on
+    // narrow phones: keep its real height in a CSS variable (styles.css --dock-h).
+    if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => this.syncDockHeight()).observe(this.buttonBar);
+  }
+
+  private syncDockHeight(): void {
+    this.ui.hudLayer.style.setProperty('--dock-h', `${this.buttonBar.offsetHeight}px`);
   }
 
   /** The fire-control display: times, margin, hit chance, ammo and cost, advice, and the fire buttons. */
@@ -256,6 +263,7 @@ export class Hud {
     this.buttonBar.append(btn);
     const entry = { btn, fill, ammo, state: '', ammoState: null as number | null };
     this.buttons.set(b.key, entry);
+    this.syncDockHeight();
     return entry;
   }
 

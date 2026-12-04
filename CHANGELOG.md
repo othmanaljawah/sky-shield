@@ -7,7 +7,10 @@
   - new city building, the **Arsenal** (200 / 350 / 550 coins): a warehouse with an arched roof, roll-up doors and supply crates; its panel sells packs (long range: 10 for 40 coins, short range: 30 for 30) and stores 2 / 4 / 6 packs of each type;
   - bought interceptors are kept between stages and used only after the free load runs out; what was used is taken out of store when the stage ends or is left;
   - stage 5 keeps the cost lesson (cost chip and "save interceptors" advice) under a new `fireControl.cost` flag, so stages 1–4 don't show it;
-  - new analytics event `ammo_bought`; new save field `ammoStock` (older saves start at 0).
+  - new analytics event `ammo_bought`; new save field `ammoStock` (older saves start at 0);
+  - the counter sits on a small second line under the launcher's name, so buttons stay as narrow as before; in portrait the fire panel now sits above the launcher dock's real height (it could cover a second row of buttons on 360 px phones in stages 3–5);
+  - stage 1's tip says what the number on the button means; stage 5's tip now introduces cost instead of "limited in this stage"; Arabic stock text reads "10 من 20".
+- Checked on the Android 15 budget-phone emulator (debug APK 0.25.0): city look, building the Arsenal, buying a pack, and the counters in stage 5, in Arabic portrait.
 - **City look, more polished** (one shared palette in `src/render3d/palette.ts`):
   - light stone and plaster facades, natural roof colours (terracotta, slate, copper green), bright colour kept for small accents; calmer grass; everyday car colours;
   - new facade texture: floor bands, framed windows with mullions and sky-tinted glass; at night only some windows are lit, at different strengths;

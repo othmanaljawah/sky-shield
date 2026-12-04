@@ -404,7 +404,7 @@ html[dir='rtl'] .bar { transform: scaleX(-1); } /* bar drains toward the reading
 html[data-assist='true'] .fc-fire { min-height: 54px; min-width: 110px; }
 html[data-orientation='portrait'] .fire-control {
   left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right));
-  transform: none; width: auto; bottom: calc(max(10px, env(safe-area-inset-bottom)) + 66px);
+  transform: none; width: auto; bottom: calc(max(10px, env(safe-area-inset-bottom)) + var(--dock-h, 56px) + 10px);
 }
 html[data-orientation='portrait'] .fire-control.empty { left: 50%; right: auto; transform: translateX(-50%); }
 html[data-orientation='portrait'] .coverage-legend {
@@ -451,15 +451,21 @@ html[data-assist='true'] .hud-top .btn.icon { min-width: 56px; min-height: 56px;
   background: var(--ink); color: #fff; font-size: 0.75rem; line-height: 20px;
 }
 .defense-btn .swatch { width: 14px; height: 14px; border-radius: 50%; flex: none; }
-/* Interceptors left: a small counter with a shell icon, always in view (warning colour when low). */
-.defense-btn .ammo {
-  display: inline-flex; align-items: center; gap: 2px; min-width: 26px; height: 20px; padding: 0 6px;
-  border-radius: 6px; background: #e9edf3; color: var(--ink); font-size: 0.78rem; line-height: 20px;
-  font-variant-numeric: tabular-nums;
+/* The ammo counter sits on a small second line under the name, so launcher buttons stay as narrow
+   as before: in portrait the dock fits narrow phones, in landscape the side column stays clear of
+   the fire panel. */
+.defense-btn.defense {
+  display: grid; grid-template-columns: repeat(3, auto); column-gap: 0.35rem; row-gap: 0;
+  justify-content: center; align-content: center; padding-inline: 0.6rem;
 }
-.defense-btn .ammo::before { content: '▮'; font-size: 0.6rem; opacity: 0.55; }
-.defense-btn .ammo.low { background: #ffe3b3; color: #7a4300; }
-.defense-btn .ammo.empty { background: #ffd0cc; color: #8a1f14; }
+.defense-btn .ammo {
+  grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; justify-self: center; font-variant-numeric: tabular-nums; height: 15px; line-height: 15px; padding: 0; min-width: 0;
+  background: none; font-size: 0.72rem; color: #4a5568;
+}
+.defense-btn .ammo.low { background: #ffe3b3; color: #7a4300; border-radius: 6px; padding: 0 5px; }
+.defense-btn .ammo.empty { background: #ffd0cc; color: #8a1f14; border-radius: 6px; padding: 0 5px; }
+.defense-btn .ammo::before { content: '▮'; font-size: 0.55rem; opacity: 0.55; margin-inline-end: 2px; }
+
 .defense-btn .reload {
   position: absolute; inset: 0; background: rgba(29, 42, 68, 0.35);
   transform-origin: left; transform: scaleX(0); pointer-events: none;
