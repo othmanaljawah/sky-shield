@@ -328,6 +328,9 @@ export class MenuScene extends Phaser.Scene {
       onPick: (id) => this.startStage(id),
       onBack: () => this.showMain(null),
       onWorkshop: () => this.showWorkshop(() => this.showSelect()),
+      stock: this.ctx.city.plotOf(ARSENAL)
+        ? this.ctx.arsenal.offers().map((o) => ({ nameKey: content.defenses[o.defenseId].name_key, stock: o.stock, low: o.stock < o.packSize }))
+        : undefined,
     });
   }
 

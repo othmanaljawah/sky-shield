@@ -39,7 +39,17 @@ async function fetchJson<T>(path: string): Promise<T> {
 
 const AUTO_QUALITY_KEY = 'bdp.autoQuality';
 
+/** Moves the start-up progress bar (index.html) to a real step once the code has loaded. */
+function loadStep(percent: number): void {
+  const track = document.querySelector<HTMLElement>('#loading .load-track');
+  const fill = track?.querySelector<HTMLElement>('.load-fill');
+  if (!track || !fill) return;
+  fill.style.width = `${percent}%`;
+  track.setAttribute('aria-valuenow', String(percent));
+}
+
 async function start(): Promise<void> {
+  loadStep(20);
   const save = new LocalSaveService();
   const content = await loadContent((p) => fetchJson(p));
   const deviceLang: Language = navigator.language?.toLowerCase().startsWith('ar') ? 'ar' : 'en';
@@ -52,12 +62,16 @@ async function start(): Promise<void> {
     await profile.persist();
   }
 
+  loadStep(45);
   const loc = new LocalizationService((p) => fetchJson(p));
   await loc.init(profile.settings.language);
 
   const ui = new UiRoot(document.getElementById('ui')!, loc);
 
   const orientation = currentScreenOrientation();
+  loadStep(65);
+  // Let the bar paint before the 3D city is built (the longest synchronous step).
+  await new Promise((r) => requestAnimationFrame(() => r(null)));
 
   const city = new City(content, profile);
   const ctx: AppContext = {

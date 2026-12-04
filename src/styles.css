@@ -52,9 +52,21 @@ html[data-quality='high']:not([data-view='stage']) #game::before {
 
 #loading {
   /* One centred line (wraps on narrow screens), not three lines spread over the screen. */
-  position: fixed; inset: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; text-align: center; padding: 1rem;
+  position: fixed; inset: 0; display: flex; flex-wrap: wrap; align-items: center; align-content: center; justify-content: center; text-align: center; padding: 1rem;
   color: #fff; font-size: 1.4rem; background: #2b4f7a;
 }
+/* Start-up progress: an indeterminate sweep while the code downloads, then real steps from main.ts. */
+#loading .load-bar { flex-basis: 100%; height: 0; }
+#loading .load-track {
+  display: block; width: min(320px, 70vw); height: 10px; margin-top: 1rem; border-radius: 999px; background: rgba(255, 255, 255, 0.22); overflow: hidden;
+}
+#loading .load-fill {
+  display: block; width: 30%; height: 100%; border-radius: inherit; background: #ffd34d;
+  animation: load-sweep 1.2s ease-in-out infinite alternate;
+}
+#loading .load-fill[style*='width'] { animation: none; transition: width 0.25s ease-out; }
+@keyframes load-sweep { from { transform: translateX(-60%); } to { transform: translateX(260%); } }
+@media (prefers-reduced-motion: reduce) { #loading .load-fill { animation: none; } }
 
 /* ---------- screens ---------- */
 .screen {
@@ -290,6 +302,9 @@ html[data-orientation='portrait'] .replay-map { width: min(80vw, 44vh); height: 
 .stage-card .card-lock-note { font-size: 0.75rem; font-weight: 600; line-height: 1.2; text-align: center; color: #3d4a63; }
 .select-status { min-height: 1.4em; margin: 0.4rem 0 0; padding: 0.2rem 0.8rem; border-radius: 999px; color: #fff; font-weight: 600; text-align: center; }
 .select-status:empty { visibility: hidden; }
+.select-stock { margin: 0; padding: 0.25rem 0.9rem; border-radius: 999px; background: rgba(20, 35, 60, 0.6); color: #fff; font-size: 0.95rem; }
+.select-stock.low { background: rgba(120, 60, 10, 0.8); border-radius: 14px; }
+.select-stock .hint-line { display: block; font-weight: 600; }
 .select-status:not(:empty) { background: rgba(20, 35, 60, 0.75); }
 .stage-card.locked .num { background: #9aa6ba; font-size: 1.3rem; }
 

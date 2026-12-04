@@ -163,7 +163,7 @@
   "building.homes.name": "المنازل",
   "building.homes.effect": "+{value}% عملات مع كل فوز",
   "building.arsenal.name": "مستودع الذخيرة",
-  "building.arsenal.effect": "يخزّن {value} حزم من كل نوع من المعترضات",
+  "building.arsenal.effect": "عدد الحزم في المخزن لكل نوع من المعترضات: {value}",
   "arsenal.title": "الذخيرة",
   "arsenal.help": "في كل مرحلة تحصل منصّاتك على حمولة مجانية. المعترضات التي تشتريها هنا تُحفظ، ولا تُستعمل إلا عندما تنفد تلك الحمولة.",
   "arsenal.stock": "{n} من {max} في المخزن",
@@ -262,5 +262,7 @@
   "callout.boss": "{dir}: الحاملة الكبيرة تقترب.",
   "callout.last_wave": "الموجة الأخيرة.",
   "callout.shield_low": "الدرع منخفض.",
-  "callout.too_late": "فات الأوان لهذا. استخدم الدرع."
+  "callout.too_late": "فات الأوان لهذا. استخدم الدرع.",
+  "select.stock": "مخزون المستودع: {list}",
+  "select.stock_low": "المخزون قليل: اشترِ المزيد من مستودع الذخيرة في «مدينتي»."
 }

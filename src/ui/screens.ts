@@ -61,7 +61,11 @@ export interface StageCard {
 
 export function showStageSelect(
   ui: UiRoot,
-  opts: { cards: StageCard[]; totalStars: number; onPick: (stageId: string) => void; onBack: () => void; onWorkshop: () => void },
+  opts: {
+    cards: StageCard[]; totalStars: number; onPick: (stageId: string) => void; onBack: () => void; onWorkshop: () => void;
+    /** Arsenal stock per owned launcher type (absent when no Arsenal is built). */
+    stock?: StockLine[];
+  },
 ): void {
   const t = ui.loc.t.bind(ui.loc);
   ui.show(() => {
@@ -96,9 +100,25 @@ export function showStageSelect(
           ),
         ),
       ),
+      stockNote(t, opts.stock),
       status,
     );
   });
+}
+
+export interface StockLine {
+  nameKey: string;
+  stock: number;
+  /** Less than one pack left: shown as low with a hint to buy more. */
+  low: boolean;
+}
+
+/** One line under the stage cards: what the Arsenal holds before the player picks a stage. */
+function stockNote(t: UiRoot['loc']['t'], stock?: StockLine[]): HTMLElement | null {
+  if (!stock?.length) return null;
+  const low = stock.some((s) => s.low);
+  const list = stock.map((s) => `${t(s.nameKey)}: ${s.stock}`).join(' · ');
+  return h('p', { class: `select-stock${low ? ' low' : ''}` }, t('select.stock', { list }), low ? h('span', { class: 'hint-line' }, t('select.stock_low')) : null);
 }
 
 export function showPause(ui: UiRoot, opts: { onResume: () => void; onSettings: () => void; onQuit: () => void }): void {

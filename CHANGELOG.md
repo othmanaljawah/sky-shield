@@ -10,6 +10,8 @@
   - new analytics event `ammo_bought`; new save field `ammoStock` (older saves start at 0);
   - the counter sits on a small second line under the launcher's name, so buttons stay as narrow as before; in portrait the fire panel now sits above the launcher dock's real height (it could cover a second row of buttons on 360 px phones in stages 3–5);
   - stage 1's tip says what the number on the button means; stage 5's tip now introduces cost instead of "limited in this stage"; Arabic stock text reads "10 من 20".
+  - the stage list shows what the Arsenal holds (once it is built), and says "Running low" with where to buy more when a type has less than one pack left; the Arsenal's effect line in Arabic no longer needs a plural form ("عدد الحزم في المخزن لكل نوع: 4").
+- **Start-up progress bar** under the "Loading…" line: a sweep while the code downloads, then real steps (data, language, 3D city).
 - Checked on the Android 15 budget-phone emulator (debug APK 0.25.0): city look, building the Arsenal, buying a pack, and the counters in stage 5, in Arabic portrait.
 - **City look, more polished** (one shared palette in `src/render3d/palette.ts`):
   - light stone and plaster facades, natural roof colours (terracotta, slate, copper green), bright colour kept for small accents; calmer grass; everyday car colours;
