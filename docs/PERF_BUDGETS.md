@@ -27,11 +27,15 @@ These are defined in `src/render3d/budgets.ts`. The static-scene numbers are che
 
 | Level | Static triangles | Static draw calls | Frame draw calls (busiest) | Frame triangles (busiest) | Textures |
 | --- | --- | --- | --- | --- | --- |
-| Low | ≤ 15,000 (now 14.4k) | ≤ 40 (now 40) | ≤ 160 (measured 121 before city life) | ≤ 60,000 (measured 45k) | ≤ 3 |
-| Medium | ≤ 25,000 (now 23.5k) | ≤ 55 (now 48) | ≤ 170 (measured 124 before city life) | ≤ 70,000 (measured 48k) | ≤ 3 |
-| High | ≤ 30,000 (now 26.3k) | ≤ 60 (now 50) | ≤ 340 (measured 250 before city life, includes shadow pass) | ≤ 140,000 (measured 98k) | ≤ 3 |
+| Low | ≤ 15,000 (now 14.9k) | ≤ 40 (now 39) | ≤ 160 (measured 121 before city life) | ≤ 60,000 (measured 45k) | ≤ 3 |
+| Medium | ≤ 25,000 (now 24.6k) | ≤ 55 (now 47) | ≤ 170 (measured 124 before city life) | ≤ 70,000 (measured 48k) | ≤ 3 |
+| High | ≤ 30,000 (now 27.4k) | ≤ 60 (now 49) | ≤ 340 (measured 250 before city life, includes shadow pass) | ≤ 140,000 (measured 98k) | ≤ 3 |
 
 "Busiest" means the boss stage (`w1_s5`) at about 30 threats on screen.
+
+## City look (0.25.0)
+
+The redesign changed colours and one texture rather than adding meshes. The facade texture is 128 px (two window bays by two floors) instead of 64 px, with a matching night map, so the texture count is unchanged. Lane dashes moved into the merged ground mesh, which removed the front road's separate centre-line mesh (one draw call fewer on every level). Tower plinths, parapets and rooftop plant added about 1,100 triangles on Medium; plinths are left out on Low to stay under 15,000. Medium now has about 400 triangles of headroom, so the next scenery addition there must replace something. The Arsenal's model (city view only, like the other player buildings) is a few merged parts per colour.
 
 ## Build mode (0.9.0)
 

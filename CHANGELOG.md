@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.25.0 (ammunition, the Arsenal, city look, UX pass) — 2026-12-04
 - **Ammunition and the Arsenal:**
   - every stage now counts interceptors; each launcher button always shows how many are left (warning colour below 6, red at 0, and read out by screen readers);
   - each stage gives a free load per launcher (the existing `ammo` values), still enough to win every stage with careful shots (beginner and careful simulated players win 5 or 6 of 6 seeds);
