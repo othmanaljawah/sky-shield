@@ -16,6 +16,8 @@ import type { Language } from './services/interfaces';
 import { LocalAnalyticsService } from './services/LocalAnalyticsService';
 import { LocalizationService } from './services/LocalizationService';
 import { LocalSaveService } from './services/LocalSaveService';
+import { capacitorSaveFiles, NativeSaveService } from './services/NativeSaveService';
+import { Capacitor } from '@capacitor/core';
 import { StubAdsService, StubCloudSaveService, StubPurchaseService } from './services/stubs';
 import { UiRoot } from './ui/UiRoot';
 import { applySettings } from './app/settings';
@@ -50,7 +52,8 @@ function loadStep(percent: number): void {
 
 async function start(): Promise<void> {
   loadStep(20);
-  const save = new LocalSaveService();
+  // Phones keep the save in a private file (survives WebView storage clearing); the web build uses localStorage.
+  const save = Capacitor.isNativePlatform() ? new NativeSaveService(await capacitorSaveFiles(), localStorage) : new LocalSaveService();
   const content = await loadContent((p) => fetchJson(p));
   const deviceLang: Language = navigator.language?.toLowerCase().startsWith('ar') ? 'ar' : 'en';
   const profile = await Profile.load(save, deviceLang, content.economy);
@@ -73,6 +76,11 @@ async function start(): Promise<void> {
   // Let the bar paint before the 3D city is built (the longest synchronous step).
   await new Promise((r) => requestAnimationFrame(() => r(null)));
 
+  const analytics = new LocalAnalyticsService(localStorage, __APP_VERSION__);
+  // A save that had to be restored or replaced is reported in the play data (support and playtest).
+  if (profile.loadReport.source !== 'main' && profile.loadReport.problem) analytics.log('save_recovered', { ...profile.loadReport });
+  else if (profile.loadReport.migratedFrom) analytics.log('save_recovered', { source: 'main', migratedFrom: profile.loadReport.migratedFrom });
+
   const city = new City(content, profile);
   const ctx: AppContext = {
     content,
@@ -88,7 +96,7 @@ async function start(): Promise<void> {
     services: {
       loc,
       save,
-      analytics: new LocalAnalyticsService(localStorage, __APP_VERSION__),
+      analytics,
       audio: new WebAudioService(),
       haptics: new HapticsService(),
       exporter: new FileExportService(),

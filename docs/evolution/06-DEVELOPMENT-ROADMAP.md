@@ -21,8 +21,8 @@ Durations are estimates. "Sessions" means Claude working sessions; calendar time
 
 | Milestone | Content | Owner | Duration | Acceptance |
 | --- | --- | --- | --- | --- |
-| **M27 Safe saves** (P0-1, P0-2, P0-4) | Migrations, backup, native storage, playtest analytics | Claude | 2 sessions | Old and corrupt save tests; emulator update test; export works |
-| **M28 Economy tool** (P0-3) | `npm run economy`; baseline report committed | Claude | 1 session | Reproduces the audit table |
+| **M27 Safe saves** (P0-1, P0-2, P0-4): **done in 0.27.0** | Migrations, backup, native storage, `save_recovered` event | Claude | 2 sessions | Old and corrupt save tests; emulator update test; export works |
+| **M28 Economy tool** (P0-3): **done in 0.27.0** | `npm run economy`; [baseline](../ECONOMY_BASELINE.md) committed | Claude | 1 session | Reproduces the audit table |
 | B1 | 30-player playtest on 0.26.x + M27 (R4–R5) | Owner / test team | 2–3 weeks | 30 exports |
 | B2 | Summary and recommendations (R6) | Claude | 1 session | Report from real files only |
 

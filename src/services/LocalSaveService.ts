@@ -1,6 +1,10 @@
-import type { ISaveService } from './interfaces';
+import { type ISaveService, UnreadableSaveError } from './interfaces';
 
-/** Key-value save on browser localStorage. On device, Capacitor's WebView keeps it between launches. */
+/**
+ * Key-value save on browser localStorage (the web build; phones use NativeSaveService).
+ * An entry that is not valid JSON is copied to `<key>.unreadable` (so the next save can't destroy
+ * the only copy), then UnreadableSaveError is thrown.
+ */
 export class LocalSaveService implements ISaveService {
   constructor(private readonly prefix = 'bdp.', private readonly storage: Storage = localStorage) {}
 
@@ -10,8 +14,9 @@ export class LocalSaveService implements ISaveService {
     try {
       return JSON.parse(raw) as T;
     } catch {
-      console.warn(`Corrupt save entry "${key}" ignored`);
-      return null;
+      console.warn(`Corrupt save entry "${key}" kept as "${key}.unreadable"`);
+      this.storage.setItem(`${this.prefix}${key}.unreadable`, raw);
+      throw new UnreadableSaveError(key);
     }
   }
 

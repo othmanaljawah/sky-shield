@@ -29,6 +29,7 @@ Open http://localhost:5173. To try it on a phone on the same Wi-Fi, use the "Net
 | `npm test` | Unit tests: wallet, content validation, translation coverage, stage simulation |
 | `npm run typecheck` | TypeScript check |
 | `npm run build` | Production web build into `dist/` |
+| `npm run economy` | Play every stage with the scripted players and write `economy-report.md` (coins, stars, ammo use); compare with `docs/ECONOMY_BASELINE.md` after balance changes |
 | `npm run summarize -- <folder>` | Combine testers' exported play-data files into a report (see the test guide) |
 | `npm run cap:sync` | Build the web app and copy it into the Android and iOS projects |
 | `npm run android:open` / `ios:open` | Sync, then open the native project in Android Studio / Xcode |
@@ -85,7 +86,7 @@ After any change to the game, run `npm run cap:sync` to copy the new web build i
 2. Allow "install unknown apps" when asked.
 3. Or, with USB debugging on, run:
    ```bash
-   adb install -r builds/sky-shield-0.26.0-debug.apk
+   adb install -r builds/sky-shield-0.27.0-debug.apk
    ```
    `adb` is in the SDK's `platform-tools` folder.
 

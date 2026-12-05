@@ -1,6 +1,6 @@
 {
   "name": "base-defense-prototype",
-  "version": "0.26.0",
+  "version": "0.27.0",
   "private": true,
   "type": "module",
   "description": "World 1 prototype of a 2D base-defense game (fictional world, all ages).",
@@ -11,6 +11,7 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "summarize": "node tools/summarize.ts",
+    "economy": "vitest run -c tools/economy.vitest.config.ts",
     "set-version": "node tools/set-version.mjs",
     "cap:sync": "npm run build && npx cap sync",
     "android:open": "npm run cap:sync && npx cap open android",

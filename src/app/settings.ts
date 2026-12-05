@@ -1,7 +1,7 @@
 // Applies player settings to the running app and opens the settings screen.
 // Used by both the main menu and the in-stage pause menu.
 
-import type { TextSize } from '../core/Profile';
+import { Profile, type TextSize } from '../core/Profile';
 import { showSettings } from '../ui/screens';
 import type { AppContext } from './AppContext';
 
@@ -61,7 +61,7 @@ export async function exportPlayData(ctx: AppContext): Promise<string> {
 
 /** Wipes progress, coins, settings and play data, then restarts: for handing the device to the next tester. */
 export async function resetEverything(ctx: AppContext): Promise<void> {
-  await ctx.services.save.remove('profile');
+  await Profile.erase(ctx.services.save);
   ctx.services.analytics.reset();
   // Let the next tester's first launch pick the graphics level again (see main.ts).
   localStorage.removeItem('bdp.autoQuality');

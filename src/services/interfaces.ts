@@ -14,7 +14,15 @@ export interface ILocalizationService {
   onChange(listener: () => void): void;
 }
 
+/** Thrown by ISaveService.load when an entry exists but is not valid JSON (a copy is kept as `<key>.unreadable`). */
+export class UnreadableSaveError extends Error {
+  constructor(readonly key: string) {
+    super(`Save entry "${key}" is unreadable`);
+  }
+}
+
 export interface ISaveService {
+  /** The stored value, null when missing; throws UnreadableSaveError when it can't be parsed. */
   load<T>(key: string): Promise<T | null>;
   save<T>(key: string, value: T): Promise<void>;
   remove(key: string): Promise<void>;
@@ -37,7 +45,9 @@ export type AnalyticsEventName =
   /** Loss replay opened from the result screen (0.22.0). */
   | 'replay_watched'
   /** Arsenal: a pack of interceptors bought (launcher type, count, price, stock after) (0.25.0). */
-  | 'ammo_bought';
+  | 'ammo_bought'
+  /** Start-up: the save was restored from its backup, replaced, or upgraded from an older format (0.27.0). */
+  | 'save_recovered';
 
 export interface AnalyticsEvent {
   name: AnalyticsEventName;

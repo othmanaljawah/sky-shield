@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.27.0 (safe saves and the economy tool: milestones 27–28) — 2026-12-05
+- **Saves are never reset silently** (`src/core/Profile.ts`, `saveMigration.ts`):
+  - Older save formats are upgraded step by step (`MIGRATIONS`) instead of being thrown away. Before an upgrade, the original is kept once as `profile.v<n>`.
+  - A save that can't be used (unreadable, not a profile, from a newer app, or a wallet log that fails its check) is kept aside as `profile.rejected` or `profile.unreadable`, and the last good copy (`profile.backup`, written at every start) is used instead. A new profile starts only when neither works, and the old data is still kept.
+  - A `save_recovered` analytics event records when a save was restored, replaced or upgraded.
+  - Settings → reset also clears the backup and the kept copies.
+- **Phones save to a private file** (`src/services/NativeSaveService.ts`):
+  - Saves move from WebView localStorage, which the system can clear, to `files/saves/*.json` in the app's data folder. Each file is written to a temporary file first and then renamed over the old one.
+  - The first start after the update copies the old save across once; the old entry stays as a spare copy.
+  - The web build keeps localStorage.
+- **Economy tool** (`npm run economy`, `tools/economySim.ts`): plays every stage with the scripted players at launcher levels 1, 3 and 5, and reports wins, stars, length, coins, interceptor use against the free load, and everything there is to buy. Baseline in [docs/ECONOMY_BASELINE.md](docs/ECONOMY_BASELINE.md).
+- Planning documents from the 0.26.0 audit: [docs/evolution](docs/evolution/README.md).
+- **Checks:**
+  - 218 tests (15 new: migrations, recovery cases, file saves, the economy tool); `tsc` clean; build 528 KB gzipped.
+  - Browser: corrupt save → backup used, the text kept.
+  - Emulator: updating over 0.26.0 moved the existing save (22,279 coins, every stage record) into a file, and a restart read it back. A file overwritten with garbage was kept aside and the backup used.
+  - Debug APK: `builds/sky-shield-0.27.0-debug.apk`.
+
 ## 0.26.0 (living city: traffic, new buildings, night lights) — 2026-12-05
 - **Traffic, rebuilt** (`src/render3d/Traffic.ts`, `Vehicles.ts`):
   - 12 original vehicle types: sedan, compact, SUV, sports car, pickup, van, taxi, delivery truck, police car, ambulance, fire engine and bus. Each has its own shape, glass, tyres and lights. Painted types take varied colours; service vehicles keep a fixed, unbranded livery.

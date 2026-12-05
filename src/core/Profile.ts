@@ -1,12 +1,28 @@
 // Player progress: stages, stars, owned defences, settings and the wallet log.
 // Persisted through ISaveService; versioned so the format can migrate later.
 
-import type { ISaveService, Language } from '../services/interfaces';
+import { type ISaveService, type Language, UnreadableSaveError } from '../services/interfaces';
 import { Wallet, type WalletEvent } from './Wallet';
 import { AUDIO_INTENSITIES, type AudioIntensity } from './audioMix';
+import { migrateProfile, type SaveProblem } from './saveMigration';
 
 export const PROFILE_VERSION = 1;
 const SAVE_KEY = 'profile';
+/** The last profile that loaded correctly (written once per start). */
+const BACKUP_KEY = 'profile.backup';
+/** A save that could not be used, kept for support instead of being overwritten. */
+const REJECTED_KEY = 'profile.rejected';
+
+const UNREADABLE = Symbol('unreadable');
+
+/** Where the profile came from at start-up. */
+export interface LoadReport {
+  source: 'main' | 'backup' | 'new';
+  /** Why the main save was not used (absent for a first launch). */
+  problem?: SaveProblem;
+  /** The save's format version before it was upgraded. */
+  migratedFrom?: number;
+}
 
 export interface StageProgress {
   bestStars: number;
@@ -140,19 +156,79 @@ export class Profile {
     data.settings = { ...DEFAULT_SETTINGS, ...data.settings };
   }
 
+  /**
+   * Loads the saved profile, upgrading older formats (saveMigration.ts). A save that can't be used
+   * is never silently replaced: it is kept under `profile.rejected` and the last good copy
+   * (`profile.backup`, written at every successful load) is used instead. Only when neither
+   * works does a new profile start. `loadReport` says what happened (logged as analytics).
+   */
   static async load(save: ISaveService, defaultLanguage: Language, starter: StarterKit = DEFAULT_STARTER): Promise<Profile> {
-    const saved = await save.load<ProfileData>(SAVE_KEY);
-    if (saved && saved.version === PROFILE_VERSION) {
-      try {
-        return new Profile(saved, save);
-      } catch (err) {
-        // A wallet log that fails verification is rejected rather than trusted.
-        console.warn('Saved profile rejected, starting fresh', err);
-      }
+    const main = await Profile.read(save, SAVE_KEY);
+    const opened = main === UNREADABLE ? 'unreadable' : Profile.open(main, save, defaultLanguage);
+    if (opened instanceof Profile) {
+      const from = (main as { version?: number }).version ?? 1;
+      // Before upgrading a save's format, keep the original once, in case a migration is wrong.
+      if (from !== PROFILE_VERSION) await save.save(`${SAVE_KEY}.v${from}`, main);
+      await save.save(BACKUP_KEY, opened.snapshot());
+      opened.loadReport = { source: 'main', ...(from !== PROFILE_VERSION ? { migratedFrom: from } : {}) };
+      return opened;
+    }
+    const problem = opened;
+    // Keep the unusable save aside instead of overwriting it with the next persist().
+    // (An unreadable save was already kept as text by the save service.)
+    if (main != null && main !== UNREADABLE) await save.save(REJECTED_KEY, main);
+    const backupRaw = await Profile.read(save, BACKUP_KEY);
+    const backup = backupRaw === UNREADABLE ? 'unreadable' : Profile.open(backupRaw, save, defaultLanguage);
+    if (backup instanceof Profile) {
+      backup.loadReport = { source: 'backup', problem };
+      await backup.persist();
+      return backup;
     }
     const fresh = new Profile(newProfile(defaultLanguage, starter), save);
     if (starter.startingCoins > 0) fresh.wallet.credit(starter.startingCoins, 'starting_coins');
+    fresh.loadReport = { source: 'new', ...(problem !== 'missing' ? { problem } : {}) };
     return fresh;
+  }
+
+  /** Deletes the profile, its backup and any kept copies (Settings → reset, for the next tester). */
+  static async erase(save: ISaveService): Promise<void> {
+    for (const key of [SAVE_KEY, BACKUP_KEY, REJECTED_KEY, ...Array.from({ length: PROFILE_VERSION }, (_, i) => `${SAVE_KEY}.v${i + 1}`)]) {
+      await save.remove(key);
+    }
+  }
+
+  /** Reads one saved entry; UNREADABLE when it exists but isn't valid JSON. */
+  private static async read(save: ISaveService, key: string): Promise<unknown> {
+    try {
+      return await save.load<unknown>(key);
+    } catch (err) {
+      if (err instanceof UnreadableSaveError) return UNREADABLE;
+      throw err;
+    }
+  }
+
+  /** A usable profile from saved data, or why it can't be used. */
+  private static open(raw: unknown, save: ISaveService, defaultLanguage: Language): Profile | SaveProblem {
+    const m = migrateProfile(raw, PROFILE_VERSION);
+    if (!m.ok) return m.problem;
+    const data = m.data as unknown as ProfileData;
+    data.version = PROFILE_VERSION;
+    if (!data.settings.language) data.settings = { ...data.settings, language: defaultLanguage };
+    try {
+      return new Profile(data, save);
+    } catch (err) {
+      // A wallet log that fails verification is rejected rather than trusted.
+      console.warn('Saved profile rejected', err);
+      return 'wallet_rejected';
+    }
+  }
+
+  /** How the profile was loaded (for analytics and support). */
+  loadReport: LoadReport = { source: 'new' };
+
+  /** A deep copy of the save data as it would be written now. */
+  private snapshot(): ProfileData {
+    return JSON.parse(JSON.stringify({ ...this.data, walletEvents: [...this.wallet.log] })) as ProfileData;
   }
 
   /** Sets an owned defence level (used by the shop). */
