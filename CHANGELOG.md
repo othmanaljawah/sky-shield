@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.26.0 (living city: traffic, new buildings, night lights) — 2026-12-05
+- **Traffic, rebuilt** (`src/render3d/Traffic.ts`, `Vehicles.ts`):
+  - 12 original vehicle types: sedan, compact, SUV, sports car, pickup, van, taxi, delivery truck, police car, ambulance, fire engine and bus. Each has its own shape, glass, tyres and lights. Painted types take varied colours; service vehicles keep a fixed, unbranded livery.
+  - Headlights, taillights and roof lights (police, ambulance, fire, taxi sign) glow at night.
+  - Vehicles drive 6 routes over the street network, both ways round: the ring road, the school street, the hospital street, the east and west outer streets, and a long loop. They turn in smooth arcs instead of snapping round corners.
+  - **Traffic lights** at 16 junctions cycle through green, yellow and red for each direction. Vehicles slow down and stop at the line on red, and drive through on yellow only when too close to stop.
+  - Vehicles keep their distance to whatever is ahead on their own route, including through corners and merges. Where two meet, the one further into the merge goes first.
+  - A 3-minute simulation at every quality level checks that no vehicle drives into another and that nothing gets stuck.
+  - More cars: Low 8, Medium 14, High 20.
+- **Citizens:**
+  - people cross at the zebra crossings during a walk phase, when every light is red;
+  - people wait at the bus stop, sit on the park benches and at cafe tables, stand by the fountain, the stalls, the stadium gates, the hotel and the cinema;
+  - different heights (children too) and skin tones.
+- **New buildings:**
+  - a **stadium** with a pitch, running track, two-tier stands in team colours, roof canopies and floodlight masts;
+  - a **police station** with a car park and two patrol cars, on the hospital street, which now runs on to the east outer street;
+  - a **hotel tower** with glass corners, a rooftop pool, a lit crown sign and a drop-off canopy;
+  - an **entertainment centre** with a dome, a glowing marquee and a forecourt on the west outer street.
+- **Night:** shop signs, the mall sign, the marquee, the hotel sign and the stadium floodlights light themselves. The hospital and school streets got street lamps on Medium and High.
+- **Camera:** the city view can zoom in more than twice as close (minimum distance 240 instead of 520), close enough to watch the cars and people.
+- **Performance:**
+  - Lamp heads are cheaper (lanterns instead of spheres).
+  - Static scene: Low 14,890 / Medium 26,164 / High 29,302 triangles, with 40 / 55 / 59 draw calls.
+  - The Medium static triangle budget rose from 25,000 to 27,000 (see `docs/PERF_BUDGETS.md`, "Living city").
+  - Not yet re-measured on the emulator or a phone.
+- **Tests:** `tests/milestone26.test.ts` covers vehicle models, light cycles, stopping at red, rounded routes, gridlock-free and collision-free traffic, new buildings on free ground, and citizen spots. 203 tests in all.
+
 ## 0.25.0 (ammunition, the Arsenal, city look, UX pass) — 2026-12-04
 - **Ammunition and the Arsenal:**
   - every stage now counts interceptors; each launcher button always shows how many are left (warning colour below 6, red at 0, and read out by screen readers);

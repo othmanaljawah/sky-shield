@@ -6,7 +6,7 @@ import { Plane, Raycaster, Vector2, Vector3, type PerspectiveCamera } from 'thre
 
 /** Limits keep the city in view and the view readable; all values are world units or radians. */
 export const CITY_CAMERA_LIMITS = {
-  minDistance: 520,
+  minDistance: 240, // close enough to watch the traffic and people (0.26.0; was 520)
   maxDistance: 2600,
   /** Camera looks down at this angle (city-builder style). */
   pitch: (38 * Math.PI) / 180,

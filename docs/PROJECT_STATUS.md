@@ -1,11 +1,11 @@
 # Sky Shield: Project Status
 
-**Version 0.25.0 · 2026-12-04 · branch `feature/3d-view` · pull request [#1](https://github.com/othmanaljawah/sky-shield/pull/1) into `main` (open, not merged)**
+**Version 0.26.0 · 2026-12-05 · branch `feature/3d-view` · pull request [#1](https://github.com/othmanaljawah/sky-shield/pull/1) into `main` (open, not merged)**
 
 ## الخلاصة
 
-- **ما اكتمل:** World 1 كاملة. فيها 5 مراحل، وعرض ثلاثي الأبعاد، ودفاع من كل الاتجاهات (360°)، ومدينة تُبنى بالمباني والمنصات، ولوحة إطلاق محسوبة، ونظام صوت، وذخيرة مع مستودع لبيعها، والعربية والإنجليزية.
-- **الفحوصات:** 193 اختباراً ناجحاً، و0 ثغرات في التطبيق المشحون. فاز لاعب آلي بكل المراحل على محاكي هاتف ضعيف، بمعدل 58 إلى 59 إطاراً في الثانية.
+- **ما اكتمل:** World 1 كاملة. فيها 5 مراحل، وعرض ثلاثي الأبعاد، ودفاع من كل الاتجاهات (360°)، ومدينة تُبنى بالمباني والمنصات، ولوحة إطلاق محسوبة، ونظام صوت، وذخيرة مع مستودع لبيعها، والعربية والإنجليزية. وفي 0.26.0 صارت المدينة حيّة: 12 نوعاً من المركبات، وإشارات مرور، ومشاة يعبرون، وملعب، ومركز شرطة، وفندق، ومركز ترفيه، ولافتات تضيء ليلاً.
+- **الفحوصات:** 203 اختبارات ناجحة، و0 ثغرات في التطبيق المشحون. فاز لاعب آلي بكل المراحل على محاكي هاتف ضعيف، بمعدل 58 إلى 59 إطاراً في الثانية.
 - **ما بقي:** لا يمكن إنجازه من هنا. يحتاج إلى أجهزة حقيقية وحسابات ولاعبين: تجربة على هاتف حقيقي، ونسخة iOS، ومعرّف التطبيق النهائي، ومراجعة عربية من متحدث أصلي، وتجربة لعب مع 30 لاعباً.
 
 ---
@@ -15,14 +15,14 @@
 | Area | Status |
 | --- | --- |
 | Code (everything Claude can do from this computer) | **Done.** The last review found no open bugs. |
-| Automated checks | **Pass:** `tsc` clean, **193/193** tests, production build, `npm audit --omit=dev` 0 findings |
-| Android | Debug APK 0.25.0 built and smoke-tested on an emulator. **Not yet on a real phone.** |
+| Automated checks | **Pass:** `tsc` clean, **203/203** tests, production build, `npm audit --omit=dev` 0 findings |
+| Android | Debug APK 0.25.0 built and smoke-tested on an emulator; 0.26.0 (living city) not yet built or measured on the emulator. **Not yet on a real phone.** |
 | iOS | `codemagic.yaml` written, **never run** (needs accounts) |
 | Acceptance criteria (spec) | 8 of 11 met, 2 partly met (real devices), 1 waiting for the playtest. See [ACCEPTANCE.md](ACCEPTANCE.md). |
 | Visual targets | 10 of 10 met; cheap stand-ins for ambient occlusion and tilt-shift |
 | Release readiness | **Ready for the closed playtest. Not ready for a public store release.** |
 
-## 2. What the game has (0.7.0 → 0.25.0)
+## 2. What the game has (0.7.0 → 0.26.0)
 
 | Version | Feature |
 | --- | --- |
@@ -35,6 +35,7 @@
 | 0.23 | Audio system: 4 channels, positional sound, Doppler, ambience, layered music, siren, callouts with subtitles, haptics |
 | 0.24 | Device pass: a GPU memory leak between stages found and fixed |
 | 0.25 | **Ammunition in every stage and the Arsenal building** (packs kept between stages), polished city look, UX and accessibility pass (keyboard play, dialogs, city plot list), security hardening, start-up progress bar, Arsenal stock on the stage list |
+| 0.26 | **Living city:** 12 vehicle types with night lights, 6 routes, traffic lights at 16 junctions, spacing and merges; people crossing on a walk phase, waiting and sitting; stadium, police station, hotel tower and entertainment centre; self-lit signs and floodlights; closer city zoom |
 
 Full details per release: [CHANGELOG.md](../CHANGELOG.md).
 
@@ -42,14 +43,14 @@ Full details per release: [CHANGELOG.md](../CHANGELOG.md).
 
 | Check | Result |
 | --- | --- |
-| Unit and simulation tests | 193 tests in 24 files. Every stage is won by careful and beginner simulated players on the free ammo load alone. |
+| Unit and simulation tests | 203 tests in 25 files. A 3-minute traffic simulation at each quality level has no collisions and no gridlock. Every stage is won by careful and beginner simulated players on the free ammo load alone. |
 | Boss stage, emulated budget phone (2 cores, 2 GB), Medium | 58 fps landscape, 59 fps portrait (fresh emulator) |
 | Start-up on the emulated phone | 4.4–5.7 s |
-| Static 3D scene (Low / Medium / High) | 14,858 / 24,602 / 27,410 triangles, all within budget |
-| JavaScript download | 522 KB gzipped; APK about 6 MB |
+| Static 3D scene (Low / Medium / High) | 14,890 / 26,164 / 29,302 triangles and 40 / 55 / 59 draw calls, all within budget (Medium budget raised to 27k in 0.26.0) |
+| JavaScript download | 527 KB gzipped; APK about 6 MB |
 | Security | 0 findings in the shipped app. 1 dev-only finding in the Capacitor CLI's `tar` (KNOWN_ISSUES #20). |
 
-Numbers come from the emulator. A real phone may be faster or slower ([PERF_BUDGETS.md](PERF_BUDGETS.md)).
+Frame rates come from the emulator and were last measured on 0.24.0. A real phone may be faster or slower ([PERF_BUDGETS.md](PERF_BUDGETS.md)).
 
 ## 4. What is left, and who does it
 

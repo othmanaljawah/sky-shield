@@ -113,7 +113,7 @@ One-time setup (your accounts):
 3. In Codemagic, add an App Store Connect API key under Team settings → Integrations → Developer Portal, and name it `skyshield_asc`.
 4. Run **iOS → TestFlight**. Testers install the app through Apple's TestFlight app.
 
-The full checklist, with what is already prepared and what to do if the first build fails: [docs/CLOUD_BUILD_SETUP.md](docs/CLOUD_BUILD_SETUP.md). Use a **private** repository (commits carry the author's e-mail). To change the version everywhere (package, Android, iOS): `npm run set-version -- 0.25.0`.
+The full checklist, with what is already prepared and what to do if the first build fails: [docs/CLOUD_BUILD_SETUP.md](docs/CLOUD_BUILD_SETUP.md). Use a **private** repository (commits carry the author's e-mail). To change the version everywhere (package, Android, iOS): `npm run set-version -- 0.26.0`.
 
 ### App icon and splash screen
 - The placeholder art (a shield dome over a cartoon city) is drawn in code by `tools/make-icons.mjs` into `assets/`.
@@ -142,7 +142,8 @@ src/
   scenes/      Phaser scenes: pass taps to core/, draw 2D effects (sparks, aim markers, health bars)
   render3d/    three.js 3D world: city, countryside, dome (World3D), moving models (StageView3D),
                city-builder camera (CityCamera), Build mode plots and buildings (CityView3D),
-               traffic, buses, citizens and day/night (CityLife), the districts round the ring road
+               citizens, birds and day/night (CityLife), vehicle models (Vehicles) and traffic rules
+               with lights and spacing (Traffic), the districts round the ring road
                (CityDistricts), the island terrain (Terrain) and performance budgets (budgets.ts)
   ui/          DOM overlay: menus, HUD, results (handles right-to-left Arabic)
   app/         AppContext wiring

@@ -62,10 +62,13 @@ describe('city life', () => {
     expect(q.medium.cars).toBeLessThan(q.high.cars);
     expect(q.low.people).toBeLessThan(q.high.people);
     expect(q.low.buses).toBeLessThan(q.high.buses);
-    const life = new CityLife(q.medium.cars, q.medium.people, 182, CITY_CENTER_Z, () => 0.5, q.medium.buses);
+    expect(new Set(q.low.vehicles).size).toBeLessThan(new Set(q.high.vehicles).size);
+    const life = new CityLife(q.medium.cars, q.medium.people, 182, CITY_CENTER_Z, () => 0.5, q.medium.buses, { birds: 0, flagPoles: [], vehicleKinds: q.medium.vehicles });
     const meshes = life.group.children.filter((o) => o instanceof InstancedMesh) as InstancedMesh[];
-    expect(meshes).toHaveLength(8); // car body, cabin, wheels, headlights, bus body, bus details, people bodies, heads
-    expect(meshes.map((m) => m.count).sort((a, b) => a - b)).toEqual([2, 2, 10, 10, 10, 10, 24, 24]);
+    // One mesh per vehicle type (cars plus the bus), traffic-light poles and lamps, people bodies and heads.
+    const types = new Set([...q.medium.vehicles.slice(0, q.medium.cars), 'bus']).size;
+    expect(meshes).toHaveLength(types + 4);
+    expect(life.vehicles).toHaveLength(q.medium.cars + q.medium.buses);
     life.update(1, 0);
     life.dispose();
   });
@@ -74,7 +77,7 @@ describe('city life', () => {
     const c = await loadRealContent();
     const r = c.world.baseRadius + 12;
     const life = new CityLife(0, 12, r, CITY_CENTER_Z, () => 0.5);
-    const bodies = life.group.children[4] as InstancedMesh;
+    const bodies = life.group.children.find((o) => o instanceof InstancedMesh && o.count === 12) as InstancedMesh;
     const nearestPad = Math.min(...c.world.pads.map((p) => Math.hypot(p.x, p.y)));
     for (let step = 0; step < 5; step++) {
       life.update(3, 0);

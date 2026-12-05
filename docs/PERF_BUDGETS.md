@@ -27,11 +27,17 @@ These are defined in `src/render3d/budgets.ts`. The static-scene numbers are che
 
 | Level | Static triangles | Static draw calls | Frame draw calls (busiest) | Frame triangles (busiest) | Textures |
 | --- | --- | --- | --- | --- | --- |
-| Low | ≤ 15,000 (now 14.9k) | ≤ 40 (now 39) | ≤ 160 (measured 121 before city life) | ≤ 60,000 (measured 45k) | ≤ 3 |
-| Medium | ≤ 25,000 (now 24.6k) | ≤ 55 (now 47) | ≤ 170 (measured 124 before city life) | ≤ 70,000 (measured 48k) | ≤ 3 |
-| High | ≤ 30,000 (now 27.4k) | ≤ 60 (now 49) | ≤ 340 (measured 250 before city life, includes shadow pass) | ≤ 140,000 (measured 98k) | ≤ 3 |
+| Low | ≤ 15,000 (now 14.9k) | ≤ 40 (now 40) | ≤ 160 (measured 121 before city life) | ≤ 60,000 (measured 45k) | ≤ 3 |
+| Medium | ≤ 27,000 (now 26.2k; 25,000 before 0.26.0) | ≤ 55 (now 55) | ≤ 170 (measured 124 before city life) | ≤ 70,000 (measured 48k) | ≤ 3 |
+| High | ≤ 30,000 (now 29.3k) | ≤ 60 (now 59) | ≤ 340 (measured 250 before city life, includes shadow pass) | ≤ 140,000 (measured 98k) | ≤ 3 |
 
 "Busiest" means the boss stage (`w1_s5`) at about 30 threats on screen.
+
+## Living city (0.26.0)
+
+**Traffic.** Twelve vehicle types (`src/render3d/Vehicles.ts`), each one merged model drawn with one shared material: per-car paint only where the model allows it, and head-, tail- and roof lights that glow at night through a small shader addition (no extra textures). Each type is one instanced draw call for all its vehicles, so the quality levels choose how many types they show: Low 3 types plus the bus, Medium 9 plus the bus, High 11 plus the bus. Traffic lights add 2 draw calls (poles and lamps, instanced). The old car (4 meshes) and bus (2 meshes) are gone, so Low is unchanged at 40 and Medium and High grew by 7 and 9. The rules (`src/render3d/Traffic.ts`: lanes through corners, spacing, merges, red lights) cost about 0.1 ms per frame on the development laptop with all 23 High vehicles.
+
+**Buildings.** The stadium, police station, hotel, entertainment centre and the district street lamps join the existing merged meshes. Shop signs, marquees and floodlights are one self-lit mesh on Medium and High (one draw call); on Low they join the roofs. The street lamps' heads changed from spheres (80 triangles) to six-sided lanterns (24), which paid for the new buildings on Low and High. Medium needed about 1,200 triangles more than its old 25,000 budget, so its static budget is now 27,000; its busiest measured frames (42–51k triangles) stay far inside the 70,000 frame budget. Needs re-measuring on the emulator and a real phone (#2).
 
 ## City look (0.25.0)
 

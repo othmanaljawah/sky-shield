@@ -22,7 +22,9 @@ import type { CityDef, WorldDef } from '../core/types';
 import { CityCameraState, CityControls, wrapAngle } from './CityCamera';
 import { BattleControls } from './BattleControls';
 import { CityView3D } from './CityView3D';
-import { CityLife, nightAmount, ROADS } from './CityLife';
+import { CityLife, nightAmount, ROADS, type Spot } from './CityLife';
+import type { VehicleKind } from './Vehicles';
+import { STREETS } from './Traffic';
 import { AIRFIELD, buildDistricts, clockTower, DISTRICTS, FLAG_POLES } from './CityDistricts';
 import { paint, seeded, shade, wallBlock } from './geometry';
 import { PALETTE } from './palette';
@@ -70,8 +72,10 @@ export const QUALITY_PRESETS: Record<Quality, {
   lodDistance: number;
   /** Real-time lighting and sun shadows; otherwise lighting is baked into vertex colours. */
   shadows: boolean;
-  /** City life: cars on the road loop, buses, and citizens on the square and sidewalks. */
+  /** City life: cars on the street network, buses, and citizens on the square and sidewalks. */
   cars: number;
+  /** Vehicle types the cars are drawn from (one draw call each; see Vehicles.ts). */
+  vehicles: VehicleKind[];
   buses: number;
   people: number;
   /** Birds over the city outside battles, waving flags and the coastline ripple ring. */
@@ -79,9 +83,13 @@ export const QUALITY_PRESETS: Record<Quality, {
   flags: boolean;
   ripples: boolean;
 }> = {
-  low: { density: 0.5, bushes: false, clouds: 3, lodDistance: 1700, shadows: false, cars: 6, buses: 1, people: 12, birds: 0, flags: false, ripples: false },
-  medium: { density: 1, bushes: true, clouds: 7, lodDistance: 2600, shadows: false, cars: 10, buses: 2, people: 24, birds: 8, flags: true, ripples: true },
-  high: { density: 1.35, bushes: true, clouds: 9, lodDistance: 3800, shadows: true, cars: 14, buses: 3, people: 36, birds: 12, flags: true, ripples: true },
+  low: { density: 0.5, bushes: false, clouds: 3, lodDistance: 1700, shadows: false, cars: 8, vehicles: ['sedan', 'suv', 'van'], buses: 1, people: 12, birds: 0, flags: false, ripples: false },
+  medium: {
+    density: 1, bushes: true, clouds: 7, lodDistance: 2600, shadows: false, cars: 14,
+    vehicles: ['sedan', 'suv', 'taxi', 'compact', 'van', 'pickup', 'sedan', 'delivery', 'police', 'compact', 'suv', 'ambulance'], buses: 2, people: 24, birds: 8, flags: true, ripples: true },
+  high: {
+    density: 1.35, bushes: true, clouds: 9, lodDistance: 3800, shadows: true, cars: 20,
+    vehicles: ['sedan', 'suv', 'taxi', 'compact', 'van', 'sports', 'pickup', 'sedan', 'delivery', 'police', 'compact', 'suv', 'ambulance', 'taxi', 'fire'], buses: 3, people: 36, birds: 12, flags: true, ripples: true },
 };
 
 /** Night look: sky colour and the tint multiplied into unlit (baked) scenery at full night. */
@@ -586,10 +594,14 @@ export class World3D {
     const heads: BufferGeometry[] = [];
     const lamp = (x: number, z: number) => {
       poles.push(paint(new CylinderGeometry(1.5, 2, 34, 6).translate(x, 17, z), 0x5d6576));
-      heads.push(new SphereGeometry(5, 8, 6).translate(x, 36, z));
+      heads.push(new CylinderGeometry(4.5, 2.5, 6, 6).translate(x, 36, z)); // lantern (24 triangles; a sphere was 80)
     };
     for (let z = -120; z > backZ; z -= 170) { lamp(-sideX - width / 2 - 6, z); lamp(sideX + width / 2 + 6, z); }
     for (let x = -sideX + 140; x < sideX - 60; x += 200) lamp(x, backZ - width / 2 - 6);
+    // District streets get lamps too on Medium and High (the school street and the hospital street).
+    if (QUALITY_PRESETS[this.quality].density >= 1) {
+      for (let x = -660; x <= 660; x += 220) { lamp(x + 40, STREETS.south - 21); lamp(x - 40, STREETS.north + 21); }
+    }
     this.scenery.add(this.sceneryMesh(mergeGeometries(poles), { cast: false }));
     this.lampMat = new MeshBasicMaterial({ color: 0x8a8f99 });
     this.scenery.add(new Mesh(mergeGeometries(heads), this.lampMat));
@@ -612,13 +624,16 @@ export class World3D {
     this.buildClouds();
     const q = QUALITY_PRESETS[this.quality];
     this.life = new CityLife(q.cars, q.people, this.def.baseRadius + 28, CITY_CENTER_Z, seeded(21), q.buses, {
-      birds: q.birds, flagPoles: q.flags ? FLAG_POLES : [],
+      birds: q.birds, flagPoles: q.flags ? FLAG_POLES : [], vehicleKinds: q.vehicles, spots: this.spots,
     });
     this.life.setBirdsVisible(this.mode !== 'stage');
     this.ripples = q.ripples ? this.buildRipples() : null;
     this.scenery.add(this.life.group);
     this.applyNight(this.night, true);
   }
+
+  /** Where citizens wait or sit (bus stops, benches, cafes), from the districts. */
+  private spots: Spot[] = [];
 
   /** Foam ring along the coast (one transparent mesh; Medium and High). */
   private ripples: Mesh | null = null;
@@ -803,6 +818,7 @@ export class World3D {
     // The landmark and the districts round the ring road join the same merged meshes (no extra draw calls).
     const tower = clockTower(0, CITY_CENTER_Z);
     const districts = buildDistricts(QUALITY_PRESETS[this.quality].density, seeded(5));
+    this.spots = districts.spots;
     walls.push(...tower.walls, ...districts.walls);
     roofs.push(...tower.roofs, ...districts.roofs);
     for (const pl of districts.placed) {
@@ -816,6 +832,8 @@ export class World3D {
     wallMesh.castShadow = wallMesh.receiveShadow = this.shadowsOn;
     this.scenery.add(wallMesh);
     this.scenery.add(this.sceneryMesh(mergeGeometries(roofs)));
+    // Signs, marquees and floodlights light themselves (unlit material), so they shine at night.
+    if (districts.signs.length) this.scenery.add(new Mesh(mergeGeometries(districts.signs), new MeshBasicMaterial({ vertexColors: true })));
   }
 
   private buildClouds(): void {

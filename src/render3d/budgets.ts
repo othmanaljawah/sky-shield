@@ -20,7 +20,9 @@ export interface SceneBudget {
 
 export const PERF_BUDGETS: Record<Quality, SceneBudget> = {
   low: { staticTriangles: 15_000, staticDrawCalls: 40, frameDrawCalls: 160, frameTriangles: 60_000, textures: 3 },
-  medium: { staticTriangles: 25_000, staticDrawCalls: 55, frameDrawCalls: 170, frameTriangles: 70_000, textures: 3 },
+  // 0.26.0: Medium static triangles raised 25k -> 27k for the stadium, police station, hotel,
+  // entertainment centre and district street lamps (High and Low fit their old budgets).
+  medium: { staticTriangles: 27_000, staticDrawCalls: 55, frameDrawCalls: 170, frameTriangles: 70_000, textures: 3 },
   // High also draws shadow casters a second time into the shadow map.
   high: { staticTriangles: 30_000, staticDrawCalls: 60, frameDrawCalls: 340, frameTriangles: 140_000, textures: 3 },
 };
