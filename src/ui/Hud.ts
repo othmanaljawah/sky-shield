@@ -51,6 +51,11 @@ export interface HudState {
     /** Base and camera-view radii, as a share of the radar radius. */
     base: number;
     view: number;
+    /**
+     * Dusk stages: detection range in 64 directions (map angle k/64 of a turn, from east toward
+     * south), as a share of the radar radius. Null when everything is detected.
+     */
+    detect: number[] | null;
     lanes: RadarLane[];
     slowed: boolean;
     /** Battle camera angle (radians): the radar turns with the view so its top is the screen's top. */
@@ -301,6 +306,22 @@ export class Hud {
     g.setLineDash([3, 3]);
     g.stroke();
     g.setLineDash([]);
+    // Dusk: the edge of what the city can detect (wider on the radar station's side).
+    if (r.detect) {
+      const cr = Math.cos(r.rotation), sr = Math.sin(r.rotation);
+      g.beginPath();
+      r.detect.forEach((d, k) => {
+        const a = (k / r.detect!.length) * Math.PI * 2;
+        const mx = Math.cos(a) * d, my = Math.sin(a) * d;
+        const x = cx + (mx * cr - my * sr) * R, y = cy + (mx * sr + my * cr) * R;
+        if (k === 0) g.moveTo(x, y); else g.lineTo(x, y);
+      });
+      g.closePath();
+      g.strokeStyle = 'rgba(255,214,110,0.85)';
+      g.lineWidth = 1.5;
+      g.stroke();
+      g.lineWidth = 1;
+    }
     ring(r.base);
     g.fillStyle = '#7fe3ff';
     g.fill();

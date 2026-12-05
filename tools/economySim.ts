@@ -7,6 +7,7 @@
 // worse. The numbers show the shape of the economy, not the difficulty a person feels.
 
 import { rewardFor, StageSim, starsFor } from '../src/core/StageSim';
+import type { RadarCover } from '../src/core/City';
 import type { GameContent } from '../src/core/types';
 import { BEGINNER, GOOD, humanLikeMixedPlayer, seededRng, type Skill } from '../tests/helpers';
 
@@ -44,6 +45,10 @@ export interface EconomyOptions {
   levels?: number[];
   /** Longest simulated game, seconds. */
   maxSeconds?: number;
+  /** A city radar station for every game (default none). */
+  radar?: RadarCover | null;
+  /** Only these stages (default all of World 1). */
+  stages?: string[];
 }
 
 export function runEconomy(c: GameContent, opts: EconomyOptions = {}): EconomyReport {
@@ -51,14 +56,14 @@ export function runEconomy(c: GameContent, opts: EconomyOptions = {}): EconomyRe
   const levels = opts.levels ?? [1, 3, 5];
   const maxSeconds = opts.maxSeconds ?? 400;
   const rows: StageRow[] = [];
-  for (const stageId of c.world.stages) {
+  for (const stageId of opts.stages ?? c.world.stages) {
     const st = c.stages[stageId];
     for (const [player, skill] of Object.entries(PLAYERS)) {
       for (const level of levels) {
         let wins = 0, stars = 0, seconds = 0, coins = 0, ranOut = 0;
         const used: Record<string, number> = {}, freeLoad: Record<string, number> = {};
         for (let seed = 1; seed <= runs; seed++) {
-          const s = new StageSim(c, st, st.loadout.map((l) => ({ ...l, level })), seededRng(seed * 7 + level));
+          const s = new StageSim(c, st, st.loadout.map((l) => ({ ...l, level })), seededRng(seed * 7 + level), 0, null, 1, {}, opts.radar ?? null);
           for (const d of s.defenses) if (d.def.kind === 'interceptor' && Number.isFinite(d.ammoLeft)) freeLoad[d.def.defenseId] = d.ammoLeft;
           const play = humanLikeMixedPlayer(seed, skill);
           for (let t = 0; t < maxSeconds && s.status === 'running'; t += 1 / 60) { play(s, t); s.update(1 / 60); }

@@ -265,5 +265,10 @@
   "callout.too_late": "Too late for that one. Use the shield.",
   "select.stock": "Arsenal stock: {list}",
   "select.stock_low": "Running low: buy more at the Arsenal in My city.",
-  "select.arsenal_tip": "Tip: build an Arsenal in My city to keep spare interceptors for the harder stages."
+  "select.arsenal_tip": "Tip: build an Arsenal in My city to keep spare interceptors for the harder stages.",
+  "select.dusk": "Dusk",
+  "select.dusk_label": "{name} (at dusk: threats are seen later)",
+  "select.radar_tip": "Stages 4 and 5 are at dusk: threats are seen later. A Radar station in My city sees further over its side of the sky.",
+  "building.radar.name": "Radar station",
+  "building.radar.effect": "At dusk, sees threats {value} further over the half of the sky on its side of the city"
 }

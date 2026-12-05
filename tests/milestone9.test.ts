@@ -23,9 +23,9 @@ async function richPlayer(coins = 5000) {
 }
 
 describe('building data', () => {
-  it('loads four buildings and eight plots, all valid', async () => {
+  it('loads five buildings and eight plots, all valid', async () => {
     const c = await loadRealContent();
-    expect(Object.keys(c.city.buildings).sort()).toEqual(['arsenal', 'homes', 'power_station', 'water_plant']);
+    expect(Object.keys(c.city.buildings).sort()).toEqual(['arsenal', 'homes', 'power_station', 'radar', 'water_plant']);
     expect(c.city.plots).toHaveLength(8);
     expect(validateContent(c)).toEqual([]);
   });
@@ -70,7 +70,7 @@ describe('Build mode rules', () => {
     expect(city.build('nowhere', 'power_station')).toEqual({ ok: false, error: 'unknown_plot' });
     expect(city.build('w2', 'castle')).toEqual({ ok: false, error: 'unknown_building' });
     // An empty plot offers only the types not built yet.
-    expect(city.offersForPlot('w2').map((o) => o.buildingId).sort()).toEqual(['arsenal', 'power_station', 'water_plant']);
+    expect(city.offersForPlot('w2').map((o) => o.buildingId).sort()).toEqual(['arsenal', 'power_station', 'radar', 'water_plant']);
   });
 
   it('upgrades level by level up to the maximum', async () => {
@@ -118,7 +118,7 @@ describe('building effects', () => {
       d: { buildingId: 'homes', level: 3 },
       e: { buildingId: 'arsenal', level: 3 },
     });
-    expect(full).toEqual({ bonusShield: 15, shieldRechargeScale: 0.75, coinBonusPercent: 15, ammoPacks: 6 });
+    expect(full).toEqual({ bonusShield: 15, shieldRechargeScale: 0.75, coinBonusPercent: 15, ammoPacks: 6, radar: null });
     // Even a tampered save with extra copies cannot go past the caps.
     const tampered = cityEffects(c.city, {
       a: { buildingId: 'power_station', level: 3 },

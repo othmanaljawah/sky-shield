@@ -195,6 +195,8 @@ export class StageView3D {
         m.body.color.set(colorOf(t.def, colorBlind));
       }
       m.root.position.set(t.x, FLIGHT_ALT, CITY_CENTER_Z + t.y);
+      // Undetected threats (dusk stages) stay hidden until the city's detection reaches them.
+      m.root.visible = sim.isDetected(t);
       // Models point along +x; turn them to face where they fly (map y is world z).
       const heading = Math.atan2(-t.vy, t.vx);
       if (t.def.behavior === 'straight') {

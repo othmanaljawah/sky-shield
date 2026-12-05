@@ -135,10 +135,12 @@ export class World3D {
   private life: CityLife | null = null;
   /** Day/night clock (seconds); it runs outside stages only. */
   private clock = 0;
-  /** Current darkness 0..1 (see nightAmount); forced to 0 during stages so threats stay easy to see. */
+  /** Current darkness 0..1 (see nightAmount); in stages it is stageDusk (0 unless a dusk stage). */
   night = 0;
   /** Debug/test override for the time of day (0..1), or null for the clock. */
   nightOverride: number | null = null;
+  /** Battle light on dusk stages (StageDef.dusk); 0 keeps battles in daylight. */
+  stageDusk = 0;
   private readonly nightWindows = nightWindowTexture();
   /** Current sky colour (changes with night). */
   private readonly sky = new Color(SKY);
@@ -472,7 +474,7 @@ export class World3D {
     this.time += dt;
     this.cityView?.update(dt);
     if (this.mode !== 'stage') this.clock += dt;
-    const night = this.mode === 'stage' ? 0 : this.nightOverride ?? nightAmount(this.clock);
+    const night = this.mode === 'stage' ? this.stageDusk : this.nightOverride ?? nightAmount(this.clock);
     if (Math.abs(night - this.night) > 0.002 || (night === 0 && this.night !== 0)) this.applyNight(night);
     this.life?.update(dt, this.night);
     // Water ripples: the foam ring round the coast breathes in and out.

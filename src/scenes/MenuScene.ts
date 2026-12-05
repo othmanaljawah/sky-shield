@@ -324,6 +324,7 @@ export class MenuScene extends Phaser.Scene {
         nameKey: content.stages[id].name_key,
         stars: profile.stage(id).bestStars,
         unlocked: profile.isUnlocked(order, id),
+        dusk: content.stages[id].detectRadius != null,
       })),
       onPick: (id) => this.startStage(id),
       onBack: () => this.showMain(null),
@@ -333,6 +334,8 @@ export class MenuScene extends Phaser.Scene {
         : undefined,
       // Stages 4 and 5 use most of the free load: point at the Arsenal once the player can build it.
       arsenalTip: !this.ctx.city.plotOf(ARSENAL) && order.length > 3 && profile.isUnlocked(order, order[3]) && this.ctx.city.offer(ARSENAL).affordable,
+      // A dusk stage is open and there is no radar station yet.
+      radarTip: !this.ctx.city.plotOf('radar') && order.some((id) => content.stages[id].detectRadius != null && profile.isUnlocked(order, id)),
     });
   }
 

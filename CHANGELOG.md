@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.28.0 (detection and the radar station: milestone 29) — 2026-12-05
+- **Dusk stages:** stages 4 and 5 are played in low light (`StageDef.dusk`), and threats are detected only within 520 units (`StageDef.detectRadius`) instead of from the edge of the map. Undetected threats show nowhere: not in the view, not on the radar ring, not as an edge arrow. The lane warnings still announce every wave's directions. Stages 1–3 are unchanged.
+- **Radar station** (new building, 220 / 380 / 560 coins): at dusk it sees 40 / 80 / 140 units further over **the half of the sky on its side of the city** (its three lanes plus north and south; plots stand west or east). Only one can be built, so its side is a real choice. It is drawn as an operations hut and a lattice mast with a tilted dish (taller mast at level 2, a second dish and a beacon at level 3).
+- **Radar ring:** on dusk stages it draws the edge of what the city detects, wider on the radar's side, and shows only detected threats.
+- **Stage list:** a "Dusk" tag on stages 4–5, and a tip about the radar station while none is built.
+- Analytics: `stage_start` records `cityRadar` (side and range).
+- **Balance** (scripted players, 20 games per row, level 1; [ECONOMY_BASELINE.md](docs/ECONOMY_BASELINE.md)):
+  - Stage 4 without a radar: careful 19/20 wins and 1.37 stars (was 2.80), beginner 18/20 and 1.06.
+  - Stage 4 with a radar on the west side: careful 20/20 and 2.25–2.40 stars. On the east side: 1.50.
+  - Stage 5 changes less: the east side helps a little.
+  - The careful player ran out of the free short-range load in stage 4 in 35% of games, so the Arsenal now matters there.
+  - Higher radar levels added little for the scripted players, who react instantly; the playtest will show whether people use the extra seconds.
+- **Checks:**
+  - 225 tests (7 new: coverage by side, detection, hidden threats, validation, dusk balance); 4 existing tests updated for the new building and the dusk stage 5.
+  - Browser: stage list, building the radar, a dusk battle with the outline, Arabic.
+  - Emulator: boss stage at dusk 51 fps for its first 25 s (0.26.0: 49–50 under the same host load).
+  - Build 529 KB gzipped. Debug APK: `builds/sky-shield-0.28.0-debug.apk`.
+
 ## 0.27.0 (safe saves and the economy tool: milestones 27–28) — 2026-12-05
 - **Saves are never reset silently** (`src/core/Profile.ts`, `saveMigration.ts`):
   - Older save formats are upgraded step by step (`MIGRATIONS`) instead of being thrown away. Before an upgrade, the original is kept once as `profile.v<n>`.

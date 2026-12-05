@@ -14,9 +14,17 @@ export interface CityEffects {
   coinBonusPercent: number;
   /** Arsenal: ammunition packs of each launcher type that can be kept in store (0 = no Arsenal). */
   ammoPacks: number;
+  /** Radar station: extra detection range on the side of the city it stands on (null = none). */
+  radar: RadarCover | null;
 }
 
-export const NO_CITY_EFFECTS: CityEffects = { bonusShield: 0, shieldRechargeScale: 1, coinBonusPercent: 0, ammoPacks: 0 };
+/** The half of the sky a radar station watches, and how much further it sees there. */
+export interface RadarCover {
+  side: 'west' | 'east';
+  range: number;
+}
+
+export const NO_CITY_EFFECTS: CityEffects = { bonusShield: 0, shieldRechargeScale: 1, coinBonusPercent: 0, ammoPacks: 0, radar: null };
 
 export type CityOfferKind = 'build' | 'upgrade' | 'max';
 
@@ -37,11 +45,15 @@ export type CityError = 'unknown_plot' | 'unknown_building' | 'plot_taken' | 'al
 
 /** Adds up the effects of the placed buildings, each total kept within the caps in buildings.json. */
 export function cityEffects(city: CityDef, placed: Record<string, PlacedBuilding>): CityEffects {
-  const totals: Record<BuildingEffect, number> = { bonusShield: 0, shieldRechargePercent: 0, coinBonusPercent: 0, ammoPacks: 0 };
-  for (const p of Object.values(placed)) {
+  const totals: Record<BuildingEffect, number> = { bonusShield: 0, shieldRechargePercent: 0, coinBonusPercent: 0, ammoPacks: 0, radarRange: 0 };
+  let radarSide: RadarCover['side'] | null = null;
+  for (const [plotId, p] of Object.entries(placed)) {
     const def = city.buildings[p.buildingId];
     const lvl = def?.levels[p.level - 1];
-    if (lvl) totals[def.effect] += lvl.value;
+    if (!lvl) continue;
+    totals[def.effect] += lvl.value;
+    // A radar watches the half of the sky on its side of the city (plots stand west or east).
+    if (def.effect === 'radarRange') radarSide = (city.plots.find((q) => q.plotId === plotId)?.x ?? 0) < 0 ? 'west' : 'east';
   }
   const cap = (e: BuildingEffect) => Math.min(totals[e], city.caps[e]);
   return {
@@ -49,6 +61,7 @@ export function cityEffects(city: CityDef, placed: Record<string, PlacedBuilding
     shieldRechargeScale: 1 - cap('shieldRechargePercent') / 100,
     coinBonusPercent: cap('coinBonusPercent'),
     ammoPacks: cap('ammoPacks'),
+    radar: radarSide && totals.radarRange > 0 ? { side: radarSide, range: cap('radarRange') } : null,
   };
 }
 

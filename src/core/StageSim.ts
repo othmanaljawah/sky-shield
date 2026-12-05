@@ -6,6 +6,7 @@
 // from every side toward it, and defences stand on launch pads around it. Each interceptor
 // launcher covers a range, a firing sector facing away from the city, and has a blind spot.
 
+import type { RadarCover } from './City';
 import { hitChance, marginColor, meetingPoint, salvoChance, timeToImpact, type MarginColor } from './intercept';
 import type { AbilityDef, AssistDef, DefenseDef, GameContent, InterceptorLevel, LaneDef, PadDef, ShieldLevel, SpawnGroup, StageDef, ThreatDef } from './types';
 
@@ -279,6 +280,8 @@ export class StageSim {
     readonly shieldRechargeScale = 1,
     /** Arsenal stock by launcher type, used once a launcher's free load runs out. */
     ammoReserve: Record<string, number> = {},
+    /** City radar station: extra detection on its half of the sky (dusk stages, 0.28.0). */
+    readonly radar: RadarCover | null = null,
   ) {
     this.reserve = { ...ammoReserve };
     this.maxShield = stage.baseShield + bonusShield;
@@ -342,9 +345,25 @@ export class StageSim {
     return Math.hypot(p.x, p.y);
   }
 
-  /** True when a threat is inside the area the defence view shows. */
+  /**
+   * How far out a threat at this point is detected: the stage's range (everything, unless it is a
+   * dusk stage), plus the city radar's range when the point lies in the half of the sky it watches.
+   */
+  detectRadiusAt(x: number, y: number): number {
+    const { spawnRadius } = this.content.world;
+    const base = this.stage.detectRadius ?? spawnRadius;
+    if (!this.radar || base >= spawnRadius) return base;
+    return Math.min(spawnRadius, base + (radarWatches(this.radar.side, x, y) ? this.radar.range : 0));
+  }
+
+  /** Detected: shown in the view, on the radar ring and as an edge arrow. */
+  isDetected(t: ThreatState): boolean {
+    return StageSim.distance(t) <= this.detectRadiusAt(t.x, t.y);
+  }
+
+  /** Detected and inside the area the defence view shows: can be selected and fired at. */
   isVisible(t: ThreatState): boolean {
-    return StageSim.distance(t) <= this.content.world.viewRadius;
+    return StageSim.distance(t) <= this.content.world.viewRadius && this.isDetected(t);
   }
 
   /** Whether a launcher can hit a point: inside its range, outside its blind spot and inside its firing sector. */
@@ -796,7 +815,7 @@ export class StageSim {
       const dist = StageSim.distance(t);
       const track = this.tracks.get(t.id);
       if (track) {
-        if (track.seenAt == null && dist <= viewRadius) track.seenAt = this.time;
+        if (track.seenAt == null && this.isVisible(t)) track.seenAt = this.time;
         if (this.time - track.points[track.points.length - 3] >= TRACK_STEP) track.points.push(this.time, t.x, t.y);
       }
       if (t.def.launches && dist < viewRadius) {
@@ -849,6 +868,17 @@ export class StageSim {
     }
     this.events.push({ type: 'stage_end', won: this.status === 'won' });
   }
+}
+
+/** Half-width of the sky a radar watches, from the middle of its side (degrees): its 3 lanes plus north and south. */
+export const RADAR_HALF_ARC = 115;
+
+/** Whether a radar on this side of the city watches a map point (x east, y south). */
+export function radarWatches(side: 'west' | 'east', x: number, y: number): boolean {
+  const bearing = (Math.atan2(x, -y) * 180) / Math.PI; // 0 = north, 90 = east
+  const centre = side === 'east' ? 90 : -90;
+  const diff = Math.abs((((bearing - centre) % 360) + 540) % 360 - 180);
+  return diff <= RADAR_HALF_ARC;
 }
 
 /** Stars earned for a finished stage, from its data-defined rules. */

@@ -32,7 +32,7 @@ The order puts the city–combat link first, then variety, then flow. Each miles
 
 | Milestone | Content | Duration | Depends on | Acceptance |
 | --- | --- | --- | --- | --- |
-| **M29 Detection and radar** (P1-1, P1-2) | Detection range, unknown contacts, radar station with half-sky coverage | 2–3 sessions | M28 | Unit tests; both scripted players still win all stages; budget tests pass; city and battle checked in the browser and on the emulator |
+| **M29 Detection and radar** (P1-1, P1-2): **done in 0.28.0** as dusk stages + radar station (unknown contacts moved to the decoy milestone, where they matter) | Detection range, unknown contacts, radar station with half-sky coverage | 2–3 sessions | M28 | Unit tests; both scripted players still win all stages; budget tests pass; city and battle checked in the browser and on the emulator |
 | **M30 Commendations and result card** (P1-3, P1-10) | 2–3 commendations per stage, paid once; next-step card | 1–2 sessions | M28 | Every commendation reachable by the careful player; economy report updated |
 | **M31 Hive Carrier phases** (P1-4) | Three phases, callouts, banner | 2 sessions | – | Phase tests; stage 5 won by careful ≥ 18/20 and beginner ≥ 14/20 |
 | **M32 Glider, splitter and World 1 refresh** (P1-5) | Two threats, stage data revised | 2 sessions | M28 | Each new threat appears in one stage first, with a hint; balance gates |

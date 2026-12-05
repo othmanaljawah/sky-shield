@@ -1,6 +1,6 @@
 # Known Issues
 
-State at 0.27.0 (safe saves and the economy tool). Numbers stay stable because other documents refer to them. See also [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md) for which acceptance criteria still need real devices or players.
+State at 0.28.0 (detection and the radar station). Numbers stay stable because other documents refer to them. See also [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md) for which acceptance criteria still need real devices or players.
 
 ## Needs real devices
 
@@ -13,6 +13,7 @@ State at 0.27.0 (safe saves and the economy tool). Numbers stay stable because o
 | 18 | Start-up time | 5.7 s to the menu on the emulated budget phone (0.18.0; 4.9 s in 0.12.0), or 9.2 s on the very first launch after the device boots. Since 0.25.0 a progress bar moves under the "Loading…" text (data, language, 3D city). | Add loading art (2D Artist); check on a real phone. |
 | 29 | Save timing | Since 0.27.0 phones save to a private file (written to a temporary file, then renamed), not WebView localStorage. On the emulator a save written just before a force-stop was read back. Not yet checked on a real phone, or across an OS storage clean-up. | Check on real phones (#1). Cloud or platform backup (Play Games Saved Games / iCloud) is planned as P2-6 in docs/evolution. |
 | 34 | Save versions | **Fixed in 0.27.0.** Older formats are upgraded step by step; an unusable save is kept aside and the last good copy is used; a new profile starts only when neither works, and the old data is still kept. Local saves can still be edited on a rooted device: they are not tamper-proof. | Add a migration step for every future `PROFILE_VERSION` change (tests in milestone27). |
+| 35 | Dusk and radar balance (0.28.0) | Stages 4–5 detect threats only within 520 units, and the radar station extends that on its side. Tuned with scripted players: stage 4 got clearly harder without a radar (careful 2.80 → 1.37 stars), and radar levels 2–3 add little for players who react instantly. Children may find dusk stage 4 too hard, or may not notice the radar tip. | Playtest: compare `stage_win` stars with and without `cityRadar`; ask whether players noticed the dusk tag and the radar ring outline. If stage 4 wins drop below 70%, raise `detectRadius` to 560. |
 | 22 | Emulator stability | The Android 15 emulator twice slowed down or showed "Process system isn't responding" (Android's own system process, under host load), and closed by itself twice (once in 0.18.0, once in the 0.24.0 pass, about 10 minutes into a run; it may also have been closed by hand). This was never seen from the game. | Watch for app-level freezes on real phones. |
 
 ## Needs the playtest

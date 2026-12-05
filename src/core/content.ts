@@ -9,7 +9,7 @@ export type JsonFetcher = (path: string) => Promise<unknown>;
 /** data/buildings.json as stored on disk (buildings as a list). */
 type CityFile = Omit<CityDef, 'buildings'> & { buildings: BuildingDef[] };
 
-const BUILDING_EFFECTS: BuildingEffect[] = ['bonusShield', 'shieldRechargePercent', 'coinBonusPercent', 'ammoPacks'];
+const BUILDING_EFFECTS: BuildingEffect[] = ['bonusShield', 'shieldRechargePercent', 'coinBonusPercent', 'ammoPacks', 'radarRange'];
 
 export async function loadContent(fetchJson: JsonFetcher, worldFile = 'data/world1.json'): Promise<GameContent> {
   // Everything is fetched in parallel (one round of requests after the world file):
@@ -166,6 +166,10 @@ export function validateContent(c: GameContent): string[] {
 
   for (const s of Object.values(c.stages)) {
     const where = `Stage "${s.stageId}"`;
+    if (s.detectRadius != null && !(s.detectRadius > c.world.baseRadius + 150 && s.detectRadius <= c.world.spawnRadius)) {
+      errors.push(`${where} detectRadius must leave time to react (above the city edge + 150) and not exceed the spawn radius`);
+    }
+    if (s.dusk != null && !(s.dusk >= 0 && s.dusk <= 1)) errors.push(`${where} dusk must be between 0 and 1`);
     if (!s.waves.length) errors.push(`${where} has no waves`);
     if (!s.loadout.length) errors.push(`${where} has an empty loadout`);
     for (const l of s.loadout) {

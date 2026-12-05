@@ -99,5 +99,7 @@
     "perStar": 50,
     "speedBonus": 50
   },
-  "parTimeSeconds": 80
+  "parTimeSeconds": 80,
+  "detectRadius": 520,
+  "dusk": 0.55
 }

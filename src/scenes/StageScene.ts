@@ -55,6 +55,8 @@ export class StageScene extends Phaser.Scene {
   private orientation: Orientation = 'landscape';
   /** Bonuses from the player's city buildings (Build mode), fixed for this attempt. */
   private cityFx: CityEffects = NO_CITY_EFFECTS;
+  /** Radar-ring outline of the detection range on dusk stages (null when everything is detected). */
+  private detectOutline: number[] | null = null;
   /** Defences handed out for free when this stage started. */
   private earned: string[] = [];
 
@@ -108,7 +110,14 @@ export class StageScene extends Phaser.Scene {
       this.cityFx.shieldRechargeScale,
       // Arsenal stock, used once a launcher's free load runs out.
       Object.fromEntries((content.economy.ammoPacks ?? []).map((p) => [p.defenseId, profile.ammoStock(p.defenseId)])),
+      // The city's radar station sees further over its half of the sky (dusk stages).
+      this.cityFx.radar,
     );
+    const R = content.world.spawnRadius;
+    this.detectOutline = this.stage.detectRadius == null ? null : Array.from({ length: 64 }, (_, k) => {
+      const a = (k / 64) * Math.PI * 2;
+      return this.sim.detectRadiusAt(Math.cos(a) * 100, Math.sin(a) * 100) / R;
+    });
     this.paused = false;
     this.pauseMenuOpen = false;
     this.ended = false;
@@ -125,6 +134,8 @@ export class StageScene extends Phaser.Scene {
     const { ui, services } = this.ctx;
     const { width, height } = this.scale.gameSize;
     this.ctx.world3d.setMode('stage');
+    // Dusk stages are played in low light (and detect threats later: StageDef.detectRadius).
+    this.ctx.world3d.stageDusk = this.stage.dusk ?? 0;
     this.ctx.world3d.addTo(this);
     this.view = new StageView3D(this.ctx.world3d, this.sim, this.colorBlind);
     this.fx = this.add.graphics().setDepth(5);
@@ -214,6 +225,7 @@ export class StageScene extends Phaser.Scene {
       audioIntensity: this.ctx.profile.settings.audioIntensity,
       callouts: this.ctx.profile.settings.callouts,
       cityShield: this.cityFx.bonusShield, cityRechargePercent: Math.round((1 - this.cityFx.shieldRechargeScale) * 100), cityCoinPercent: this.cityFx.coinBonusPercent,
+      cityRadar: this.cityFx.radar ? `${this.cityFx.radar.side}:${this.cityFx.radar.range}` : 'none',
     });
     for (const id of this.earned) services.analytics.log('defense_bought', { defenseId: id, source: 'earned', stageId: this.stage.stageId, price: 0 });
 
@@ -324,9 +336,10 @@ export class StageScene extends Phaser.Scene {
       totalWaves: this.sim.totalWaves,
       buttons,
       radar: {
-        blips: this.sim.threats.map((t) => ({ x: t.x / r, y: t.y / r, behavior: t.def.behavior, color: colorOf(t.def, cb) })),
+        blips: this.sim.threats.filter((t) => this.sim.isDetected(t)).map((t) => ({ x: t.x / r, y: t.y / r, behavior: t.def.behavior, color: colorOf(t.def, cb) })),
         base: world.baseRadius / r,
         view: world.viewRadius / r,
+        detect: this.detectOutline,
         lanes: this.sim.laneWarnings().map((w) => ({
           angle: bearingToAngle(world.lanes[w.lane].angle), color: colorOf(this.content.threats[w.threat], cb), soon: w.secondsLeft > 0,
         })),
@@ -659,6 +672,8 @@ export class StageScene extends Phaser.Scene {
     }
 
     for (const t of sim.threats) {
+      // Threats not yet detected (dusk stages) show nowhere: only the lane warnings point their way.
+      if (!sim.isDetected(t)) continue;
       const p = this.screenOf(t.x, t.y);
       const onScreen = p != null && p.x >= free.left && p.x <= free.right && p.y >= free.top && p.y <= free.bottom;
       if (!onScreen) {

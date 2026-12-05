@@ -194,7 +194,7 @@ describe('firing in a stage', () => {
     const s = quiet(c);
     const d = s.defenses.find((q) => q.def.defenseId === 'long_range_aa')!;
     s.select(d.uid);
-    const t = placeThreat(s, 'fast_rocket', d.x + 50, d.y - 300); // inside the view circle
+    const t = placeThreat(s, 'fast_rocket', d.x + 50, d.y - 250); // inside the view circle and the dusk detection range
     expect(s.fireAt(t.x + c.fireControl.targetTapRadius * 3, t.y)).toBe(false);
     expect(s.events.at(-1)).toMatchObject({ type: 'fire_blocked', reason: 'no_target' });
     expect(s.fireAt(t.x + 40, t.y - 20)).toBe(true);

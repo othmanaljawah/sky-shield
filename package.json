@@ -1,6 +1,6 @@
 {
   "name": "base-defense-prototype",
-  "version": "0.27.0",
+  "version": "0.28.0",
   "private": true,
   "type": "module",
   "description": "World 1 prototype of a 2D base-defense game (fictional world, all ages).",

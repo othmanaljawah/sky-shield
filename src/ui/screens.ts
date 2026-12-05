@@ -57,6 +57,8 @@ export interface StageCard {
   nameKey: string;
   stars: number;
   unlocked: boolean;
+  /** Played at dusk: threats are detected later (StageDef.detectRadius). */
+  dusk?: boolean;
 }
 
 export function showStageSelect(
@@ -67,6 +69,8 @@ export function showStageSelect(
     stock?: StockLine[];
     /** No Arsenal yet, ammo is getting tight in the next stages and the player can afford one. */
     arsenalTip?: boolean;
+    /** A dusk stage is open and the city has no radar station yet. */
+    radarTip?: boolean;
   },
 ): void {
   const t = ui.loc.t.bind(ui.loc);
@@ -86,7 +90,7 @@ export function showStageSelect(
             class: `stage-card ${c.unlocked ? '' : 'locked'}`,
             // aria-disabled (not disabled) keeps locked stages reachable by keyboard and screen readers.
             'aria-disabled': c.unlocked ? null : 'true',
-            'aria-label': c.unlocked ? t(c.nameKey) : t('select.locked', { name: t(c.nameKey) }),
+            'aria-label': c.unlocked ? (c.dusk ? t('select.dusk_label', { name: t(c.nameKey) }) : t(c.nameKey)) : t('select.locked', { name: t(c.nameKey) }),
             onclick: () => {
               if (c.unlocked) opts.onPick(c.stageId);
               else status.textContent = t('select.unlock_hint', { n: c.number - 1, name: t(c.nameKey) });
@@ -94,6 +98,7 @@ export function showStageSelect(
           },
             h('span', { class: 'num' }, c.unlocked ? String(c.number) : LOCK),
             h('span', { class: 'card-name' }, t(c.nameKey)),
+            c.dusk && c.unlocked ? h('span', { class: 'card-dusk', 'aria-hidden': 'true' }, `☾ ${t('select.dusk')}`) : null,
             c.unlocked
               ? h('span', { class: 'card-stars', 'aria-hidden': 'true' },
                 ...[1, 2, 3].map((i) => h('span', { class: i <= c.stars ? 'star on' : 'star' }, STAR)),
@@ -104,6 +109,7 @@ export function showStageSelect(
       ),
       stockNote(t, opts.stock),
       opts.arsenalTip ? h('p', { class: 'select-stock' }, t('select.arsenal_tip')) : null,
+      opts.radarTip ? h('p', { class: 'select-stock' }, t('select.radar_tip')) : null,
       status,
     );
   });

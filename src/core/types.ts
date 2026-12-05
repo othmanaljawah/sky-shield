@@ -145,6 +145,13 @@ export interface StageDef {
   starThresholds: { oneStar: string; twoStars: string; threeStars: string };
   waves: WaveDef[];
   rewardCoins: { base: number; perStar: number; speedBonus?: number };
+  /**
+   * How far out threats are detected (world units). Omitted: everything on the map is seen, as in
+   * the first stages. Dusk stages set less; a radar station adds range on its side (0.28.0).
+   */
+  detectRadius?: number;
+  /** Battle light: 0 = day (default), up to 1 = night. Dusk stages use about 0.4. */
+  dusk?: number;
 }
 
 // Battle coordinates: a flat map seen from above, in world units, with the city centre at (0, 0).
@@ -222,7 +229,9 @@ export type BuildingEffect =
   /** Extra coins on every win, in percent of the stage reward. */
   | 'coinBonusPercent'
   /** Arsenal: how many ammunition packs of each launcher type can be kept in store. */
-  | 'ammoPacks';
+  | 'ammoPacks'
+  /** Radar station: extra detection range (world units) over the half of the sky on its side of the city. */
+  | 'radarRange';
 
 export interface BuildingLevel {
   level: number;

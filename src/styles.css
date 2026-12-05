@@ -299,6 +299,7 @@ html[data-orientation='portrait'] .replay-map { width: min(80vw, 44vh); height: 
 .stage-card .card-stars { font-size: 1.3rem; display: flex; gap: 0.1rem; }
 /* Locked stages stay readable (full-strength text on a grey card); the lock and the note say why. */
 .stage-card.locked { background: rgba(226, 232, 241, 0.95); color: #3d4a63; cursor: default; box-shadow: none; }
+.stage-card .card-dusk { font-size: 0.72rem; font-weight: 700; color: #4b3f8f; background: #e7e2ff; border-radius: 999px; padding: 1px 8px; }
 .stage-card .card-lock-note { font-size: 0.75rem; font-weight: 600; line-height: 1.2; text-align: center; color: #3d4a63; }
 .select-status { min-height: 1.4em; margin: 0.4rem 0 0; padding: 0.2rem 0.8rem; border-radius: 999px; color: #fff; font-weight: 600; text-align: center; }
 .select-status:empty { visibility: hidden; }

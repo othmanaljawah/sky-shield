@@ -457,6 +457,27 @@ function buildingModel(buildingId: string, level: number, accentHex: string): Gr
       b.add(GEO.box, STEEL, 22, 42, 40, 1, 18, 1);
       b.add(GEO.box, DARK_BLUE, 22, 31, 40, 10, 8, 8);
     }
+  } else if (buildingId === 'radar') {
+    // Radar station: an operations hut and a lattice mast with a tilted dish; the mast grows at
+    // level 2 and a second, smaller dish and a beacon join at level 3.
+    b.add(GEO.box, PLINTH, -22, 2, 10, 46, 4, 34);
+    b.add(GEO.box, CREAM, -22, 12, 10, 42, 18, 30); // operations hut
+    b.add(GEO.box, GREY, -22, 22, 10, 45, 3, 33);
+    b.add(GEO.box, GLASS, -22, 13, 25.3, 26, 7, 0.8);
+    b.add(GEO.box, accent, -22, 19, 25.4, 42, 2, 0.8); // accent band
+    const mastH = level >= 2 ? 64 : 48;
+    for (const [dx, dz] of [[-5, -5], [5, -5], [-5, 5], [5, 5]]) b.add(GEO.box, STEEL, 24 + dx, mastH / 2, -8 + dz, 2.4, mastH, 2.4);
+    for (let y = 10; y < mastH; y += 12) b.add(GEO.box, STEEL, 24, y, -8, 12, 1.2, 12); // lattice rings
+    b.add(GEO.box, DARK_BLUE, 24, mastH + 2, -8, 14, 4, 14); // turntable
+    // Dish: a flattened sphere tilted toward the sky, with its feed arm.
+    b.add(GEO.cyl, WHITE, 24, mastH + 10, -8, 13, 2, 13, 0.9, 0, 0);
+    b.add(GEO.cyl, accent, 24, mastH + 10.4, -7.6, 13.8, 1, 13.8, 0.9, 0, 0); // rim
+    b.add(GEO.cyl, STEEL, 24, mastH + 13, -4, 0.8, 10, 0.8, 0.9, 0, 0); // feed arm
+    if (level >= 3) {
+      b.add(GEO.cyl, STEEL, -34, 30, 0, 2, 20, 2);
+      b.add(GEO.cyl, WHITE, -34, 42, 0, 7, 1.4, 7, 0.9, 0, 0);
+      b.add(GEO.sphere, accent, 24, mastH + 20, -8, 3, 3, 3); // beacon
+    }
   } else {
     // Homes: two houses, then four, then an apartment block joins them.
     house(-28, -28);

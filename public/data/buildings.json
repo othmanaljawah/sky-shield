@@ -9,7 +9,7 @@
     { "plotId": "e3", "x": 360, "z": -390 },
     { "plotId": "e4", "x": 520, "z": -390, "unlockAfter": "w1_s4" }
   ],
-  "caps": { "bonusShield": 15, "shieldRechargePercent": 25, "coinBonusPercent": 15, "ammoPacks": 6 },
+  "caps": { "bonusShield": 15, "shieldRechargePercent": 25, "coinBonusPercent": 15, "ammoPacks": 6, "radarRange": 140 },
   "buildings": [
     {
       "buildingId": "power_station",
@@ -57,6 +57,18 @@
         { "level": 1, "price": 200, "value": 2 },
         { "level": 2, "price": 350, "value": 4 },
         { "level": 3, "price": 550, "value": 6 }
+      ]
+    },
+    {
+      "buildingId": "radar",
+      "name_key": "building.radar.name",
+      "effect_key": "building.radar.effect",
+      "effect": "radarRange",
+      "color": "#7fd36b",
+      "levels": [
+        { "level": 1, "price": 220, "value": 40 },
+        { "level": 2, "price": 380, "value": 80 },
+        { "level": 3, "price": 560, "value": 140 }
       ]
     }
   ]
