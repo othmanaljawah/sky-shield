@@ -73,6 +73,7 @@ All of these need something that isn't available from this computer.
 | Document | What it covers |
 | --- | --- |
 | [README.md](../README.md) | Run, build for phones, add stages, threats and defences through data |
+| [evolution/](evolution/README.md) | Audit, game design evolution, priorities, technical plan, release readiness and roadmap from 0.26.0 (proposals awaiting approval) |
 | [CHANGELOG.md](../CHANGELOG.md) | Every release in detail |
 | [KNOWN_ISSUES.md](../KNOWN_ISSUES.md) | Open issues by area, each with a plan |
 | [ACCEPTANCE.md](ACCEPTANCE.md) | Spec acceptance criteria and visual targets |
