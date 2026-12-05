@@ -24,7 +24,7 @@
   - Lamp heads are cheaper (lanterns instead of spheres).
   - Static scene: Low 14,890 / Medium 26,164 / High 29,302 triangles, with 40 / 55 / 59 draw calls.
   - The Medium static triangle budget rose from 25,000 to 27,000 (see `docs/PERF_BUDGETS.md`, "Living city").
-  - Not yet re-measured on the emulator or a phone.
+  - Emulator (Medium, landscape, host PC busy): city view 59–60 fps by day and night; in the boss stage, hiding the living city made no measurable difference (50 / 50 and 49 / 42 fps). Traffic and people take 0.14–0.5 ms per frame. Debug APK: `builds/sky-shield-0.26.0-debug.apk`. Not yet on a real phone.
 - **Tests:** `tests/milestone26.test.ts` covers vehicle models, light cycles, stopping at red, rounded routes, gridlock-free and collision-free traffic, new buildings on free ground, and citizen spots. 203 tests in all.
 
 ## 0.25.0 (ammunition, the Arsenal, city look, UX pass) — 2026-12-04

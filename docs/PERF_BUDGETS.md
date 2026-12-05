@@ -37,7 +37,21 @@ These are defined in `src/render3d/budgets.ts`. The static-scene numbers are che
 
 **Traffic.** Twelve vehicle types (`src/render3d/Vehicles.ts`), each one merged model drawn with one shared material: per-car paint only where the model allows it, and head-, tail- and roof lights that glow at night through a small shader addition (no extra textures). Each type is one instanced draw call for all its vehicles, so the quality levels choose how many types they show: Low 3 types plus the bus, Medium 9 plus the bus, High 11 plus the bus. Traffic lights add 2 draw calls (poles and lamps, instanced). The old car (4 meshes) and bus (2 meshes) are gone, so Low is unchanged at 40 and Medium and High grew by 7 and 9. The rules (`src/render3d/Traffic.ts`: lanes through corners, spacing, merges, red lights) cost about 0.1 ms per frame on the development laptop with all 23 High vehicles.
 
-**Buildings.** The stadium, police station, hotel, entertainment centre and the district street lamps join the existing merged meshes. Shop signs, marquees and floodlights are one self-lit mesh on Medium and High (one draw call); on Low they join the roofs. The street lamps' heads changed from spheres (80 triangles) to six-sided lanterns (24), which paid for the new buildings on Low and High. Medium needed about 1,200 triangles more than its old 25,000 budget, so its static budget is now 27,000; its busiest measured frames (42–51k triangles) stay far inside the 70,000 frame budget. Needs re-measuring on the emulator and a real phone (#2).
+**Buildings.** The stadium, police station, hotel, entertainment centre and the district street lamps join the existing merged meshes. Shop signs, marquees and floodlights are one self-lit mesh on Medium and High (one draw call); on Low they join the roofs. The street lamps' heads changed from spheres (80 triangles) to six-sided lanterns (24), which paid for the new buildings on Low and High. Medium needed about 1,200 triangles more than its old 25,000 budget, so its static budget is now 27,000; its busiest measured frames (42–51k triangles) stay far inside the 70,000 frame budget.
+
+**Emulator check (0.26.0).** Same emulated budget phone and host GPU, test-hooks build, Medium, landscape. The host PC was about 55% busy with other apps throughout, so the absolute numbers are lower than the 0.24.0 pass; the comparison within one session is what counts.
+
+| View | Frame rate | Busiest frame |
+| --- | --- | --- |
+| City view, home distance, day | 60 fps (0% slow frames) | 83 draw calls, 32k triangles |
+| City view, close to the traffic, day | 60 fps (0%) | 82 calls, 32k triangles |
+| City view, close, night | 59 fps (1.7%) | 82 calls, 32k triangles |
+| Boss stage, first 25 s, living city on / off (fresh emulator) | 50 / 50 fps, then 49 / 42 fps | 102–104 calls and 35k triangles on; 87–89 calls and 27k off |
+
+- **The living city costs no measurable frame rate in battle.** Hiding it and skipping its update did not make the boss stage faster in two sessions (also 35 / 35, 29 / 26, 27 / 25 fps late in a long, slowed-down session).
+- **Traffic and people update:** 0.14–0.5 ms per frame on the emulator (16 vehicles on Medium).
+- **JavaScript heap:** 25–31 MB, as before. Start-up to the menu 11–12 s on a busy host.
+- Still to do on a real phone (#2).
 
 ## City look (0.25.0)
 

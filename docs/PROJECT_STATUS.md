@@ -16,7 +16,7 @@
 | --- | --- |
 | Code (everything Claude can do from this computer) | **Done.** The last review found no open bugs. |
 | Automated checks | **Pass:** `tsc` clean, **203/203** tests, production build, `npm audit --omit=dev` 0 findings |
-| Android | Debug APK 0.25.0 built and smoke-tested on an emulator; 0.26.0 (living city) not yet built or measured on the emulator. **Not yet on a real phone.** |
+| Android | Debug APK 0.26.0 built (`builds/sky-shield-0.26.0-debug.apk`) and measured on the emulator: city view 59–60 fps; the living city costs no measurable frame rate in battle. **Not yet on a real phone.** |
 | iOS | `codemagic.yaml` written, **never run** (needs accounts) |
 | Acceptance criteria (spec) | 8 of 11 met, 2 partly met (real devices), 1 waiting for the playtest. See [ACCEPTANCE.md](ACCEPTANCE.md). |
 | Visual targets | 10 of 10 met; cheap stand-ins for ambient occlusion and tilt-shift |
@@ -44,13 +44,13 @@ Full details per release: [CHANGELOG.md](../CHANGELOG.md).
 | Check | Result |
 | --- | --- |
 | Unit and simulation tests | 203 tests in 25 files. A 3-minute traffic simulation at each quality level has no collisions and no gridlock. Every stage is won by careful and beginner simulated players on the free ammo load alone. |
-| Boss stage, emulated budget phone (2 cores, 2 GB), Medium | 58 fps landscape, 59 fps portrait (fresh emulator) |
+| Boss stage, emulated budget phone (2 cores, 2 GB), Medium | 58 fps landscape, 59 fps portrait (0.24.0, fresh emulator, quiet host); 0.26.0: 49–50 fps with the host PC 55% busy, the same with or without the living city |
 | Start-up on the emulated phone | 4.4–5.7 s |
 | Static 3D scene (Low / Medium / High) | 14,890 / 26,164 / 29,302 triangles and 40 / 55 / 59 draw calls, all within budget (Medium budget raised to 27k in 0.26.0) |
 | JavaScript download | 527 KB gzipped; APK about 6 MB |
 | Security | 0 findings in the shipped app. 1 dev-only finding in the Capacitor CLI's `tar` (KNOWN_ISSUES #20). |
 
-Frame rates come from the emulator and were last measured on 0.24.0. A real phone may be faster or slower ([PERF_BUDGETS.md](PERF_BUDGETS.md)).
+Frame rates come from the emulator (0.24.0 full pass; 0.26.0 city view and boss-stage comparison). A real phone may be faster or slower ([PERF_BUDGETS.md](PERF_BUDGETS.md)).
 
 ## 4. What is left, and who does it
 
@@ -59,7 +59,7 @@ All of these need something that isn't available from this computer.
 | # | Task | Who | Notes |
 | --- | --- | --- | --- |
 | 1 | Review and merge pull request #1 into `main` | Owner | Claude merges only when asked |
-| 2 | Install `builds/sky-shield-0.25.0-debug.apk` on real Android phones, including the cheapest one | Owner / test team | Fill in the PERF_BUDGETS table; play 20+ minutes in a row; listen to the sound; feel the vibration |
+| 2 | Install `builds/sky-shield-0.26.0-debug.apk` on real Android phones, including the cheapest one | Owner / test team | Fill in the PERF_BUDGETS table; play 20+ minutes in a row; listen to the sound; feel the vibration |
 | 3 | Choose the final app id (replaces `com.example.skyshield`) | Owner | **Must be fixed before the first store upload.** Then update `capacitor.config.ts`, `build.gradle`, `project.pbxproj` and `codemagic.yaml`. |
 | 4 | iOS build | Owner | Apple Developer account, App Store Connect API key, then run Codemagic ([CLOUD_BUILD_SETUP.md](CLOUD_BUILD_SETUP.md)). Never commit the `.p8` key. |
 | 5 | Native Arabic review of all text | Native speaker | Includes digits (Western or Eastern Arabic) per market |
