@@ -299,6 +299,19 @@ html[data-orientation='portrait'] .replay-map { width: min(80vw, 44vh); height: 
 .stage-card .card-stars { font-size: 1.3rem; display: flex; gap: 0.1rem; }
 /* Locked stages stay readable (full-strength text on a grey card); the lock and the note say why. */
 .stage-card.locked { background: rgba(226, 232, 241, 0.95); color: #3d4a63; cursor: default; box-shadow: none; }
+.stage-card .card-commend { font-size: 0.95rem; letter-spacing: 2px; color: #7a5bd6; }
+.result .commendations { margin: 6px 0; text-align: start; }
+.result .commend-title { font-weight: 700; margin: 0 0 4px; }
+.result .commendations ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.result .commend { display: flex; gap: 8px; align-items: baseline; font-size: 0.92rem; }
+.result .commend-mark { color: #b9b2d9; }
+.result .commend.earned .commend-mark { color: #7a5bd6; }
+.result .commend-text { flex: 1; }
+.result .commend-coins { font-size: 0.82rem; color: #5b6478; white-space: nowrap; }
+.result .commend.new .commend-coins { color: #1c7a3c; font-weight: 700; }
+.result .next-step { margin: 8px 0; padding: 10px 12px; border-radius: 12px; background: #eef4ff; border: 2px solid #b8cdf5; text-align: start; }
+.result .next-step p { margin: 0 0 6px; }
+.result .next-title { font-weight: 700; }
 .stage-card .card-dusk { font-size: 0.72rem; font-weight: 700; color: #4b3f8f; background: #e7e2ff; border-radius: 999px; padding: 1px 8px; }
 .stage-card .card-lock-note { font-size: 0.75rem; font-weight: 600; line-height: 1.2; text-align: center; color: #3d4a63; }
 .select-status { min-height: 1.4em; margin: 0.4rem 0 0; padding: 0.2rem 0.8rem; border-radius: 999px; color: #fff; font-weight: 600; text-align: center; }
@@ -550,3 +563,6 @@ html[data-orientation='portrait'] .city-cards { flex-direction: column; align-it
 html[data-orientation='portrait'] .city-card { max-width: none; }
 html[data-orientation='portrait'] .city-panel { max-height: 55vh; }
 html[data-orientation='portrait'] .panel { min-width: 0; max-width: 94vw; padding: 1.1rem 1.2rem; }
+
+/* Text for screen readers only. */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }

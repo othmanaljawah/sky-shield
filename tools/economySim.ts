@@ -7,6 +7,8 @@
 // worse. The numbers show the shape of the economy, not the difficulty a person feels.
 
 import { rewardFor, StageSim, starsFor } from '../src/core/StageSim';
+import { commendationMet } from '../src/core/commendations';
+import { debrief } from '../src/core/debrief';
 import type { RadarCover } from '../src/core/City';
 import type { GameContent } from '../src/core/types';
 import { BEGINNER, GOOD, humanLikeMixedPlayer, seededRng, type Skill } from '../tests/helpers';
@@ -29,6 +31,8 @@ export interface StageRow {
   freeLoad: Record<string, number>;
   /** Share of games in which a launcher's free load ran out. */
   ranOut: number;
+  /** Share of games that earned each commendation (Standard difficulty, so never 'expert'). */
+  commendations: Record<string, number>;
 }
 
 export interface EconomyReport {
@@ -61,6 +65,7 @@ export function runEconomy(c: GameContent, opts: EconomyOptions = {}): EconomyRe
     for (const [player, skill] of Object.entries(PLAYERS)) {
       for (const level of levels) {
         let wins = 0, stars = 0, seconds = 0, coins = 0, ranOut = 0;
+        const earned: Record<string, number> = Object.fromEntries((st.commendations ?? []).map((cm) => [cm.id, 0]));
         const used: Record<string, number> = {}, freeLoad: Record<string, number> = {};
         for (let seed = 1; seed <= runs; seed++) {
           const s = new StageSim(c, st, st.loadout.map((l) => ({ ...l, level })), seededRng(seed * 7 + level), 0, null, 1, {}, opts.radar ?? null);
@@ -72,6 +77,9 @@ export function runEconomy(c: GameContent, opts: EconomyOptions = {}): EconomyRe
           if (won) { wins++; stars += k; seconds += s.time; coins += rewardFor(st, k, s.time).total; }
           for (const shot of s.shots) used[shot.defenseId] = (used[shot.defenseId] ?? 0) + shot.shots;
           if (s.defenses.some((d) => d.def.kind === 'interceptor' && d.ammoLeft === 0)) ranOut++;
+          const report = debrief(s);
+          const summary = { won, interceptors: report.interceptors, orders: report.orders, hits: report.hits, reached: report.reached, abilitiesUsed: s.abilityUses, difficulty: 'standard' as const };
+          for (const cm of st.commendations ?? []) if (commendationMet(cm, summary)) earned[cm.id]++;
         }
         const per = (n: number, d: number) => (d ? n / d : 0);
         rows.push({
@@ -79,6 +87,7 @@ export function runEconomy(c: GameContent, opts: EconomyOptions = {}): EconomyRe
           avgStars: per(stars, wins), avgSeconds: per(seconds, wins), avgCoins: per(coins, wins),
           used: Object.fromEntries(Object.entries(used).map(([k, v]) => [k, v / runs])),
           freeLoad, ranOut: ranOut / runs,
+          commendations: Object.fromEntries(Object.entries(earned).map(([k, v]) => [k, v / runs])),
         });
       }
     }
@@ -104,14 +113,15 @@ const short = (id: string) => id.replace(/_aa$/, '').replace(/_/g, ' ');
 /** The report as Markdown (written by `npm run economy`). */
 export function formatEconomy(r: EconomyReport, c: GameContent): string {
   const out: string[] = [];
-  out.push('| Stage | Player | Level | Wins | Avg stars | Avg length | Coins, first win | Interceptors used / free load | Free load ran out |');
-  out.push('| --- | --- | --- | --- | --- | --- | --- | --- | --- |');
+  out.push('| Stage | Player | Level | Wins | Avg stars | Avg length | Coins, first win | Interceptors used / free load | Free load ran out | Commendations earned |');
+  out.push('| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |');
   for (const x of r.rows) {
     const ammo = Object.keys(x.freeLoad).map((k) => `${short(k)} ${Math.round(x.used[k] ?? 0)} / ${x.freeLoad[k]}`).join(', ');
-    out.push(`| ${x.stageId} | ${x.player} | ${x.level} | ${x.wins}/${x.games} | ${x.avgStars.toFixed(2)} | ${Math.round(x.avgSeconds)} s | ${Math.round(x.avgCoins)} | ${ammo} | ${Math.round(x.ranOut * 100)}% |`);
+    out.push(`| ${x.stageId} | ${x.player} | ${x.level} | ${x.wins}/${x.games} | ${x.avgStars.toFixed(2)} | ${Math.round(x.avgSeconds)} s | ${Math.round(x.avgCoins)} | ${ammo} | ${Math.round(x.ranOut * 100)}% | ${Object.entries(x.commendations).map(([k, v]) => `${k} ${Math.round(v * 100)}%`).join(', ')} |`);
   }
   out.push('');
-  out.push(`**Earnings:** a perfect first pass of all ${c.world.stages.length} stages pays ${r.maxFirstPass} coins; replays pay ${Math.round(c.economy.replayRewardFactor * 100)}%.`);
+  const commendationTotal = c.world.stages.reduce((n, id) => n + (c.stages[id].commendations ?? []).reduce((m, cm) => m + cm.coins, 0), 0);
+  out.push(`**Earnings:** a perfect first pass of all ${c.world.stages.length} stages pays ${r.maxFirstPass} coins; replays pay ${Math.round(c.economy.replayRewardFactor * 100)}%. Commendations pay ${commendationTotal} more, once each (the Expert ones need a person: scripted players play on Standard).`);
   for (const [player, cum] of Object.entries(r.campaign)) {
     out.push(`- ${player}, level 1, coins so far after each stage: ${cum.join(' → ')}`);
   }

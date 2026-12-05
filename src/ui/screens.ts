@@ -3,6 +3,8 @@
 // encoding can never corrupt them.
 
 import type { Language } from '../services/interfaces';
+import type { CommendationDef } from '../core/types';
+import type { NextStep } from '../core/nextStep';
 import type { Debrief } from '../core/debrief';
 import { h, type UiRoot } from './UiRoot';
 
@@ -59,6 +61,8 @@ export interface StageCard {
   unlocked: boolean;
   /** Played at dusk: threats are detected later (StageDef.detectRadius). */
   dusk?: boolean;
+  /** Commendations earned and offered in this stage. */
+  commendations?: { earned: number; total: number };
 }
 
 export function showStageSelect(
@@ -99,6 +103,12 @@ export function showStageSelect(
             h('span', { class: 'num' }, c.unlocked ? String(c.number) : LOCK),
             h('span', { class: 'card-name' }, t(c.nameKey)),
             c.dusk && c.unlocked ? h('span', { class: 'card-dusk', 'aria-hidden': 'true' }, `☾ ${t('select.dusk')}`) : null,
+            c.unlocked && c.commendations?.total
+              ? h('span', { class: 'card-commend', title: t('select.commendations', { n: c.commendations.earned, total: c.commendations.total }) },
+                h('span', { 'aria-hidden': 'true' }, `${'◆'.repeat(c.commendations.earned)}${'◇'.repeat(c.commendations.total - c.commendations.earned)}`),
+                h('span', { class: 'sr-only' }, t('select.commendations', { n: c.commendations.earned, total: c.commendations.total })),
+              )
+              : null,
             c.unlocked
               ? h('span', { class: 'card-stars', 'aria-hidden': 'true' },
                 ...[1, 2, 3].map((i) => h('span', { class: i <= c.stars ? 'star on' : 'star' }, STAR)),
@@ -165,10 +175,19 @@ export function showResult(
     debrief?: Pick<Debrief, 'orders' | 'hits' | 'reached' | 'reasons'>;
     /** Present after a loss with something to replay. */
     onReplay?: () => void;
+    /** The stage's optional goals after a win: earned before, earned now (paid now), or still open. */
+    commendations?: { def: CommendationDef; earned: boolean; isNew: boolean }[];
+    /** One concrete suggestion (core/nextStep.ts) and where to go to do it. */
+    nextStep?: NextStep;
+    /** Name key of the launcher a suggested upgrade is for. */
+    nextStepNameKey?: string;
+    onNextStep?: () => void;
   },
 ): void {
   const t = ui.loc.t.bind(ui.loc);
   const d = opts.debrief;
+  const step = opts.nextStep;
+  const newCoins = (opts.commendations ?? []).filter((c) => c.isNew).reduce((n, c) => n + c.def.coins, 0);
   ui.show(() =>
     h('div', { class: 'screen modal' },
       h('div', { class: `panel result ${opts.won ? 'win' : 'lose'}` },
@@ -197,7 +216,26 @@ export function showResult(
         opts.won && opts.speedBonus > 0 && h('p', { class: 'bonus' }, t('result.speed_bonus', { coins: opts.speedBonus })),
         opts.won && (opts.cityBonus ?? 0) > 0 && h('p', { class: 'bonus' }, icon(CITY), t('result.city_bonus', { coins: opts.cityBonus ?? 0 })),
         opts.won && opts.replayPercent != null && opts.replayPercent < 100 && h('p', { class: 'note' }, t('result.replay_note', { percent: opts.replayPercent })),
-        opts.onWorkshop && h('button', { class: 'btn workshop-nudge', onclick: opts.onWorkshop }, icon(WRENCH), t('result.workshop')),
+        opts.commendations?.length ? h('div', { class: 'commendations' },
+          h('p', { class: 'commend-title' }, t('commend.title', { n: opts.commendations.filter((c) => c.earned).length, total: opts.commendations.length })),
+          h('ul', {},
+            ...opts.commendations.map((c) =>
+              h('li', { class: `commend ${c.earned ? 'earned' : ''} ${c.isNew ? 'new' : ''}` },
+                h('span', { class: 'commend-mark', 'aria-hidden': 'true' }, c.earned ? '◆' : '◇'),
+                h('span', { class: 'commend-text' }, t(`commend.${c.def.rule}`, { value: c.def.value ?? '' })),
+                h('span', { class: 'commend-coins' }, c.isNew ? t('commend.new', { coins: c.def.coins }) : c.earned ? t('commend.done') : t('commend.coins', { coins: c.def.coins })),
+              ),
+            ),
+          ),
+          newCoins > 0 && h('p', { class: 'bonus' }, icon(COIN), t('commend.paid', { coins: newCoins })),
+        ) : null,
+        step && opts.onNextStep && h('div', { class: 'next-step', role: 'group', 'aria-label': t('next.title') },
+          h('p', { class: 'next-title' }, t('next.title')),
+          h('p', {}, t(`next.${step.kind}`, { price: step.price ?? '', level: step.level ?? '', name: opts.nextStepNameKey ? t(opts.nextStepNameKey) : '' })),
+          !step.affordable && h('p', { class: 'note' }, t('next.save_up')),
+          h('button', { class: 'btn', onclick: opts.onNextStep }, icon(step.target === 'city' ? CITY : WRENCH), t(step.target === 'city' ? 'next.go_city' : 'next.go_workshop')),
+        ),
+        !step && opts.onWorkshop && h('button', { class: 'btn workshop-nudge', onclick: opts.onWorkshop }, icon(WRENCH), t('result.workshop')),
         h('div', { class: 'row' },
           opts.won && opts.onNext
             ? h('button', { class: 'btn primary', onclick: opts.onNext }, t('result.next'))

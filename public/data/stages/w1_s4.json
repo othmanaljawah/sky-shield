@@ -109,6 +109,11 @@
     "speedBonus": 40
   },
   "parTimeSeconds": 65,
+  "commendations": [
+    { "id": "no_slow", "rule": "noAbility", "coins": 80 },
+    { "id": "sharp", "rule": "accuracy", "value": 90, "coins": 80 },
+    { "id": "expert", "rule": "expert", "coins": 80 }
+  ],
   "detectRadius": 520,
   "dusk": 0.55
 }

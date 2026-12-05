@@ -150,8 +150,22 @@ export interface StageDef {
    * the first stages. Dusk stages set less; a radar station adds range on its side (0.28.0).
    */
   detectRadius?: number;
-  /** Battle light: 0 = day (default), up to 1 = night. Dusk stages use about 0.4. */
+  /** Battle light: 0 = day (default), up to 1 = night. Dusk stages use about 0.55. */
   dusk?: number;
+  /** Optional goals, each paid once when a win meets it (core/commendations.ts, 0.29.0). */
+  commendations?: CommendationDef[];
+}
+
+export type CommendationRule = 'maxInterceptors' | 'untouched' | 'noAbility' | 'expert' | 'accuracy';
+
+export interface CommendationDef {
+  /** Unique within the stage. */
+  id: string;
+  rule: CommendationRule;
+  /** maxInterceptors: the most interceptors allowed; accuracy: the share of orders that must hit, in percent. */
+  value?: number;
+  /** Coins paid the first time it is earned (never scaled down on replays). */
+  coins: number;
 }
 
 // Battle coordinates: a flat map seen from above, in world units, with the city centre at (0, 0).

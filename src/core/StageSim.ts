@@ -265,6 +265,8 @@ export class StageSim {
   private waveTimer: number;
   private groups: GroupProgress[] = [];
   private nextId = 1;
+  /** Special abilities used so far (commendations). */
+  abilityUses = 0;
   private readonly pads: Map<string, PadDef>;
 
   constructor(
@@ -319,6 +321,7 @@ export class StageSim {
     const a = this.abilities.find((x) => x.def.abilityId === abilityId);
     if (this.status !== 'running' || !a || a.cooldown > 0 || a.activeTime > 0) return false;
     a.activeTime = a.def.durationSeconds;
+    this.abilityUses++;
     this.events.push({ type: 'ability_used', abilityId });
     return true;
   }

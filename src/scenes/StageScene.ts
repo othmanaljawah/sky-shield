@@ -19,7 +19,9 @@ import { Hud, type HudButton } from '../ui/Hud';
 import { showHelp, showHint, showPause, showResult } from '../ui/screens';
 import { showReplay } from '../ui/replay';
 import { StageAudio } from './StageAudio';
-import { debrief, replayIncidents } from '../core/debrief';
+import { debrief, replayIncidents, type FailReason } from '../core/debrief';
+import { commendationKey, newlyEarned, type BattleSummary } from '../core/commendations';
+import { nextStep, type NextStep } from '../core/nextStep';
 import { openSettings } from '../app/settings';
 import { TEST_HOOKS } from '../app/testHooks';
 import { colorOf, MARGIN_COLORS } from './art';
@@ -791,6 +793,13 @@ export class StageScene extends Phaser.Scene {
     const cityBonus = won ? cityCoinBonus(reward.total, this.cityFx) : 0;
     const usage = Object.fromEntries(Object.entries(this.usage).map(([k, v]) => [`used_${k}`, v]));
     const report = debrief(this.sim);
+    // Commendations: optional goals, each paid once, in full even on a replay.
+    const summary: BattleSummary = {
+      won, interceptors: report.interceptors, orders: report.orders, hits: report.hits, reached: report.reached,
+      abilitiesUsed: this.sim.abilityUses, difficulty: this.difficulty,
+    };
+    const earnedNow = newlyEarned(this.stage.stageId, this.stage.commendations, summary, (k) => profile.hasCommendation(k));
+    const commendationCoins = earnedNow.reduce((n, c) => n + c.coins, 0);
     const failures = Object.fromEntries(report.reasons.map((r) => [`fail_${r.reason}`, r.count]));
     services.analytics.log(won ? 'stage_win' : 'stage_fail', {
       stageId: this.stage.stageId,
@@ -810,13 +819,25 @@ export class StageScene extends Phaser.Scene {
       costSpent: this.sim.costSpent,
       reachedCity: report.reached,
       calloutsSaid: this.stageAudio.said,
+      commendationsNew: earnedNow.map((c) => c.id).join(','),
+      commendationCoins,
       ...failures,
       ...usage,
     });
     profile.recordResult(this.stage.stageId, won, stars);
     if (reward.total > 0) profile.wallet.credit(reward.total, `stage_win:${this.stage.stageId}`);
     if (cityBonus > 0) profile.wallet.credit(cityBonus, `city_bonus:${this.stage.stageId}`);
+    for (const c of earnedNow) {
+      profile.addCommendation(commendationKey(this.stage.stageId, c.id));
+      profile.wallet.credit(c.coins, `commendation:${this.stage.stageId}:${c.id}`);
+    }
     void profile.persist();
+
+    // One concrete suggestion for what to do next (city or workshop).
+    const step = this.nextStepFor(won, stars, report.reasons.map((r) => r.reason));
+    const commendations = (this.stage.commendations ?? []).map((c) => ({
+      def: c, earned: profile.hasCommendation(commendationKey(this.stage.stageId, c.id)), isNew: earnedNow.includes(c),
+    }));
 
     const order = this.ctx.content.world.stages;
     const next = order[order.indexOf(this.stage.stageId) + 1];
@@ -833,6 +854,10 @@ export class StageScene extends Phaser.Scene {
       onMenu: () => { ui.clear(); this.scene.start('Menu', { screen: 'select' }); },
       onNext: next ? () => { ui.clear(); this.scene.start('Stage', { stageId: next }); } : undefined,
       debrief: report,
+      commendations: won ? commendations : undefined,
+      nextStep: step ?? undefined,
+      nextStepNameKey: step?.defenseId ? this.content.defenses[step.defenseId].name_key : undefined,
+      onNextStep: step ? () => { ui.clear(); this.scene.start('Menu', { screen: step.target }); } : undefined,
       onReplay: incidents.length ? () => {
         replays++;
         services.analytics.log('replay_watched', { stageId: this.stage.stageId, incidents: incidents.length, times: replays });
@@ -853,6 +878,24 @@ export class StageScene extends Phaser.Scene {
     this.time.delayedCall(900, () => {
       this.stageAudio.end(won);
       result();
+    });
+  }
+
+  /** The result screen's suggestion (core/nextStep.ts), from what the city and the shop offer now. */
+  private nextStepFor(won: boolean, stars: number, reasons: FailReason[]): NextStep | null {
+    const { city, shop, content } = this.ctx;
+    const freePlot = city.def.plots.some((p) => !city.buildingOn(p.plotId) && !city.lockOf(p.plotId));
+    return nextStep({
+      won, stars, reasons, dusk: this.stage.detectRadius != null,
+      radarBuilt: !!city.plotOf('radar'), arsenalBuilt: !!city.plotOf('arsenal'), powerBuilt: !!city.plotOf('power_station'),
+      build: (id) => {
+        if (!content.city.buildings[id] || city.plotOf(id) || !freePlot) return null;
+        const o = city.offer(id);
+        return o.price == null ? null : { price: o.price, affordable: o.affordable };
+      },
+      upgrades: this.stage.loadout.map((l) => shop.offer(l.defenseId))
+        .filter((o) => o.kind === 'upgrade' && o.price != null && o.nextLevel != null && content.defenses[o.defenseId].kind === 'interceptor')
+        .map((o) => ({ defenseId: o.defenseId, nextLevel: o.nextLevel!, price: o.price!, affordable: o.affordable })),
     });
   }
 

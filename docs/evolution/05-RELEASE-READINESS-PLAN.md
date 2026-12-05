@@ -6,8 +6,8 @@ Status today: **ready for a closed playtest, not for a public release.** Tasks a
 
 | # | Task | Owner | Input / output | Done when |
 | --- | --- | --- | --- | --- |
-| R1 | Install `builds/sky-shield-0.26.0-debug.apk` on the cheapest and one mid-range Android phone | Owner / test team | Fill in the PERF_BUDGETS real-device table | Stage 5 played at Low / Medium / High in both layouts; 20+ minutes in a row; sound and vibration checked |
-| R2 | Safe saves and native storage (P0-1, P0-2) | Claude | Code, tests, an APK | Old-version and corrupt-save tests pass; a reinstall-free update keeps progress on the emulator |
+| R1 | Install the latest debug APK (`builds/sky-shield-0.29.0-debug.apk`) on the cheapest and one mid-range Android phone | Owner / test team | Fill in the PERF_BUDGETS real-device table | Stage 5 played at Low / Medium / High in both layouts; 20+ minutes in a row; sound and vibration checked |
+| R2 | Safe saves and native storage (P0-1, P0-2): **done in 0.27.0** | Claude | Code, tests, an APK | Old-version and corrupt-save tests pass; a reinstall-free update keeps progress on the emulator |
 | R3 | Playtest build: analytics for new features, export checked | Claude | Test build | Export file opens with `npm run summarize` |
 | R4 | Recruit 30 players (age mix as the target audience; parental consent for children) | Owner | Player list, consent forms | Signed consent on file |
 | R5 | Run the playtest per [TEST_GUIDE.md](../TEST_GUIDE.md) | Owner / test team | Export files, interview notes | 30 exports collected |

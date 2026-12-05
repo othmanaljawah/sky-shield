@@ -121,6 +121,8 @@ export interface ProfileData {
   defensePads?: Record<string, string>;
   /** Arsenal stock: defenseId -> interceptors bought and kept in store. Missing before 0.25.0. */
   ammoStock?: Record<string, number>;
+  /** Commendations earned, as "stageId:id" (core/commendations.ts). Missing before 0.29.0. */
+  commendations?: string[];
 }
 
 export interface PlacedBuilding {
@@ -318,6 +320,15 @@ export class Profile {
 
   markHintSeen(key: string): void {
     if (!this.hasSeenHint(key)) this.data.seenHints = [...(this.data.seenHints ?? []), key];
+  }
+
+  /** Whether a commendation ("stageId:id") has been earned. */
+  hasCommendation(key: string): boolean {
+    return this.data.commendations?.includes(key) ?? false;
+  }
+
+  addCommendation(key: string): void {
+    if (!this.hasCommendation(key)) this.data.commendations = [...(this.data.commendations ?? []), key];
   }
 
   get totalStars(): number {

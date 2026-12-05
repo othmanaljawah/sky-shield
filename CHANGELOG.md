@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.29.0 (commendations and the next-step card: milestone 30) — 2026-12-05
+- **Commendations** (`src/core/commendations.ts`; `commendations` in each stage file): two or three optional goals per stage, each paid **once and in full**, also on a replay. 780 coins in all across World 1.
+  - Goals: at most N interceptors; nothing reaches the city; no Slow time; accuracy of at least N%; win on Expert.
+  - Values were set from the scripted players' results so each goal is reachable but not automatic: the careful player earns 25–55% of the non-Expert goals per game.
+  - Shown on the result screen after a win (earned ◆, new ones with their coins) and as ◆◇ on the stage cards.
+  - Saved in the profile (`commendations`; older saves simply have none).
+  - Analytics: `commendationsNew` and `commendationCoins` on `stage_win` / `stage_fail`.
+- **Next-step card** (`src/core/nextStep.ts`): after a loss or a win under 3 stars, the result screen suggests one concrete thing, with a button that opens My city or the Workshop directly. In order:
+  - the Arsenal when the free load ran out (or a pack when it is built);
+  - the radar station on a dusk stage;
+  - otherwise the cheapest affordable upgrade of a launcher used in the stage, when shots were late, out of range or not strong enough;
+  - after a loss with nothing else to point at, the power station.
+
+  Bad luck gets no purchase suggestion. The card replaces the general "upgrade defences" button when shown.
+- **Economy tool:** also reports how often each commendation is earned. Baseline updated.
+- **Checks:**
+  - 235 tests (10 new: rules, once-only payment, save, data validation, reachability, next-step order).
+  - Browser, in Arabic and English:
+    - won stage 1 twice; the second time earned "15 interceptors or fewer" and was paid 50 coins on top of the replay reward;
+    - lost dusk stage 4 without a radar: the card suggested the radar station, and its button opened My city;
+    - stage cards show the diamonds.
+  - Build 531 KB gzipped. Debug APK: `builds/sky-shield-0.29.0-debug.apk`.
+
 ## 0.28.0 (detection and the radar station: milestone 29) — 2026-12-05
 - **Dusk stages:** stages 4 and 5 are played in low light (`StageDef.dusk`), and threats are detected only within 520 units (`StageDef.detectRadius`) instead of from the edge of the map. Undetected threats show nowhere: not in the view, not on the radar ring, not as an edge arrow. The lane warnings still announce every wave's directions. Stages 1–3 are unchanged.
 - **Radar station** (new building, 220 / 380 / 560 coins): at dusk it sees 40 / 80 / 140 units further over **the half of the sky on its side of the city** (its three lanes plus north and south; plots stand west or east). Only one can be built, so its side is a real choice. It is drawn as an operations hut and a lattice mast with a tilted dish (taller mast at level 2, a second dish and a beacon at level 3).

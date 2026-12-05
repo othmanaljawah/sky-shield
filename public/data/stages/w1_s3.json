@@ -93,5 +93,9 @@
     "perStar": 30,
     "speedBonus": 30
   },
-  "parTimeSeconds": 50
+  "parTimeSeconds": 50,
+  "commendations": [
+    { "id": "no_slow", "rule": "noAbility", "coins": 70 },
+    { "id": "frugal", "rule": "maxInterceptors", "value": 44, "coins": 70 }
+  ]
 }

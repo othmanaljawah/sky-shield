@@ -3,6 +3,7 @@
 import type {
   AbilityDef, AssistDef, BuildingDef, BuildingEffect, CityDef, DefenseDef, EconomyDef, FireControlDef, GameContent, InterceptorLevel, StageDef, ThreatDef, WorldDef,
 } from './types';
+import { COMMENDATION_RULES, RULES_WITH_VALUE } from './commendations';
 
 export type JsonFetcher = (path: string) => Promise<unknown>;
 
@@ -170,6 +171,15 @@ export function validateContent(c: GameContent): string[] {
       errors.push(`${where} detectRadius must leave time to react (above the city edge + 150) and not exceed the spawn radius`);
     }
     if (s.dusk != null && !(s.dusk >= 0 && s.dusk <= 1)) errors.push(`${where} dusk must be between 0 and 1`);
+    const commendationIds = new Set<string>();
+    for (const cm of s.commendations ?? []) {
+      if (!cm.id || commendationIds.has(cm.id)) errors.push(`${where} commendation ids must be unique and non-empty`);
+      commendationIds.add(cm.id);
+      if (!COMMENDATION_RULES.includes(cm.rule)) errors.push(`${where} commendation "${cm.id}" has unknown rule "${cm.rule}"`);
+      if (RULES_WITH_VALUE.includes(cm.rule) && !(typeof cm.value === 'number' && cm.value > 0)) errors.push(`${where} commendation "${cm.id}" needs a positive value`);
+      if (!Number.isInteger(cm.coins) || cm.coins <= 0) errors.push(`${where} commendation "${cm.id}" needs a whole, positive coin reward`);
+      if (cm.rule === 'noAbility' && !s.abilities?.length) errors.push(`${where} commendation "${cm.id}" asks for no abilities, but the stage has none`);
+    }
     if (!s.waves.length) errors.push(`${where} has no waves`);
     if (!s.loadout.length) errors.push(`${where} has an empty loadout`);
     for (const l of s.loadout) {

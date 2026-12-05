@@ -10,7 +10,7 @@ import { colorOf } from './art';
 import { Vector3 } from 'three';
 import { CITY_CENTER_Z } from '../render3d/World3D';
 
-type MenuScreen = 'menu' | 'select' | 'workshop';
+type MenuScreen = 'menu' | 'select' | 'workshop' | 'city';
 
 const WORKSHOP_INTRO = 'workshop_intro';
 const CITY_INTRO = 'city_intro';
@@ -49,6 +49,7 @@ export class MenuScene extends Phaser.Scene {
     const requested = TEST_HOOKS ? new URLSearchParams(location.search).get('stage') : null;
     if (this.startOn === 'select') this.showSelect();
     else if (this.startOn === 'workshop') this.showWorkshop(() => this.showSelect());
+    else if (this.startOn === 'city') this.showCity(() => this.showSelect());
     else this.showMain(requested && content.stages[requested] ? requested : null);
   }
 
@@ -325,6 +326,10 @@ export class MenuScene extends Phaser.Scene {
         stars: profile.stage(id).bestStars,
         unlocked: profile.isUnlocked(order, id),
         dusk: content.stages[id].detectRadius != null,
+        commendations: {
+          earned: (content.stages[id].commendations ?? []).filter((c) => profile.hasCommendation(`${id}:${c.id}`)).length,
+          total: content.stages[id].commendations?.length ?? 0,
+        },
       })),
       onPick: (id) => this.startStage(id),
       onBack: () => this.showMain(null),

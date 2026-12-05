@@ -86,7 +86,7 @@ After any change to the game, run `npm run cap:sync` to copy the new web build i
 2. Allow "install unknown apps" when asked.
 3. Or, with USB debugging on, run:
    ```bash
-   adb install -r builds/sky-shield-0.28.0-debug.apk
+   adb install -r builds/sky-shield-0.29.0-debug.apk
    ```
    `adb` is in the SDK's `platform-tools` folder.
 
@@ -177,6 +177,7 @@ Rules:
    - Spawn groups inside one wave run at the same time.
    - `lane` is the compass direction a group comes from: `north`, `northeast`, `east` … `northwest` (bearing and spread in `world1.json`).
    - `speedScale` is optional (default 1) and slows down or speeds up that group.
+   - `commendations` (optional) lists the stage's goals, each paid once: `{ "id": "frugal", "rule": "maxInterceptors", "value": 15, "coins": 50 }`. Rules: `maxInterceptors`, `untouched`, `noAbility`, `expert`, `accuracy` (value in percent). Check how often they are earned with `npm run economy`.
    - `detectRadius` (optional) makes it a dusk stage: threats are detected only within this distance of the city (a radar station adds range on its side). `dusk` (0–1) darkens the battle light to match.
 3. Add `"w1_s2"` to the `stages` list in `public/data/world1.json`.
 4. Add `stage.w1_s2.name` (and `hint.w1_s2` if the stage has a hint) to **both** `en.json` and `ar.json`.
