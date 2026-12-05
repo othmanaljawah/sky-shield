@@ -36,16 +36,26 @@ For each player, record player number, age group, language, device and the follo
 | Question | What to write down |
 | --- | --- |
 | Did they understand *tap to fire* without help? | Time until first deliberate shot; any confusion |
-| Did they lead moving targets (aim ahead)? | Yes / after a few tries / never |
-| Did they discover **switching launchers** (stage 2)? | Tapped buttons? Tapped launchers? Dragged a launcher? |
+| Did they **read the fire-control panel** before firing? | Looked at the margin colour or hit chance? Waited for green? Or just tapped twice? |
+| **Can they explain why a shot failed?** (ask after a miss or "Too late") | Their words. Pass = they name the reason (too late, low chance, out of range, blind spot, out of interceptors). Ask again after a lost stage: did the result screen's reasons, or **▶ Watch what happened**, help them say why? (`replay_watched` in the export) |
+| Did they use **Fire ×2** (stages 4–5)? Did they notice the **interceptor counter** on the launcher buttons? | `used_salvo` in the export; note if they ran out (`out_of_ammo` in the fail reasons). |
+| Did they build the **Arsenal** in "My city" and buy interceptors? Did they understand that bought ones are kept and used only after the free load? | `ammo_bought` in the export; their words. |
+| Which **fire-control help** did they play with? | `difficulty` in the export (Assisted is the default; note if anyone changed it). |
+| Did they discover **switching launchers** (stage 2)? | Tapped buttons? Tapped launchers? |
+| Did they **move launchers to the side the arrows show** (stage 2 onward)? | Dragged a launcher to another pad? Looked at the radar before a wave? Lost track of where threats came from? |
+| Did they **turn or zoom the view**, or use 🎯 and the coverage button? | Two-finger twist found without help? Used 🎯 when a threat was off screen? (`used_focus`, `used_coverage` in the export) |
+| Did they **place launchers in "My city"**? | Tapped a launch pad? Kept a layout? (`defense_placed` in the export) |
 | Did they use **Slow** and **Shield** on purpose? | When, and was it at a useful moment? |
 | Was there any time they were **just watching**? | Stage and moment. The design goal is that this never happens. |
 | Moments of fun / frustration | Smiles, "again!", sighs, giving up, rage-taps |
 | Did they read the hint panels? | Read / skipped / asked what it says |
 | Did they find and use the **Workshop**? | Bought or upgraded what? |
+| Did they open **My city** and build? | Which building first, and why? Did they understand what it does (ask them)? Did panning, pinch zoom and tapping a plot work for them? Did they notice the see-through preview, and try another card to compare? Did they understand the padlock on a locked plot? |
+| Workshop or city? | When they had coins, did they choose defences or buildings? |
+| **Portrait or landscape?** | Which way did they hold the phone without being told? Did they turn it during a stage (the game pauses and asks them to turn back)? Was aiming easier one way? Note the device's screen size. |
 | Did adaptive help appear ("Need a hand?") and did it help? | Stage, outcome |
 | Text, Arabic and layout issues | Anything unclear, cut off, mirrored wrongly, or too small |
-| Sound | Too loud, annoying, or pleasant? Did they turn it down? |
+| Sound | Too loud, annoying, or pleasant? Did they turn it down? Did any sound feel scary (siren, bursts)? Did the voice callouts or subtitles help them find threats ("it said north-east")? Did children's parents prefer Soft? (`audioIntensity`, `callouts` in the export) |
 | Stability | Crashes, freezes, slowdowns (note the stage and what was on screen) |
 | Content concerns | Anything that felt scary, violent or inappropriate for children |
 
@@ -56,6 +66,7 @@ For each player, record player number, age group, language, device and the follo
 3. Was anything confusing?
 4. Would you play it again tomorrow? (yes / maybe / no)
 5. *(Parents)* Would you let your child play this? Why or why not?
+6. Did you prefer holding the phone upright or sideways? Why?
 
 ## 5. Combining the results
 
@@ -84,6 +95,7 @@ This prints a table and writes two files:
 - **`playtest-summary.json`**: the same table, plus:
   - **early drop-off:** how many players never won stages 1, 2 and 3
   - **defence and ability use**
+  - **fire control:** why shots failed, summed over all stages (`failReasons`), and how many loss replays were watched, by how many players
   - **purchases**
   - **tutorial steps completed**
 
@@ -113,4 +125,5 @@ Tick these from the session notes and the data:
 - [ ] Progress survived closing and reopening the app (test once per device).
 - [ ] Arabic and English both displayed correctly.
 - [ ] Stable frame rate on the low-end Android and mid-range iPhone.
+- [ ] Portrait vs landscape: compare win rates and players in `byOrientation` (`npm run summarize`) with the interview answers, then choose a layout (or keep both).
 - [ ] No content concerns from parents.

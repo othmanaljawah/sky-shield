@@ -4,6 +4,7 @@ builds/
 gradle-build*.log
 playtest-summary.json
 playtest-stages.csv
+economy-report.md
 # Native build outputs (the android/ and ios/ projects themselves are kept)
 android/app/build/
 android/build/
@@ -12,3 +13,16 @@ ios/App/build/
 ios/DerivedData/
 *.log
 .DS_Store
+
+# Secrets: never commit signing keys, store API keys or environment files
+.env
+.env.*
+!.env.example
+*.p8
+*.p12
+*.mobileprovision
+*.jks
+*.keystore
+*.pem
+google-services.json
+GoogleService-Info.plist

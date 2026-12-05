@@ -1,12 +1,13 @@
 # Sky Shield — World 1 Prototype
 
-A 2D base-defense game for phones and tablets set in a fictional world. You protect a city from incoming threats by aiming and firing interceptors yourself. This prototype exists to test, with about 30 players, whether the gameplay is fun, easy to understand and stable.
+A 3D-look base-defense game for phones and tablets set in a fictional world. You protect a city from incoming threats by choosing targets and firing interceptors yourself; every interception is a calculated decision (meeting point, time margin and hit chance). This prototype exists to test, with about 30 players, whether the gameplay is fun, easy to understand and stable.
 
 "Sky Shield" is a working title only. The name still needs a trademark search (NTR-17).
 
-- **Engine:** Phaser 3 + TypeScript, built with Vite. Packaged for Android and iOS with Capacitor 8.
+- **Engine:** Phaser 3 (scenes, input, 2D effects) + three.js (the 3D world), TypeScript, built with Vite. Packaged for Android and iOS with Capacitor 8. Needs WebGL2 (every phone from roughly 2017 on).
 - **Specs:** `defense-game-project.md` (product) and `build-prompt.md` (build instructions).
 - **Playtest:** see [docs/TEST_GUIDE.md](docs/TEST_GUIDE.md) for running the 30-player test and combining the exported data.
+- **Status:** [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md) is the one-page summary (what is done, measured results, what is left and who does it); [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md) shows which acceptance criteria are met and what still needs real devices or players; [KNOWN_ISSUES.md](KNOWN_ISSUES.md) lists the open items. [docs/evolution](docs/evolution/README.md) holds the audit and the proposed gameplay roadmap from 0.26.0.
 
 ## Run it
 
@@ -28,6 +29,7 @@ Open http://localhost:5173. To try it on a phone on the same Wi-Fi, use the "Net
 | `npm test` | Unit tests: wallet, content validation, translation coverage, stage simulation |
 | `npm run typecheck` | TypeScript check |
 | `npm run build` | Production web build into `dist/` |
+| `npm run economy` | Play every stage with the scripted players and write `economy-report.md` (coins, stars, ammo use); compare with `docs/ECONOMY_BASELINE.md` after balance changes |
 | `npm run summarize -- <folder>` | Combine testers' exported play-data files into a report (see the test guide) |
 | `npm run cap:sync` | Build the web app and copy it into the Android and iOS projects |
 | `npm run android:open` / `ios:open` | Sync, then open the native project in Android Studio / Xcode |
@@ -84,7 +86,7 @@ After any change to the game, run `npm run cap:sync` to copy the new web build i
 2. Allow "install unknown apps" when asked.
 3. Or, with USB debugging on, run:
    ```bash
-   adb install -r builds/sky-shield-0.6.0-debug.apk
+   adb install -r builds/sky-shield-0.29.0-debug.apk
    ```
    `adb` is in the SDK's `platform-tools` folder.
 
@@ -112,6 +114,8 @@ One-time setup (your accounts):
 3. In Codemagic, add an App Store Connect API key under Team settings → Integrations → Developer Portal, and name it `skyshield_asc`.
 4. Run **iOS → TestFlight**. Testers install the app through Apple's TestFlight app.
 
+The full checklist, with what is already prepared and what to do if the first build fails: [docs/CLOUD_BUILD_SETUP.md](docs/CLOUD_BUILD_SETUP.md). Use a **private** repository (commits carry the author's e-mail). To change the version everywhere (package, Android, iOS): `npm run set-version -- 0.26.0`.
+
 ### App icon and splash screen
 - The placeholder art (a shield dome over a cartoon city) is drawn in code by `tools/make-icons.mjs` into `assets/`.
 - All Android and iOS sizes are generated from it with:
@@ -128,19 +132,36 @@ One-time setup (your accounts):
 ```
 public/
   data/              game content (JSON) — edit these to add stages, threats, defences
-    world1.json      world size, base, spawn lanes, ordered stage list
+    world1.json      battle map (base, view and spawn radii), launch pads, threat directions, stage list
     threats.json     threat types
     defenses.json    defence types and their 5 upgrade levels
     stages/*.json    one file per stage
   i18n/en.json, ar.json   every on-screen string
 src/
   core/        game rules only, no rendering (StageSim, Wallet, Profile, content loader)
-  services/    service interfaces + local/stub implementations (save, analytics, ads, purchases, cloud, localisation)
-  scenes/      Phaser scenes that draw the game and pass taps to core/
+  services/    service interfaces + local/stub implementations (save, analytics, audio, haptics, ads, purchases, cloud, localisation)
+  scenes/      Phaser scenes: pass taps to core/, draw 2D effects (sparks, aim markers, health bars)
+  render3d/    three.js 3D world: city, countryside, dome (World3D), moving models (StageView3D),
+               city-builder camera (CityCamera), Build mode plots and buildings (CityView3D),
+               citizens, birds and day/night (CityLife), vehicle models (Vehicles) and traffic rules
+               with lights and spacing (Traffic), the districts round the ring road
+               (CityDistricts), the island terrain (Terrain) and performance budgets (budgets.ts)
   ui/          DOM overlay: menus, HUD, results (handles right-to-left Arabic)
   app/         AppContext wiring
 tests/         Vitest unit tests
 ```
+
+How the battle and the 3D view work:
+- **The battle is a round map seen from above** (`StageSim`): the city sits at the centre, threats come from every side (8 compass directions), and defences stand on 8 launch pads around the city.
+- **Each launcher has a range, a firing sector and a blind spot.** The sector faces away from the city, so the pad a launcher stands on decides which sides it covers. Short-range covers all round; long-range covers a 150° sector and cannot hit anything closer than 90 units. Moving a launcher to another pad costs half a second of fire.
+- **No surprise attacks:** before each wave, arrows at the edge of the view and marks on the radar show every direction it will come from.
+- **The 3D view:** map (x, y) is the ground (x, z) around the city centre, and threats fly at one height (`FLIGHT_ALT`). A tap is turned into a map point where the ray from the camera crosses that height, so it lands exactly where the player sees a threat. Downtown buildings stay below that height, so they never hide a threat.
+- three.js draws inside Phaser's WebGL2 context (one canvas). Static scenery is merged into a few meshes with lighting baked into vertex colours; only moving models use real lights (on High, everything is lit and casts sun shadows).
+- Camera modes:
+  - **Defense mode** (in a stage): starts framed so the whole view circle fits the screen in both layouts. One finger aims or moves launchers; two fingers turn (all the way round) and zoom; 🎯 swings to the most urgent threat (`World3D.focusBattle`, `render3d/BattleControls.ts`).
+  - **City view** ("My city"): one-finger pan, pinch zoom, full twist rotation.
+  - **Title screen**: a slow turn around the city.
+- Graphics quality (Low/Medium/High), level of detail and the measured budgets: see [docs/PERF_BUDGETS.md](docs/PERF_BUDGETS.md).
 
 Rules:
 - Game rules live in `src/core` and never in UI code.
@@ -151,13 +172,16 @@ Rules:
 
 1. Copy `public/data/stages/w1_s1.json` to a new file, e.g. `w1_s2.json`, and set `"stageId": "w1_s2"`.
 2. Edit `loadout`, `waves`, `starThresholds` and `rewardCoins`.
-   - `delaySeconds` is the wait after the previous wave finished spawning.
+   - `loadout` puts each defence on a starting pad: `{ "defenseId": "long_range_aa", "pad": "n" }`. Pads are `n`, `ne`, `e`, `se`, `s`, `sw`, `w`, `nw` (in `world1.json`); one defence per pad.
+   - `delaySeconds` is the wait after the previous wave finished spawning. During it, the next wave's directions are shown.
    - Spawn groups inside one wave run at the same time.
+   - `lane` is the compass direction a group comes from: `north`, `northeast`, `east` … `northwest` (bearing and spread in `world1.json`).
    - `speedScale` is optional (default 1) and slows down or speeds up that group.
-   - Lanes are defined in `world1.json`.
+   - `commendations` (optional) lists the stage's goals, each paid once: `{ "id": "frugal", "rule": "maxInterceptors", "value": 15, "coins": 50 }`. Rules: `maxInterceptors`, `untouched`, `noAbility`, `expert`, `accuracy` (value in percent). Check how often they are earned with `npm run economy`.
+   - `detectRadius` (optional) makes it a dusk stage: threats are detected only within this distance of the city (a radar station adds range on its side). `dusk` (0–1) darkens the battle light to match.
 3. Add `"w1_s2"` to the `stages` list in `public/data/world1.json`.
 4. Add `stage.w1_s2.name` (and `hint.w1_s2` if the stage has a hint) to **both** `en.json` and `ar.json`.
-5. Run `npm test`. It fails with a clear message if a stage refers to an unknown threat, defence, lane or translation key.
+5. Run `npm test`. It fails with a clear message if a stage refers to an unknown threat, defence, pad, lane or translation key.
 
 Optional stage fields:
 
@@ -188,12 +212,45 @@ Stages unlock in the order listed in `world1.json`. The tests also check that ea
 
 Prices live in `defenses.json`: each level's `price` is the cost to reach that level, so level 1's price is the buy price. Coins only ever change through `Wallet`, and every change is logged with its source.
 
+## Portrait and landscape
+
+Both layouts are playable; the playtest decides which to keep (spec section 3).
+
+- **Both layouts play exactly the same stage data.** The battle map is round, so only the camera changes: `World3D.frameStage()` fits the same view circle (`viewRadius`) into the part of the screen the HUD leaves free. It fills the short side in both shapes, so threats look the same size and take the same time to arrive.
+- The canvas is 1600×900 in landscape and 900×1600 in portrait. In portrait the launcher buttons form a row along the bottom and the radar sits in a top corner.
+- `src/app/orientation.ts` switches Phaser's game size and the 3D camera when the screen turns, outside stages only. A stage keeps the layout it started in; turning the phone pauses it and shows a "turn back" cover.
+- Analytics events carry `orientation`, and `npm run summarize` compares the two.
+
+## Build mode (data only)
+
+"My city" on the main menu is the Build mode: tap a plot to build or upgrade. A see-through preview shows the building on the plot before you buy it; locked plots show a padlock and the stage that opens them. Rules are in `src/core/City.ts`, and content in `public/data/buildings.json`:
+
+| Field | What it does |
+| --- | --- |
+| `plots` | Plot ids and ground positions (world units; the city centre is at x = 0, z = -300). Keep plots clear of the launch pads (`world1.json`, measured from the city centre). Optional `unlockAfter`: a stage id the player must win before the plot opens (keep at least one open plot per building type). |
+| `caps` | Highest total for each effect: `bonusShield` (shield points), `shieldRechargePercent`, `coinBonusPercent`, `ammoPacks` (Arsenal: packs of each interceptor type kept in store). Validation rejects any level above its cap. |
+| `buildings` | Each type: `effect` (one of the four above), `color`, `name_key`, `effect_key` (text with `{value}`), and `levels` with `price` and `value`. Each type can be built once. |
+
+**Ammunition and the Arsenal:** every stage counts interceptors. Each launcher starts a stage with a free load (`ammo` per level in `defenses.json`), enough to win every World 1 stage with careful shots (checked by `tests/milestone25.test.ts` with beginner and careful simulated players). The **Arsenal** building sells packs of interceptors (`economy.json` `ammoPacks`: launcher type, `size`, `price`); its level sets how many packs of each type fit in store. Bought interceptors are kept between stages and used only once a launcher's free load runs out; what was used is taken out of store when the stage ends or is left (`src/core/Arsenal.ts`, `StageSim.reserveUsed`). Each launcher button shows the interceptors it has left. Stage 5 also shows each shot's cost against what the threat would do (`"fireControl": { "cost": true }`).
+
+**Launch pads in Build mode:** tap a round launch pad to choose which launcher starts there in every stage (saved as `defensePads` in the profile). A stage starts each launcher on the player's chosen pad, else on the stage's own `loadout` pad, else on a free pad (`src/core/loadout.ts`). `world1.json` `defaultPads` says where launchers stand in the city before the player chooses.
+
+Adding a building type with an existing effect needs only data plus a model: the 3D model is built in `src/render3d/CityView3D.ts` (`buildingModel`). Unknown types fall back to the homes model until one is added. A new kind of effect needs code in `City.ts` and `StageSim`.
+
 ## Settings, audio and accessibility
 
-- **Settings** (menu ⚙️ or pause menu): language, music and sound-effects volume, text size (S/M/L) and colour-blind friendly colours. They are saved with the player profile.
-- **Audio** goes through `IAudioService`.
-  - The current `WebAudioService` synthesises placeholder sounds and music, with no files.
-  - To use produced audio later, write another implementation of the same interface; game code calls only `play('pop')`, `setMusic('stage')` and so on.
+- **Settings** (menu ⚙️ or pause menu): language, fire-control help, text size (S/M/L), easy assist, colour-blind friendly colours, graphics quality (Low/Medium/High; the first launch picks Low or Medium from the phone's cores and memory), and the **Sound** section below. They are saved with the player profile.
+- **Sound settings:** four volumes (music, effects, voice callouts, city sounds); **Sound intensity** Soft (default, for children) / Normal / Full, where Soft lowers the bass, sharp bursts and the siren; radar callouts on/off; subtitles on/off; **Clear mix** (hearing-friendly: quieter music and city sounds); vibration on/off.
+- **Audio** goes through `IAudioService` (`src/services/AudioService.ts`). The rules are pure functions in `src/core/audioMix.ts`, with tests. Battle sound is wired in `src/scenes/StageAudio.ts`.
+  - **Channels:** music, effects, voice and ambience each have a volume. Warning cues (the siren, margin alerts) skip the ducking so they always cut through. A limiter on the output keeps many bursts from clipping.
+  - **Positional sound:** effects with a map position (launches, bursts, impacts, radar pings) are panned to where they are on screen, follow the view when it turns or zooms, get quieter with distance, and are muffled off screen, but never silent, so threats are heard from their side. The four threats nearest the city hum (rocket rush, drone buzz, heavy rumble, carrier drone) with a gentle Doppler shift (at most ±6 %).
+  - **Ducking:** while a callout plays, music drops to 40 %, city sounds to 35 % and effects to 55 %; a margin alert and the siren duck too; the city goes quiet under the siren.
+  - **Ambience:** wind, traffic and passing cars, crowd murmur, birds, crickets and a rare distant bell. It changes with the day/night clock in "My city" and the title screen, and thins out in battle.
+  - **Music:** five layers (pad, bass, melody, percussion, tension). Calm in the menu and calmest in "My city"; in a stage the layers and tempo build with how busy the sky is; a short theme after a win and a gentle one after a loss.
+  - **Siren:** an invented stepped three-note chime (not a sweep, not a two-tone alternation), on the first wave and when the boss comes.
+  - **Callouts:** "North-east: threats approaching, about 12 seconds." at each wave, plus the Big Carrier, last wave, shield low, and "too late for that one" when the selected threat's margin turns red. The time is an honest lower bound (a test checks every threat in stages 1–5) and is counted down if a callout waits. Each callout plays a radio chirp, shows a subtitle, and uses the device's speech voice where it has one for the language (a stand-in for a recorded voice).
+  - **Haptics** (`HapticsService`, Capacitor Haptics on phones, `navigator.vibrate` in browsers that have it): light for launches, stronger for shield hits (always light on Soft).
+  - Every sound is synthesised in code; see the license register [docs/AUDIO_LICENSES.md](docs/AUDIO_LICENSES.md). To use produced audio later, write another implementation of the same interface.
 - **Colour-blind colours:** add `colorBlindColor` next to `color` for any new threat, defence or ability. A test checks every one has it and that no two threats share a colour.
 - **Easy assist** (Settings): bigger interceptor blasts, slower threats, larger tap targets and buttons. Its strength is set in `public/data/assist.json`, and validation keeps it helpful-only.
 
@@ -203,36 +260,77 @@ All events are stored on the device only (`LocalAnalyticsService`). Each device 
 
 | Event | Data |
 | --- | --- |
-| `stage_start` | stageId; `assisted` (adaptive help); `easyAssist` (setting) |
-| `stage_win`, `stage_fail` | stageId, timeSeconds, shieldRemaining, stars, assisted, `used_<defence or ability>` counts |
-| `quit_during_stage` | stageId, timeSeconds, wave, reason (`menu` or `app_hidden`) |
+| `stage_start` | stageId; `assisted` (adaptive help); `easyAssist` (setting); `orientation`; city effects `cityShield`, `cityRechargePercent`, `cityCoinPercent` |
+| `stage_win`, `stage_fail` | stageId, timeSeconds, shieldRemaining, stars, assisted, `orientation`, `cityBonusCoins` (wins), `used_<defence or ability>` counts, plus `used_moved` (launcher moves), `used_focus` and `used_coverage` |
+| `building_built`, `building_upgraded` | buildingId, plotId, level, price, balanceAfter |
+| `defense_placed` | defenseId, pad (or `auto` when handed back to the stages) |
+| `quit_during_stage` | stageId, timeSeconds, wave, reason (`menu` or `app_hidden`), `orientation` |
 | `defense_bought`, `defense_upgraded` | defenseId, level, price, source (`coins` or `earned`) |
 | `ability_used` | stageId, abilityId, timeSeconds |
-| `tutorial_step_completed` | stage hints, and `workshop_intro` |
+| `tutorial_step_completed` | stage hints, `workshop_intro` and `city_intro` |
 
 To get the data out, use **Settings → Playtest → Export play data**. `npm run summarize` turns many export files into the playtest report.
 
 ## Controls
 
-- **Fire:** tap the sky to fire the selected launcher; hold to keep firing there.
+- **Fire control:**
+  - Tap a threat to select it. A ring marks it, and the panel at the bottom shows when it lands, the interceptor's flight time, the margin (with a word: Comfortable, Tight or Too late), the hit chance, the interceptors left (every stage; also on each launcher button), and (stage 5) the cost against what it stops.
+  - Every threat in view shows its predicted path and impact point. A ring in the margin colour marks where the selected launcher would meet it.
+  - Press **Fire** (or tap the selected threat again) for one interceptor, or **Fire ×2** (stages 4 and 5) for a salvo. Desktop: Space and Shift+Space.
+  - Tapping empty sky fires nothing. "Missed" and "Too late" appear where a shot fails.
+  - **After a stage** the result screen says how many shots hit and lists the three most common reasons shots failed, each with a tip. After a loss, **▶ Watch what happened** replays the last threats that got through on a small map, with a timeline: seen, launch, meeting point, city, and the margin.
+  - **Settings → Fire-control help:** *Assisted* (default) adds an advisor tip and picks the best launcher; *Standard* shows the numbers and you choose the launcher; *Expert* shows only the two times.
 - **Switch launcher:** tap a launcher button at the bottom, or tap the launcher itself.
-- **Move a launcher:** press it and slide it left or right along the ground.
-- **Energy Shield:** tap the Shield button to turn on the dome.
+- **Move a launcher:** press it and drag it to another pad (free pads light up). It turns to face away from the city there.
+- **Turn and zoom the view:** two fingers (twist to turn, pinch to zoom). Desktop: mouse wheel, Q / E, arrow keys.
+- **🎯 Focus:** swings the view to the most urgent threat and selects it, so Fire works straight away.
+- **Keyboard only:** **T** selects the next threat (most urgent first) and turns the view to it, **Space** fires, **Shift+Space** fires two, **Esc** or **P** pauses and resumes. Tab and Enter work on every menu and HUD button. In **My city**, **☰ Choose from a list** opens every plot and launch pad without pointing at the 3D view.
+- **◍ Coverage:** shows which zones round the city are covered strongly, weakly or not at all.
+- **Energy Shield:** tap the Shield button to raise the dome. At rest the shield is only a thin glowing edge round the city.
 - **Slow Time:** tap the Slow button.
-- **Radar** (top bar): shows threats before they appear on screen.
+- **Radar** (round, in a bottom corner): the whole map, wider than the screen. Threats show as soon as they appear; marks on the rim show where the next wave comes from.
+- **Arrows** at the screen edge point at threats outside the view and at the next wave's directions. The shaded area around the selected launcher is what it can hit.
+- **My city (Build mode):** tap a launch pad to choose which launcher starts there; tap a plot to build or upgrade; drag to move, pinch to zoom, twist with two fingers to turn. Cars, citizens and a day/night cycle (150 s) bring the city to life; battles are always in daylight.
 
 ## Add a threat or defence (data only)
 
 - **Threat:** add an entry to `threats.json`.
   - Pick `behavior` from `straight`, `swarm` or `heavy`.
   - Set `hp`, `speed`, `damage`, `radius` and `color`.
-  - Optional: `armor` (removed from every hit), `spread` (swarms only), and `launches: { threat, everySeconds, count }` for bosses that drop smaller threats.
+  - Optional: `armor` (removed from every hit), `spread` (swarms only), `maneuver` (0 to under 1: how hard it is to predict; lowers the hit chance), and `launches: { threat, everySeconds, count }` for bosses that drop smaller threats.
   - Add its `name_key` to both translation files.
 - **Ability:** add an entry to `abilities.json` and list its id in a stage's `abilities`.
 - **Defence:** add an entry to `defenses.json`.
   - `kind` is `interceptor` or `shield`.
+  - Interceptors: optional `arcDegrees` (firing sector, default 360 = all round), `minRange` (blind spot around the launcher, default 0), `launchDelay` (seconds on the pad before launch) and `shotCost` (cost of one interceptor). Each level needs `accuracy` (base hit chance, 0 to 1) and `ammo` (the free load each stage, where the stage counts ammo; Arsenal stock comes on top).
   - Give it 5 `levels`, numbered 1 to 5 in order.
   - Add its `name_key` and `short_key` (the HUD label) to both translation files.
+
+### Fire control (`firecontrol.json`)
+
+Every shot is calculated (`src/core/intercept.ts`, section 6A of the build prompt):
+
+| Number | How it is worked out |
+| --- | --- |
+| Time to impact | Straight-line flight time until the threat reaches the base edge |
+| Meeting point and flight time | Where an interceptor fired now meets the threat: `launchDelay` + distance / `projectileSpeed` |
+| Margin | Time to impact − flight time. Green above `marginGreenAbove` (1.5 s), yellow down to `marginYellowAbove` (0), red below |
+| Hit chance | `accuracy` × range factor (1 at the launcher, `rangeFactorAtMaxRange` at the edge) × (1 − `maneuver`) × `jammingFactor`, clamped to `hitChanceMin`..`hitChanceMax` (5–95 %). A red margin is always 0 % |
+| Salvo of two | 1 − (1 − p)², twice the ammo and cost, and `salvoReloadFactor` × the reload |
+
+Whether each interceptor hits is decided at launch from the chance shown, so the numbers on screen are the real odds. A miss bursts beside the target and never damages it. Stages switch on the optional features with `"fireControl": { "salvo": true, "ammo": true, "cost": true }` (ammo: every stage; salvos: stages 4 and 5; cost: stage 5). `targetTapRadius` is how close a tap must be to a threat to target it. Every order is kept in `StageSim.shots` with its margin, chance and outcome (`hit`, `missed`, `too_late`, `target_gone`), and every threat's flight in `StageSim.tracks`.
+
+`src/core/debrief.ts` turns these into the result screen's failure reasons and the loss replay. Every failed order, and every threat that reached the city, gets one reason:
+
+| Reason | When |
+| --- | --- |
+| Too late | The margin was red, or the interceptor was still flying when the threat arrived |
+| Low hit chance | Missed with a chance below 60 % (for ×2, the chance of the pair) |
+| Missed at good odds | Missed with a chance of 60 % or more |
+| Jammed | Missed at a low chance that jamming caused: without `jammingFactor` the chance would have been 60 % or more (not used in World 1) |
+| Hit but not stopped | Hit, but a tough threat kept going |
+| Out of range / blind spot / out of interceptors / reloading | The last order to fire at it was refused for that reason |
+| Nothing fired at it | No order was given |
 
 A completely new *behaviour* (for example a threat that changes course) is the only case that needs code, in `src/core/StageSim.ts`.
 

@@ -1,0 +1,10 @@
+{
+  "marginGreenAbove": 1.5,
+  "marginYellowAbove": 0,
+  "hitChanceMin": 0.05,
+  "hitChanceMax": 0.95,
+  "rangeFactorAtMaxRange": 0.75,
+  "jammingFactor": 1,
+  "salvoReloadFactor": 1.6,
+  "targetTapRadius": 90
+}

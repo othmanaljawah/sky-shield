@@ -43,13 +43,49 @@ export class UiRoot {
 
   /** Shows a screen; `build` is re-run when the language changes so text and direction update. */
   show(build: () => HTMLElement): void {
-    this.rerender = () => this.screenLayer.replaceChildren(build());
+    this.rerender = () => {
+      // A control marked data-focus-key keeps keyboard focus when the screen is rebuilt around it.
+      const key = (document.activeElement as HTMLElement | null)?.dataset?.focusKey;
+      const screen = build();
+      this.screenLayer.replaceChildren(screen);
+      const same = key ? screen.querySelector<HTMLElement>(`[data-focus-key="${CSS.escape(key)}"]`) : null;
+      if (same) same.focus({ preventScroll: true });
+      this.announce(screen);
+    };
     this.rerender();
   }
 
   clear(): void {
     this.rerender = null;
     this.screenLayer.replaceChildren();
+    this.hudLayer.inert = false;
+  }
+
+  /**
+   * Accessibility for a new screen: a modal is a dialog that keeps the HUD behind it out of reach,
+   * and keyboard focus moves onto the screen so Tab starts there and screen readers read it.
+   * Focus goes to the screen itself, not a button, so a Space still held from firing can't
+   * press "Next" or "Try again" by accident.
+   */
+  private announce(screen: HTMLElement): void {
+    const modal = screen.classList.contains('modal');
+    this.hudLayer.inert = modal;
+    if (modal) {
+      screen.setAttribute('role', 'dialog');
+      screen.setAttribute('aria-modal', 'true');
+      const title = screen.querySelector('h2');
+      if (title) {
+        title.id ||= 'screen-title';
+        screen.setAttribute('aria-labelledby', title.id);
+      }
+    }
+    screen.tabIndex = -1;
+    if (screen.contains(document.activeElement)) return;
+    // A panel that just opened (marked data-autofocus) gets focus on its first control, so keyboard
+    // users continue where they acted instead of starting again from the top of the screen.
+    const panel = screen.querySelector<HTMLElement>('[data-autofocus]');
+    const first = panel?.querySelector<HTMLElement>('button:not([disabled]):not(.panel-close), [tabindex="0"]');
+    (first ?? panel?.querySelector<HTMLElement>('button') ?? screen).focus({ preventScroll: true });
   }
 
   clearHud(): void {

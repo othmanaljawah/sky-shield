@@ -1,0 +1,75 @@
+{
+  "plots": [
+    { "plotId": "w1", "x": -360, "z": -170 },
+    { "plotId": "w2", "x": -520, "z": -170 },
+    { "plotId": "w3", "x": -360, "z": -390 },
+    { "plotId": "w4", "x": -520, "z": -390, "unlockAfter": "w1_s2" },
+    { "plotId": "e1", "x": 360, "z": -170 },
+    { "plotId": "e2", "x": 520, "z": -170 },
+    { "plotId": "e3", "x": 360, "z": -390 },
+    { "plotId": "e4", "x": 520, "z": -390, "unlockAfter": "w1_s4" }
+  ],
+  "caps": { "bonusShield": 15, "shieldRechargePercent": 25, "coinBonusPercent": 15, "ammoPacks": 6, "radarRange": 140 },
+  "buildings": [
+    {
+      "buildingId": "power_station",
+      "name_key": "building.power_station.name",
+      "effect_key": "building.power_station.effect",
+      "effect": "bonusShield",
+      "color": "#ffcf4d",
+      "levels": [
+        { "level": 1, "price": 250, "value": 5 },
+        { "level": 2, "price": 400, "value": 10 },
+        { "level": 3, "price": 600, "value": 15 }
+      ]
+    },
+    {
+      "buildingId": "water_plant",
+      "name_key": "building.water_plant.name",
+      "effect_key": "building.water_plant.effect",
+      "effect": "shieldRechargePercent",
+      "color": "#5ec8ff",
+      "levels": [
+        { "level": 1, "price": 200, "value": 10 },
+        { "level": 2, "price": 350, "value": 18 },
+        { "level": 3, "price": 550, "value": 25 }
+      ]
+    },
+    {
+      "buildingId": "homes",
+      "name_key": "building.homes.name",
+      "effect_key": "building.homes.effect",
+      "effect": "coinBonusPercent",
+      "color": "#ff9f8a",
+      "levels": [
+        { "level": 1, "price": 150, "value": 5 },
+        { "level": 2, "price": 300, "value": 10 },
+        { "level": 3, "price": 500, "value": 15 }
+      ]
+    },
+    {
+      "buildingId": "arsenal",
+      "name_key": "building.arsenal.name",
+      "effect_key": "building.arsenal.effect",
+      "effect": "ammoPacks",
+      "color": "#e0a040",
+      "levels": [
+        { "level": 1, "price": 200, "value": 2 },
+        { "level": 2, "price": 350, "value": 4 },
+        { "level": 3, "price": 550, "value": 6 }
+      ]
+    },
+    {
+      "buildingId": "radar",
+      "name_key": "building.radar.name",
+      "effect_key": "building.radar.effect",
+      "effect": "radarRange",
+      "color": "#7fd36b",
+      "levels": [
+        { "level": 1, "price": 220, "value": 40 },
+        { "level": 2, "price": 380, "value": 80 },
+        { "level": 3, "price": 560, "value": 140 }
+      ]
+    }
+  ]
+}

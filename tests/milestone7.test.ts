@@ -7,7 +7,7 @@ import { stagesCsv, summarize, type PlayerExport, type SummaryEvent } from '../s
 import { validateContent } from '../src/core/content';
 import { StageSim } from '../src/core/StageSim';
 import { LocalAnalyticsService } from '../src/services/LocalAnalyticsService';
-import { BEGINNER, humanLikeMixedPlayer, loadRealContent, seededRng } from './helpers';
+import { BEGINNER, humanLikeMixedPlayer, loadRealContent, placeThreat, seededRng } from './helpers';
 
 const ORDER = ['w1_s1', 'w1_s2', 'w1_s3', 'w1_s4', 'w1_s5'];
 let clock = 0;
@@ -100,6 +100,20 @@ describe('play-data export', () => {
     expect(new LocalAnalyticsService(storage).playerId).not.toBe(out.playerId);
   });
 
+  it('a damaged or edited play-data store never stops the game from starting', () => {
+    for (const raw of ['{"name":"x"}', '42', 'null', '[1, null, {"name":"stage_start"}]', '{broken']) {
+      const storage = new MemoryStorage();
+      storage.setItem('bdp.analytics', raw);
+      const a = new LocalAnalyticsService(storage);
+      expect(a.getEvents()).toEqual([]);
+      a.log('stage_start', { stageId: 'w1_s1' });
+      expect(a.getEvents()).toHaveLength(1);
+    }
+    const kept = new MemoryStorage();
+    kept.setItem('bdp.analytics', JSON.stringify([{ name: 'stage_start', time: 't', sessionId: 's', data: {} }, 7]));
+    expect(new LocalAnalyticsService(kept).getEvents()).toHaveLength(1);
+  });
+
   it('npm run summarize merges export files (and ignores duplicates and foreign files)', () => {
     const dir = mkdtempSync(join(tmpdir(), 'sky-'));
     const players = samplePlayers();
@@ -135,8 +149,8 @@ describe('easy assist', () => {
     const speed = (s: StageSim) => Math.hypot(s.threats[0].vx, s.threats[0].vy);
     expect(speed(on)).toBeCloseTo(speed(off) * c.assist.threatSpeedScale, 5);
     const d = on.defenses[0];
-    on.fireAt(d.x, d.y - 300);
-    off.fireAt(d.x, d.y - 300);
+    on.fireAtThreat(placeThreat(on, 'fast_rocket', d.x, d.y - 300, 1).id);
+    off.fireAtThreat(placeThreat(off, 'fast_rocket', d.x, d.y - 300, 1).id);
     expect(on.interceptors[0].blastRadius).toBeCloseTo(off.interceptors[0].blastRadius * c.assist.blastScale, 5);
     expect(on.defenseAt(d.x + 80, d.y)).toBe(d);
     expect(off.defenseAt(d.x + 80, d.y)).toBeUndefined();

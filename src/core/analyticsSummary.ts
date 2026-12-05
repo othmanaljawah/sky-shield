@@ -42,7 +42,13 @@ export interface PlaytestSummary {
   /** Total shots / activations per defence or ability across all finished stages. */
   usage: Record<string, number>;
   purchases: { bought: Record<string, number>; upgraded: Record<string, number> };
+  /** Build mode: how many players built each building, upgrades, and the coins homes added. */
+  city: { builtBy: Record<string, number>; upgrades: Record<string, number>; bonusCoins: number; playersWhoBuilt: number };
+  /** Portrait vs landscape (from 0.11.0): the playtest decides which layout to keep. Older events count as landscape. */
+  byOrientation: Record<string, { players: number; starts: number; wins: number; fails: number; quits: number; winRate: number | null }>;
   tutorialSteps: Record<string, number>;
+  /** Fire control (0.22.0): why shots failed, summed over all finished stages, and loss replays opened. */
+  fireControl: { failReasons: Record<string, number>; replaysWatched: number; playersWhoWatched: number };
 }
 
 const round = (n: number, d = 1) => Math.round(n * 10 ** d) / 10 ** d;
@@ -54,6 +60,10 @@ export function summarize(exports: PlayerExport[], stageOrder: string[]): Playte
   const bought: Record<string, number> = {};
   const upgraded: Record<string, number> = {};
   const tutorialSteps: Record<string, number> = {};
+  const builtBy: Record<string, number> = {};
+  const cityUpgrades: Record<string, number> = {};
+  let bonusCoins = 0;
+  let playersWhoBuilt = 0;
 
   const stages = stageIds.map((stageId): StageSummary => {
     let starts = 0, wins = 0, fails = 0, quits = 0, assistedStarts = 0, stuck = 0, players = 0;
@@ -85,13 +95,24 @@ export function summarize(exports: PlayerExport[], stageOrder: string[]): Playte
     };
   }).filter((s) => s.players > 0 || stageOrder.includes(s.stageId));
 
+  const failReasons: Record<string, number> = {};
+  let replaysWatched = 0;
+  let playersWhoWatched = 0;
   for (const p of exports) {
+    if (p.events.some((e) => e.name === 'building_built')) playersWhoBuilt++;
+    if (p.events.some((e) => e.name === 'replay_watched')) playersWhoWatched++;
     for (const e of p.events) {
+      const b = String(e.data.buildingId ?? '');
+      if (e.name === 'building_built') builtBy[b] = (builtBy[b] ?? 0) + 1;
+      if (e.name === 'building_upgraded') cityUpgrades[b] = (cityUpgrades[b] ?? 0) + 1;
+      if (e.name === 'stage_win') bonusCoins += Number(e.data.cityBonusCoins ?? 0);
       if (e.name === 'stage_win' || e.name === 'stage_fail') {
         for (const [k, v] of Object.entries(e.data)) {
           if (k.startsWith('used_')) usage[k.slice(5)] = (usage[k.slice(5)] ?? 0) + Number(v);
+          if (k.startsWith('fail_')) failReasons[k.slice(5)] = (failReasons[k.slice(5)] ?? 0) + Number(v);
         }
       }
+      if (e.name === 'replay_watched') replaysWatched++;
       const id = String(e.data.defenseId ?? '');
       if (e.name === 'defense_bought') bought[id] = (bought[id] ?? 0) + 1;
       if (e.name === 'defense_upgraded') upgraded[id] = (upgraded[id] ?? 0) + 1;
@@ -108,7 +129,28 @@ export function summarize(exports: PlayerExport[], stageOrder: string[]): Playte
     return { stageId, neverWon, share: players ? round(neverWon / players, 2) : 0 };
   });
 
-  return { players, stages, dropOff, usage, purchases: { bought, upgraded }, tutorialSteps };
+  const byOrientation: PlaytestSummary['byOrientation'] = {};
+  for (const p of exports) {
+    const seen = new Set<string>();
+    for (const e of p.events) {
+      if (!['stage_start', 'stage_win', 'stage_fail', 'quit_during_stage'].includes(e.name)) continue;
+      const o = String(e.data.orientation ?? 'landscape');
+      const s = (byOrientation[o] ??= { players: 0, starts: 0, wins: 0, fails: 0, quits: 0, winRate: null });
+      if (!seen.has(o)) { seen.add(o); s.players++; }
+      if (e.name === 'stage_start') s.starts++;
+      if (e.name === 'stage_win') s.wins++;
+      if (e.name === 'stage_fail') s.fails++;
+      if (e.name === 'quit_during_stage') s.quits++;
+    }
+  }
+  for (const s of Object.values(byOrientation)) s.winRate = s.wins + s.fails ? round(s.wins / (s.wins + s.fails), 2) : null;
+
+  return {
+    players, stages, dropOff, usage, purchases: { bought, upgraded }, tutorialSteps,
+    city: { builtBy, upgrades: cityUpgrades, bonusCoins, playersWhoBuilt },
+    byOrientation,
+    fireControl: { failReasons, replaysWatched, playersWhoWatched },
+  };
 }
 
 /** One CSV row per stage, for spreadsheets. */

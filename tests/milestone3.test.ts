@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { StageSim } from '../src/core/StageSim';
 import type { GameContent, InterceptorLevel, ShieldLevel, SpawnGroup, StageDef } from '../src/core/types';
-import { humanLikeShooter, loadRealContent, seededRng } from './helpers';
+import { humanLikeMover, humanLikeShooter, loadRealContent, placeThreat, seededRng } from './helpers';
 
 const DT = 1 / 60;
 
@@ -34,7 +34,7 @@ describe('Energy Shield', () => {
     let cooldownSeen = false;
     step(withShield, 120, (s) => {
       const t = s.threats[0];
-      if (!used && t && t.y > c.world.groundY - 120) used = s.activateShield(shieldDef);
+      if (!used && t && StageSim.distance(t) < c.world.baseRadius + 120) used = s.activateShield(shieldDef);
       if (shieldDef.cooldown > 0) {
         cooldownSeen = true;
         expect(s.activateShield(shieldDef)).toBe(false);
@@ -69,7 +69,8 @@ describe('Slow Time', () => {
     // Launchers reload at normal speed during slow time.
     const launcher = slowed.defenses.find((d) => d.def.defenseId === 'short_range_aa')!;
     slowed.select(launcher.uid);
-    expect(slowed.fireAt(launcher.x, launcher.y - 200)).toBe(true);
+    const near = placeThreat(slowed, 'drone_swarm', launcher.x * 1.5, launcher.y * 1.5);
+    expect(slowed.fireAtThreat(near.id)).toBe(true);
     step(slowed, (slowed.stats(launcher) as InterceptorLevel).reloadSeconds + 0.05);
     expect(launcher.cooldown).toBe(0);
 
@@ -107,7 +108,7 @@ describe('Heavy Shell armour', () => {
 function shieldLeft(c: GameContent, spawns: SpawnGroup[], defenseId: string): number {
   let total = 0;
   for (const seed of [1, 2, 3, 4]) {
-    const stage = customStage(c, spawns, [{ defenseId, x: 800 }]);
+    const stage = customStage(c, spawns, [{ defenseId, pad: 'n' }]);
     const s = sim(c, stage, seed);
     const play = humanLikeShooter(defenseId, seed);
     step(s, 300, play);
@@ -125,7 +126,8 @@ describe('balance: no single defence is best against every threat', () => {
 
   it('long-range beats short-range against fast rockets', async () => {
     const c = await loadRealContent();
-    const rockets = [one('fast_rocket', 8, 1.2), { ...one('fast_rocket', 4, 2), lane: 'east' }];
+    // Both lanes inside the long-range launcher's firing sector (it stands on the north pad, facing out).
+    const rockets = [one('fast_rocket', 8, 1.2), { ...one('fast_rocket', 4, 2), lane: 'northeast' }];
     expect(shieldLeft(c, rockets, 'long_range_aa')).toBeGreaterThan(shieldLeft(c, rockets, 'short_range_aa'));
   });
 
@@ -152,17 +154,21 @@ describe('all-threats test stage', () => {
     const mixed = avg((seed) => {
       const short = humanLikeShooter('short_range_aa', seed);
       const long = humanLikeShooter('long_range_aa', seed + 50);
+      // Moving launchers to the side the threats come from is one of the tools.
+      const move = humanLikeMover();
       return (s, t) => {
+        move(s, t);
         const shield = s.defenses.find((d) => d.def.kind === 'shield')!;
-        if (s.threats.some((q) => q.def.behavior === 'heavy' && q.y > c.world.groundY - 150)) s.activateShield(shield);
-        if (s.threats.filter((q) => q.y > 0).length >= 8) s.useAbility('slow_time');
+        if (s.threats.some((q) => q.def.behavior === 'heavy' && StageSim.distance(q) < c.world.baseRadius + 150)) s.activateShield(shield);
+        if (s.threats.filter((q) => s.isVisible(q)).length >= 8) s.useAbility('slow_time');
         short(s, t);
         long(s, t);
       };
     });
     const longOnly = avg((seed) => humanLikeShooter('long_range_aa', seed));
     const shortOnly = avg((seed) => humanLikeShooter('short_range_aa', seed));
-    expect(mixed).toBeGreaterThan(60);
+    // Threats come from every side here, so even good mixed play loses some shield.
+    expect(mixed).toBeGreaterThan(40);
     expect(mixed).toBeGreaterThan(longOnly);
     expect(mixed).toBeGreaterThan(shortOnly);
   });
